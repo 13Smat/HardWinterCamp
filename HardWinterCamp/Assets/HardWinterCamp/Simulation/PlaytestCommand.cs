@@ -1,0 +1,230 @@
+using System;
+
+namespace HardWinterCamp.Simulation
+{
+    public enum PlaytestVerb
+    {
+        State,
+        Screenshot,
+        New,
+        Assign,
+        EndDay,
+        Choose,
+        Save,
+        Menu,
+        Continue,
+        Restart,
+        Quit,
+        Help
+    }
+
+    public sealed class PlaytestCommand
+    {
+        public PlaytestVerb Verb;
+        public string Argument1;
+        public string Argument2;
+        public int? Seed;
+        public Job? Job;
+        public EventChoice? Choice;
+    }
+
+    /// <summary>
+    /// Parses one line of the dev-only playtest protocol. Plain C# so the rules can be unit tested.
+    /// </summary>
+    public static class PlaytestCommandParser
+    {
+        public const string HelpText =
+            "state | screenshot | new [seed] | assign <id|name> <wood|food|heat|scout|rest> | endday | " +
+            "choose <shelter|work|scout|bedrest|keepworking|rations|share|turnaway|takein> | save | menu | continue | restart | quit | help";
+
+        public static bool TryParse(string line, out PlaytestCommand command, out string error)
+        {
+            command = null;
+            error = null;
+            if (line == null || line.Trim().Length == 0)
+            {
+                error = "Empty command. " + HelpText;
+                return false;
+            }
+
+            string[] parts = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            string verb = parts[0].ToLowerInvariant();
+            var parsed = new PlaytestCommand();
+
+            switch (verb)
+            {
+                case "state":
+                    parsed.Verb = PlaytestVerb.State;
+                    break;
+                case "screenshot":
+                case "shot":
+                    parsed.Verb = PlaytestVerb.Screenshot;
+                    break;
+                case "new":
+                    parsed.Verb = PlaytestVerb.New;
+                    if (parts.Length > 2)
+                    {
+                        error = "Usage: new [seed]";
+                        return false;
+                    }
+                    if (parts.Length == 2)
+                    {
+                        int seed;
+                        if (!int.TryParse(parts[1], out seed))
+                        {
+                            error = "Seed must be an integer.";
+                            return false;
+                        }
+                        parsed.Seed = seed;
+                    }
+                    break;
+                case "assign":
+                    parsed.Verb = PlaytestVerb.Assign;
+                    if (parts.Length != 3)
+                    {
+                        error = "Usage: assign <id|name> <wood|food|heat|scout|rest>";
+                        return false;
+                    }
+                    Job job;
+                    if (!TryParseJob(parts[2], out job))
+                    {
+                        error = "Unknown job '" + parts[2] + "'. Use wood, food, heat, scout, or rest.";
+                        return false;
+                    }
+                    parsed.Argument1 = parts[1];
+                    parsed.Job = job;
+                    break;
+                case "endday":
+                case "end":
+                    parsed.Verb = PlaytestVerb.EndDay;
+                    break;
+                case "choose":
+                    parsed.Verb = PlaytestVerb.Choose;
+                    if (parts.Length != 2)
+                    {
+                        error = "Usage: choose <choice>";
+                        return false;
+                    }
+                    EventChoice choice;
+                    if (!TryParseChoice(parts[1], out choice))
+                    {
+                        error = "Unknown choice '" + parts[1] + "'.";
+                        return false;
+                    }
+                    parsed.Choice = choice;
+                    break;
+                case "save":
+                    parsed.Verb = PlaytestVerb.Save;
+                    break;
+                case "menu":
+                    parsed.Verb = PlaytestVerb.Menu;
+                    break;
+                case "continue":
+                    parsed.Verb = PlaytestVerb.Continue;
+                    break;
+                case "restart":
+                    parsed.Verb = PlaytestVerb.Restart;
+                    break;
+                case "quit":
+                case "exit":
+                    parsed.Verb = PlaytestVerb.Quit;
+                    break;
+                case "help":
+                    parsed.Verb = PlaytestVerb.Help;
+                    break;
+                default:
+                    error = "Unknown command '" + parts[0] + "'. " + HelpText;
+                    return false;
+            }
+
+            command = parsed;
+            return true;
+        }
+
+        public static bool TryParseJob(string text, out Job job)
+        {
+            job = Job.Unassigned;
+            switch ((text ?? "").ToLowerInvariant())
+            {
+                case "wood": job = Job.Wood; return true;
+                case "food": job = Job.Food; return true;
+                case "heat": job = Job.Heat; return true;
+                case "scout": job = Job.Scout; return true;
+                case "rest": job = Job.Rest; return true;
+                default: return false;
+            }
+        }
+
+        public static bool TryParseChoice(string text, out EventChoice choice)
+        {
+            choice = EventChoice.StormShelter;
+            switch ((text ?? "").ToLowerInvariant())
+            {
+                case "shelter":
+                case "stormshelter":
+                    choice = EventChoice.StormShelter; return true;
+                case "work":
+                case "workthrough":
+                case "stormworkthrough":
+                    choice = EventChoice.StormWorkThrough; return true;
+                case "scout":
+                case "stormscoutonly":
+                    choice = EventChoice.StormScoutOnly; return true;
+                case "bedrest":
+                case "sickbedrest":
+                    choice = EventChoice.SickBedRest; return true;
+                case "keepworking":
+                case "sickkeepworking":
+                    choice = EventChoice.SickKeepWorking; return true;
+                case "rations":
+                case "extrarations":
+                case "sickextrarations":
+                    choice = EventChoice.SickExtraRations; return true;
+                case "share":
+                case "strangersshare":
+                    choice = EventChoice.StrangersShare; return true;
+                case "turnaway":
+                case "strangersturnaway":
+                    choice = EventChoice.StrangersTurnAway; return true;
+                case "takein":
+                case "strangerstakein":
+                    choice = EventChoice.StrangersTakeIn; return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// A test data directory is safe only when it is not the player's own data folder
+        /// and not inside it.
+        /// </summary>
+        public static bool IsIsolatedDataDir(string candidate, string playerDataDir)
+        {
+            if (string.IsNullOrEmpty(candidate) || string.IsNullOrEmpty(playerDataDir))
+            {
+                return false;
+            }
+            string a = Normalize(candidate);
+            string b = Normalize(playerDataDir);
+            if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            if (a.StartsWith(b + "/", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            return true;
+        }
+
+        static string Normalize(string path)
+        {
+            string p = path.Replace('\\', '/').Trim();
+            while (p.Length > 1 && p.EndsWith("/"))
+            {
+                p = p.Substring(0, p.Length - 1);
+            }
+            return p;
+        }
+    }
+}

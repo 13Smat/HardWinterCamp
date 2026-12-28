@@ -1,0 +1,409 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using HardWinterCamp.Simulation;
+using UnityEngine;
+
+namespace HardWinterCamp.Presentation
+{
+    /// <summary>
+    /// Dev-only driver. Enabled only with -hwc-auto. Reads one command file at a time
+    /// from <io>/inbox, applies it through the same methods the buttons use, then writes
+    /// a PNG of the game view and a JSON state file to <io>/outbox.
+    /// </summary>
+    public sealed class PlaytestDriver : MonoBehaviour
+    {
+        GameController _game;
+        string _inbox;
+        string _outbox;
+        string _done;
+        bool _busy;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            if (!PlaytestLaunch.AutoEnabled)
+            {
+                return;
+            }
+            var go = new GameObject("HardWinterCampPlaytest");
+            DontDestroyOnLoad(go);
+            go.AddComponent<PlaytestDriver>();
+        }
+
+        void Start()
+        {
+            _game = FindAnyObjectByType<GameController>();
+            string io = PlaytestLaunch.IoDir;
+            if (string.IsNullOrEmpty(io))
+            {
+                Debug.LogError("Playtest driver needs -hwc-io-dir.");
+                enabled = false;
+                return;
+            }
+            _inbox = Path.Combine(io, "inbox");
+            _outbox = Path.Combine(io, "outbox");
+            _done = Path.Combine(io, "done");
+            Directory.CreateDirectory(_inbox);
+            Directory.CreateDirectory(_outbox);
+            Directory.CreateDirectory(_done);
+            File.WriteAllText(Path.Combine(io, "ready.txt"), DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
+        }
+
+        void Update()
+        {
+            if (_busy || _inbox == null || _game == null || !_game.StorageReady)
+            {
+                return;
+            }
+            string[] files = Directory.GetFiles(_inbox, "*.cmd");
+            if (files.Length == 0)
+            {
+                return;
+            }
+            Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+            StartCoroutine(RunCommand(files[0]));
+        }
+
+        IEnumerator RunCommand(string path)
+        {
+            _busy = true;
+            string id = Path.GetFileNameWithoutExtension(path);
+            string line = "";
+            try
+            {
+                line = File.ReadAllText(path).Trim();
+            }
+            catch (Exception ex)
+            {
+                line = "";
+                Debug.LogWarning(ex.Message);
+            }
+
+            bool ok = true;
+            string error = null;
+            bool quit = false;
+            PlaytestCommand command;
+            string parseError;
+            if (!PlaytestCommandParser.TryParse(line, out command, out parseError))
+            {
+                ok = false;
+                error = parseError;
+            }
+            else
+            {
+                try
+                {
+                    quit = Apply(command);
+                }
+                catch (Exception ex)
+                {
+                    ok = false;
+                    error = ex.Message;
+                }
+            }
+
+            // Let the UI redraw after the action before capturing.
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+
+            string shot = Path.Combine(_outbox, id + ".png");
+            string shotError = null;
+            yield return Capture(shot, e => shotError = e);
+            if (shotError != null && ok)
+            {
+                ok = false;
+                error = shotError;
+            }
+
+            string json = BuildResult(id, line, ok, error, shotError == null ? shot : null);
+            string resultPath = Path.Combine(_outbox, id + ".json");
+            string tempPath = resultPath + ".tmp";
+            File.WriteAllText(tempPath, json);
+            if (File.Exists(resultPath))
+            {
+                File.Delete(resultPath);
+            }
+            File.Move(tempPath, resultPath);
+
+            try
+            {
+                string dest = Path.Combine(_done, Path.GetFileName(path));
+                if (File.Exists(dest))
+                {
+                    File.Delete(dest);
+                }
+                File.Move(path, dest);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning(ex.Message);
+            }
+
+            _busy = false;
+            if (quit)
+            {
+                Application.Quit();
+            }
+        }
+
+        bool Apply(PlaytestCommand command)
+        {
+            switch (command.Verb)
+            {
+                case PlaytestVerb.State:
+                case PlaytestVerb.Screenshot:
+                case PlaytestVerb.Help:
+                    return false;
+                case PlaytestVerb.New:
+                    _game.StartNewRun(command.Seed);
+                    return false;
+                case PlaytestVerb.Restart:
+                    _game.StartNewRun(command.Seed);
+                    return false;
+                case PlaytestVerb.Assign:
+                    Assign(command.Argument1, command.Job.Value);
+                    return false;
+                case PlaytestVerb.EndDay:
+                    RequirePlay();
+                    int before = _game.Sim.State.Day;
+                    string phaseBefore = _game.Sim.State.Phase.ToString();
+                    _game.SafeEndDay();
+                    if (!string.IsNullOrEmpty(_game.StatusText) && _game.Sim.State.Day == before && _game.Sim.State.Phase.ToString() == phaseBefore)
+                    {
+                        throw new InvalidOperationException(_game.StatusText);
+                    }
+                    return false;
+                case PlaytestVerb.Choose:
+                    RequirePlay();
+                    if (_game.Sim.State.Phase != DayPhase.AwaitingEvent)
+                    {
+                        throw new InvalidOperationException("No event is waiting.");
+                    }
+                    bool available = false;
+                    IReadOnlyList<EventChoice> choices = _game.Sim.AvailableChoices();
+                    for (int i = 0; i < choices.Count; i++)
+                    {
+                        if (choices[i] == command.Choice.Value)
+                        {
+                            available = true;
+                        }
+                    }
+                    if (!available)
+                    {
+                        throw new InvalidOperationException("That choice is not available for this event.");
+                    }
+                    _game.Sim.ChooseEvent(command.Choice.Value);
+                    _game.AfterResolveForPlaytest();
+                    return false;
+                case PlaytestVerb.Save:
+                    RequirePlay();
+                    _game.SaveNow();
+                    _game.SetStatus("Saved.");
+                    return false;
+                case PlaytestVerb.Menu:
+                    if (_game.ScreenName == "Play")
+                    {
+                        _game.ReturnToMenu();
+                    }
+                    return false;
+                case PlaytestVerb.Continue:
+                    if (!_game.SaveExists)
+                    {
+                        throw new InvalidOperationException("There is no save to continue.");
+                    }
+                    _game.ContinueRun();
+                    if (_game.ScreenName != "Play")
+                    {
+                        throw new InvalidOperationException(string.IsNullOrEmpty(_game.StatusText) ? "Continue failed." : _game.StatusText);
+                    }
+                    return false;
+                case PlaytestVerb.Quit:
+                    return true;
+                default:
+                    throw new InvalidOperationException("Unhandled command.");
+            }
+        }
+
+        void Assign(string who, Job job)
+        {
+            RequirePlay();
+            GameState state = _game.Sim.State;
+            Survivor match = null;
+            int id;
+            if (int.TryParse(who, NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
+            {
+                match = state.Find(id);
+            }
+            else
+            {
+                for (int i = 0; i < state.Survivors.Count; i++)
+                {
+                    Survivor s = state.Survivors[i];
+                    string first = s.Name.Split(' ')[0];
+                    if (string.Equals(s.Name, who, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(first, who, StringComparison.OrdinalIgnoreCase))
+                    {
+                        match = s;
+                        break;
+                    }
+                }
+            }
+            if (match == null)
+            {
+                throw new InvalidOperationException("No survivor matches '" + who + "'.");
+            }
+            if (match.ForcedRestToday && job != Job.Rest)
+            {
+                throw new InvalidOperationException(match.Name + " must rest today.");
+            }
+            _game.Sim.Assign(match.Id, job);
+            _game.SaveNow();
+        }
+
+        void RequirePlay()
+        {
+            if (_game.ScreenName != "Play" || _game.Sim == null)
+            {
+                throw new InvalidOperationException("Start or continue a winter first.");
+            }
+        }
+
+        IEnumerator Capture(string path, Action<string> done)
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+            // ScreenCapture runs after the frame is presented, so IMGUI (the whole UI) is included.
+            // ReadPixels at end of frame misses IMGUI and produced blank screens.
+            try
+            {
+                ScreenCapture.CaptureScreenshot(path);
+            }
+            catch (Exception ex)
+            {
+                done(ex.Message);
+                yield break;
+            }
+            float deadline = Time.realtimeSinceStartup + 10f;
+            long lastSize = -1;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                if (File.Exists(path))
+                {
+                    long size = new FileInfo(path).Length;
+                    if (size > 0 && size == lastSize)
+                    {
+                        done(null);
+                        yield break;
+                    }
+                    lastSize = size;
+                }
+            }
+            done("Screenshot was not written.");
+        }
+
+        string BuildResult(string id, string command, bool ok, string error, string screenshot)
+        {
+            var sb = new StringBuilder();
+            sb.Append("{\n");
+            Field(sb, "id", id, true);
+            Field(sb, "command", command, true);
+            sb.Append("  \"ok\": ").Append(ok ? "true" : "false").Append(",\n");
+            Field(sb, "error", error, true);
+            Field(sb, "screen", _game.ScreenName, true);
+            Field(sb, "status", _game.StatusText, true);
+            Field(sb, "dataDir", _game.DataRoot, true);
+            sb.Append("  \"saveExists\": ").Append(_game.SaveExists ? "true" : "false").Append(",\n");
+            Field(sb, "screenshot", screenshot, true);
+
+            GameSim sim = _game.Sim;
+            if (sim == null || _game.ScreenName != "Play")
+            {
+                sb.Append("  \"run\": null\n");
+                sb.Append("}\n");
+                return sb.ToString();
+            }
+
+            GameState st = sim.State;
+            sb.Append("  \"run\": {\n");
+            sb.Append("    \"day\": ").Append(st.Day).Append(",\n");
+            Field(sb, "phase", st.Phase.ToString(), true, 4);
+            sb.Append("    \"seed\": ").Append(st.Seed).Append(",\n");
+            sb.Append("    \"food\": ").Append(st.Food).Append(",\n");
+            sb.Append("    \"wood\": ").Append(st.Wood).Append(",\n");
+            sb.Append("    \"warmth\": ").Append(st.Warmth).Append(",\n");
+            sb.Append("    \"people\": ").Append(st.LivingCount()).Append(",\n");
+            sb.Append("    \"stormWarned\": ").Append(st.StormWarned ? "true" : "false").Append(",\n");
+            Field(sb, "pendingEvent", st.PendingEvent.ToString(), true, 4);
+            Field(sb, "outcome", st.OutcomeReason, true, 4);
+            sb.Append("    \"choices\": [");
+            IReadOnlyList<EventChoice> choices = sim.AvailableChoices();
+            for (int i = 0; i < choices.Count; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append('"').Append(choices[i].ToString()).Append('"');
+            }
+            sb.Append("],\n");
+            sb.Append("    \"survivors\": [\n");
+            for (int i = 0; i < st.Survivors.Count; i++)
+            {
+                Survivor s = st.Survivors[i];
+                sb.Append("      {\"id\": ").Append(s.Id)
+                  .Append(", \"name\": \"").Append(Escape(s.Name)).Append("\"")
+                  .Append(", \"job\": \"").Append(s.Job.ToString()).Append("\"")
+                  .Append(", \"health\": ").Append(s.Health)
+                  .Append(", \"sick\": ").Append(s.Sick ? "true" : "false")
+                  .Append(", \"alive\": ").Append(s.Alive ? "true" : "false")
+                  .Append(", \"mustRest\": ").Append(s.ForcedRestToday ? "true" : "false")
+                  .Append("}");
+                sb.Append(i + 1 < st.Survivors.Count ? ",\n" : "\n");
+            }
+            sb.Append("    ],\n");
+            sb.Append("    \"log\": [\n");
+            int start = Math.Max(0, st.Log.Count - 8);
+            for (int i = start; i < st.Log.Count; i++)
+            {
+                sb.Append("      \"").Append(Escape(st.Log[i])).Append("\"");
+                sb.Append(i + 1 < st.Log.Count ? ",\n" : "\n");
+            }
+            sb.Append("    ]\n");
+            sb.Append("  }\n");
+            sb.Append("}\n");
+            return sb.ToString();
+        }
+
+        static void Field(StringBuilder sb, string name, string value, bool comma, int indent = 2)
+        {
+            sb.Append(' ', indent).Append('"').Append(name).Append("\": ");
+            if (value == null)
+            {
+                sb.Append("null");
+            }
+            else
+            {
+                sb.Append('"').Append(Escape(value)).Append('"');
+            }
+            if (comma)
+            {
+                sb.Append(',');
+            }
+            sb.Append('\n');
+        }
+
+        static string Escape(string value)
+        {
+            if (value == null)
+            {
+                return "";
+            }
+            return value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "");
+        }
+    }
+}

@@ -26,9 +26,22 @@ namespace HardWinterCamp.Presentation
         string _profilePath;
         string _telemetryPath;
 
+        internal string DataRoot { get; private set; }
+        internal bool StorageReady { get; private set; }
+
         void Awake()
         {
-            string root = Application.persistentDataPath;
+            string root;
+            string storageError;
+            if (!PlaytestLaunch.TryResolveDataRoot(Application.persistentDataPath, out root, out storageError))
+            {
+                StorageReady = false;
+                Debug.LogError("Hard Winter Camp playtest storage refused: " + storageError);
+                Application.Quit();
+                return;
+            }
+            DataRoot = root;
+            StorageReady = true;
             Directory.CreateDirectory(root);
             _savePath = Path.Combine(root, "hard-winter-camp-save.json");
             _profilePath = Path.Combine(root, "hard-winter-camp-profile.txt");
@@ -78,6 +91,36 @@ namespace HardWinterCamp.Presentation
             {
                 DrawPlay();
             }
+        }
+
+        internal string ScreenName
+        {
+            get { return _screen.ToString(); }
+        }
+
+        internal GameSim Sim
+        {
+            get { return _sim; }
+        }
+
+        internal string StatusText
+        {
+            get { return _status; }
+        }
+
+        internal bool SaveExists
+        {
+            get { return StorageReady && File.Exists(_savePath); }
+        }
+
+        internal string SaveFilePath
+        {
+            get { return _savePath; }
+        }
+
+        internal void SetStatus(string status)
+        {
+            _status = status ?? "";
         }
 
         void DrawBackdrop()
@@ -287,7 +330,7 @@ namespace HardWinterCamp.Presentation
                 if (GUI.Button(new Rect(x + 30, y + 110 + i * 42, w - 60, 36), ChoiceLabel(choice)))
                 {
                     _sim.ChooseEvent(choice);
-                    AfterResolve();
+                    AfterResolveForPlaytest();
                 }
             }
         }
@@ -310,14 +353,19 @@ namespace HardWinterCamp.Presentation
             }
         }
 
-        void StartNewRun()
+        internal void StartNewRun()
+        {
+            StartNewRun(null);
+        }
+
+        internal void StartNewRun(int? seed)
         {
             if (_telemetry.RunInProgress)
             {
                 _telemetry.QuitRun();
             }
-            int seed = Environment.TickCount;
-            _sim = GameSim.NewRun(seed, _profile.RunCount + 1);
+            int runSeed = seed.HasValue ? seed.Value : Environment.TickCount;
+            _sim = GameSim.NewRun(runSeed, _profile.RunCount + 1);
             _telemetry.StartRun(_sim.State.Day);
             _profile.RunCount = _telemetry.RunCount;
             _screen = ScreenId.Play;
@@ -326,7 +374,7 @@ namespace HardWinterCamp.Presentation
             PersistProfile();
         }
 
-        void ContinueRun()
+        internal void ContinueRun()
         {
             try
             {
@@ -347,7 +395,7 @@ namespace HardWinterCamp.Presentation
             }
         }
 
-        void SafeEndDay()
+        internal void SafeEndDay()
         {
             try
             {
@@ -357,7 +405,7 @@ namespace HardWinterCamp.Presentation
                 {
                     _telemetry.CompleteDay(day);
                 }
-                AfterResolve();
+                AfterResolveForPlaytest();
             }
             catch (Exception ex)
             {
@@ -365,7 +413,7 @@ namespace HardWinterCamp.Presentation
             }
         }
 
-        void AfterResolve()
+        internal void AfterResolveForPlaytest()
         {
             _telemetry.NoteDay(_sim.State.Day);
             if (_sim.State.Phase == DayPhase.Won)
@@ -385,7 +433,7 @@ namespace HardWinterCamp.Presentation
             PersistProfile();
         }
 
-        void ReturnToMenu()
+        internal void ReturnToMenu()
         {
             if (_sim != null && (_sim.State.Phase == DayPhase.Planning || _sim.State.Phase == DayPhase.AwaitingEvent))
             {
@@ -395,7 +443,7 @@ namespace HardWinterCamp.Presentation
             _screen = ScreenId.Menu;
         }
 
-        void SaveNow()
+        internal void SaveNow()
         {
             if (_sim == null)
             {
@@ -409,7 +457,7 @@ namespace HardWinterCamp.Presentation
             _profile.HasSave = true;
         }
 
-        void ClearSave()
+        internal void ClearSave()
         {
             if (File.Exists(_savePath))
             {
