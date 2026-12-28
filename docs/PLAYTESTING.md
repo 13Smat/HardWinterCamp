@@ -1,0 +1,54 @@
+# Playtesting Hard Winter Camp
+
+Local workflow for screenshots and scripted play. Nothing here uploads anything.
+
+## Rules
+
+- Keep this repo local. Do not add a remote or push unless Andy asks.
+- Commit in small, meaningful steps.
+- Before calling a change done, run the real checks: `scripts\test.ps1` and `scripts\build-windows.ps1`.
+- Every bug you fix gets a regression test.
+- Never point a test run at Andy's save folder:
+  `%USERPROFILE%\AppData\LocalLow\Hard Winter Camp\Hard Winter Camp`
+  The game refuses `-hwc-auto` unless `-hwc-data-dir` is set to a different folder. The scripts always use `playtest-runs\<run>\data`.
+- Do not close Andy's own game window or terminals. `stop` only ends the process started by that playtest run.
+
+## Commands
+
+From the repo root, in PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-playtest.ps1 start
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-playtest.ps1 send "new 7"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-playtest.ps1 send "assign 1 wood"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-playtest.ps1 send "screenshot"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-playtest.ps1 status
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-playtest.ps1 stop
+```
+
+`start` launches the built Windows player in a window and prints the first state. Each `send` waits for the game to apply the command, then prints a JSON result and the screenshot path. The script then captures that game window with PrintWindow, which reads the window's own pixels. Other windows in front of the game are not included, and the capture includes the IMGUI interface. The game also writes a PNG itself, but that capture missed the IMGUI interface and came out as a blank background, so the script overwrites it with the window capture. If the game window is minimized, the window capture is skipped.
+
+Use `-Run <name>` to address a specific run. Without it, commands use the latest started run.
+
+## Game commands
+
+- `state` reads the current screen and run.
+- `screenshot` captures the current screen without changing it.
+- `new [seed]` starts a winter. A seed makes the run repeatable.
+- `assign <id|name> <wood|food|heat|scout|rest>` assigns one survivor. Names match the full name or first name.
+- `endday` ends the day once everyone alive is assigned.
+- `choose <choice>` answers an event: `shelter`, `work`, `scout`, `bedrest`, `keepworking`, `rations`, `share`, `turnaway`, `takein`.
+- `save`, `menu`, `continue`, `restart`, `quit`.
+
+A failed command still writes a screenshot and returns exit code 2, with `ok: false` and an `error` string.
+
+## Where files go
+
+`playtest-runs/<run>/`:
+- `data/` isolated save, profile, and telemetry for that run
+- `io/outbox/0001.json` and `0001.png` results, in command order
+- `player.log`
+
+`playtest-runs/` and `playtest-output/` are gitignored.

@@ -11,3 +11,11 @@ Keep simulation rules in `HardWinterCamp/Assets/HardWinterCamp/Simulation`. Do n
 Run `dotnet test tests/HardWinterCamp.Tests/HardWinterCamp.Tests.csproj` after simulation changes. Run the balance tool after number changes.
 
 Do not publish, deploy, or upload telemetry.
+
+## Local git and playtesting
+
+This repo is local only for now. Do not add a remote or push unless Andy asks. Commit in small, meaningful steps.
+
+Playtest workflow, screenshot capture, and isolated test saves: see `docs/PLAYTESTING.md`.
+
+Checks: `scripts\test.ps1` and `scripts\build-windows.ps1`.
