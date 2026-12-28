@@ -15,6 +15,7 @@ namespace HardWinterCamp.Presentation
         }
 
         GameSim _sim;
+        CampSceneView _scene;
         Telemetry _telemetry;
         PlayerProfile _profile;
         ScreenId _screen = ScreenId.Menu;
@@ -59,7 +60,7 @@ namespace HardWinterCamp.Presentation
                 () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             _telemetry.StartSession();
             _pixel = MakeColor(Color.white);
-            BuildTiles();
+            _scene = new CampSceneView(_pixel);
         }
 
         void OnApplicationQuit()
@@ -188,7 +189,8 @@ namespace HardWinterCamp.Presentation
             bool modal = state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !modal;
-            DrawMap(state);
+            _scene.Draw(state, 18, 86, Time.unscaledTime);
+            DrawSceneTags();
             DrawAssignments(state);
             DrawLog(state);
 
@@ -392,25 +394,28 @@ namespace HardWinterCamp.Presentation
 
         void DrawAssignments(GameState state)
         {
-            float x = 460;
-            float y = 88;
-            GUI.Box(new Rect(x, y, Screen.width - x - 20, 322), "Assignments");
-            float row = y + 32;
+            float x = 670;
+            float y = 86;
+            GUI.Box(new Rect(x, y, Screen.width - x - 16, 420), "Assignments");
+            float row = y + 30;
             for (int i = 0; i < state.Survivors.Count; i++)
             {
                 Survivor s = state.Survivors[i];
-                GUI.Label(new Rect(x + 12, row, 250, 22), s.Name + "   " + TraitLabel(s.Trait));
-                GUI.Label(new Rect(x + 250, row, 250, 22), TraitHint(s.Trait));
-                DrawSurvivorBadges(s, x + 500, row);
+                GUI.Label(new Rect(x + 10, row, 190, 22), s.Name + "  " + TraitLabel(s.Trait));
+                int hintSize = GUI.skin.label.fontSize;
+                GUI.skin.label.fontSize = 13;
+                GUI.Label(new Rect(x + 196, row + 1, 210, 22), TraitHint(s.Trait));
+                GUI.skin.label.fontSize = hintSize;
+                DrawSurvivorBadges(s, x + 404, row);
                 if (s.Alive && state.Phase == DayPhase.Planning)
                 {
-                    DrawJobButton(s, Job.Wood, "Wood", x + 12, row + 22);
-                    DrawJobButton(s, Job.Food, "Food", x + 92, row + 22);
-                    DrawJobButton(s, Job.Heat, "Heat", x + 172, row + 22);
-                    DrawJobButton(s, Job.Scout, "Scout", x + 252, row + 22);
-                    DrawJobButton(s, Job.Rest, "Rest", x + 332, row + 22);
+                    DrawJobButton(s, Job.Wood, "Wood", x + 10, row + 22);
+                    DrawJobButton(s, Job.Food, "Food", x + 84, row + 22);
+                    DrawJobButton(s, Job.Heat, "Heat", x + 158, row + 22);
+                    DrawJobButton(s, Job.Scout, "Scout", x + 232, row + 22);
+                    DrawJobButton(s, Job.Rest, "Rest", x + 306, row + 22);
                 }
-                row += 48;
+                row += 62;
             }
         }
 
@@ -467,9 +472,9 @@ namespace HardWinterCamp.Presentation
 
         void DrawLog(GameState state)
         {
-            float y = 418;
-            GUI.Box(new Rect(20, y, Screen.width - 40, Screen.height - y - 70), "Camp log");
-            Rect view = new Rect(32, y + 28, Screen.width - 64, Screen.height - y - 110);
+            float y = 510;
+            GUI.Box(new Rect(16, y, Screen.width - 32, Screen.height - y - 66), "Camp log");
+            Rect view = new Rect(28, y + 24, Screen.width - 56, Screen.height - y - 96);
             const float lineH = 20f;
             const float logPad = 6f;
             int visible = Mathf.Max(1, Mathf.FloorToInt((view.height - logPad * 2f) / lineH));
@@ -509,6 +514,32 @@ namespace HardWinterCamp.Presentation
             }
         }
 
+
+        void DrawSceneTags()
+        {
+            DrawSceneTag(new Rect(18 + 6 * 2, 86 + 128 * 2, 48, 16), "WOOD");
+            DrawSceneTag(new Rect(18 + 282 * 2, 86 + 128 * 2, 50, 16), "FOOD");
+            DrawSceneTag(new Rect(18 + 176 * 2, 86 + 8 * 2, 62, 16), "SCOUT");
+            DrawSceneTag(new Rect(18 + 146 * 2, 86 + 72 * 2, 42, 16), "FIRE");
+            DrawSceneTag(new Rect(18 + 184 * 2, 86 + 160 * 2, 40, 16), "SICK");
+        }
+
+        void DrawSceneTag(Rect rect, string text)
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(0.05f, 0.06f, 0.08f, 0.72f);
+            GUI.DrawTexture(rect, _pixel);
+            GUI.color = new Color(0.95f, 0.90f, 0.75f, 1f);
+            TextAnchor align = GUI.skin.label.alignment;
+            int size = GUI.skin.label.fontSize;
+            GUI.skin.label.alignment = TextAnchor.MiddleCenter;
+            GUI.skin.label.fontSize = 11;
+            GUI.Label(rect, text);
+            GUI.skin.label.fontSize = size;
+            GUI.skin.label.alignment = align;
+            GUI.color = previous;
+        }
+
         void DrawModalBackdrop()
         {
             Color previous = GUI.color;
@@ -546,11 +577,15 @@ namespace HardWinterCamp.Presentation
 
         void DrawEvent(GameState state)
         {
-            float w = 620;
+            // Sit over the assignments panel so the camp, storm, and gate stay visible.
+            float w = 596;
             float h = 390;
-            float x = (Screen.width - w) * 0.5f;
+            float x = 668;
             float y = (Screen.height - h) * 0.5f;
-            DrawModalBackdrop();
+            Color previousDim = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.18f);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _pixel);
+            GUI.color = previousDim;
             DrawOpaquePanel(new Rect(x, y, w, h), EventTitle(state.PendingEvent));
             GUI.Label(new Rect(x + 20, y + 36, w - 40, 40), EventBody(state));
             IReadOnlyList<EventChoice> choices = _sim.AvailableChoices();
