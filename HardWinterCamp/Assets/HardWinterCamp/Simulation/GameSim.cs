@@ -185,6 +185,62 @@ namespace HardWinterCamp.Simulation
             throw new InvalidOperationException("Only sickness or strangers can be forced after work.");
         }
 
+
+        /// <summary>
+        /// True on day 2 or later while planning, once at least one living survivor has a remembered job.
+        /// </summary>
+        public bool CanRepeatYesterday()
+        {
+            if (State.Phase != DayPhase.Planning || State.Day < 2)
+            {
+                return false;
+            }
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                Survivor s = State.Survivors[i];
+                if (s.Alive && s.PreviousJob != Job.Unassigned)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Copies yesterday's jobs onto living survivors. Anyone who is sick, must rest,
+        /// or was forced to rest yesterday is set to Rest. Dead survivors are skipped.
+        /// </summary>
+        public void RepeatYesterday()
+        {
+            RequirePhase(DayPhase.Planning);
+            if (!CanRepeatYesterday())
+            {
+                throw new InvalidOperationException("There are no assignments from yesterday to repeat.");
+            }
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                Survivor s = State.Survivors[i];
+                if (!s.Alive)
+                {
+                    continue;
+                }
+                if (s.ForcedRestToday || s.Sick)
+                {
+                    s.Job = Job.Rest;
+                    continue;
+                }
+                if (s.PreviousJob != Job.Unassigned)
+                {
+                    s.Job = s.PreviousJob;
+                }
+            }
+        }
+
+        public NightForecast ForecastTonight()
+        {
+            return Forecast.ForTonight(State);
+        }
+
         public string Save()
         {
             return SaveCodec.Write(State);
@@ -619,6 +675,11 @@ namespace HardWinterCamp.Simulation
             for (int i = 0; i < State.Survivors.Count; i++)
             {
                 Survivor s = State.Survivors[i];
+                // Remember yesterday's assignment before the morning clears it.
+                if (s.Alive && s.Job != Job.Unassigned)
+                {
+                    s.PreviousJob = s.Job;
+                }
                 if (!s.Alive)
                 {
                     s.Job = Job.Unassigned;

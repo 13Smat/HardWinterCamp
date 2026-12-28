@@ -90,6 +90,7 @@ namespace HardWinterCamp.Simulation
         public Job Job;
         public bool ForcedRestTomorrow;
         public bool ForcedRestToday;
+        public Job PreviousJob;
 
         public Survivor Clone()
         {
@@ -103,7 +104,8 @@ namespace HardWinterCamp.Simulation
                 Alive = Alive,
                 Job = Job,
                 ForcedRestTomorrow = ForcedRestTomorrow,
-                ForcedRestToday = ForcedRestToday
+                ForcedRestToday = ForcedRestToday,
+                PreviousJob = PreviousJob
             };
         }
     }

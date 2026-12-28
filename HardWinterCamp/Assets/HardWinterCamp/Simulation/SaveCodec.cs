@@ -148,6 +148,10 @@ namespace HardWinterCamp.Simulation
                     case "job": s.Job = (Job)Enum.Parse(typeof(Job), reader.ReadString()); break;
                     case "forcedRestTomorrow": s.ForcedRestTomorrow = reader.ReadBool(); break;
                     case "forcedRestToday": s.ForcedRestToday = reader.ReadBool(); break;
+                    case "previousJob":
+                        try { s.PreviousJob = (Job)Enum.Parse(typeof(Job), reader.ReadString()); }
+                        catch (ArgumentException) { s.PreviousJob = Job.Unassigned; }
+                        break;
                     default: reader.SkipValue(); break;
                 }
             }
@@ -183,6 +187,7 @@ namespace HardWinterCamp.Simulation
             WriteString(sb, "job", s.Job.ToString(), false);
             WriteBool(sb, "forcedRestTomorrow", s.ForcedRestTomorrow, false);
             WriteBool(sb, "forcedRestToday", s.ForcedRestToday, false);
+            WriteString(sb, "previousJob", s.PreviousJob.ToString(), false);
             sb.Append('}');
         }
 

@@ -14,6 +14,7 @@ namespace HardWinterCamp.Simulation
         Menu,
         Continue,
         Restart,
+        Repeat,
         Quit,
         Help
     }
@@ -35,7 +36,7 @@ namespace HardWinterCamp.Simulation
     {
         public const string HelpText =
             "state | screenshot | new [seed] | assign <id|name> <wood|food|heat|scout|rest> | endday | " +
-            "choose <shelter|work|scout|bedrest|keepworking|rations|share|turnaway|takein> | save | menu | continue | restart | quit | help";
+            "choose <shelter|work|scout|bedrest|keepworking|rations|share|turnaway|takein> | save | menu | continue | restart | repeat | quit | help";
 
         public static bool TryParse(string line, out PlaytestCommand command, out string error)
         {
@@ -124,6 +125,9 @@ namespace HardWinterCamp.Simulation
                     break;
                 case "restart":
                     parsed.Verb = PlaytestVerb.Restart;
+                    break;
+                case "repeat":
+                    parsed.Verb = PlaytestVerb.Repeat;
                     break;
                 case "quit":
                 case "exit":

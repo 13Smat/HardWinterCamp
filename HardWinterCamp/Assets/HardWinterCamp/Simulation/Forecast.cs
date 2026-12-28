@@ -1,0 +1,165 @@
+using System.Collections.Generic;
+
+namespace HardWinterCamp.Simulation
+{
+    /// <summary>
+    /// Expected resources at the end of tonight, computed from the current assignments.
+    /// Min and max differ only when scouts can find supplies. Storm days are not forecast,
+    /// because the storm choice changes the night.
+    /// </summary>
+    public sealed class NightForecast
+    {
+        public bool Ready;
+        public bool StormToday;
+        public int UnassignedCount;
+
+        public int FoodGathered;
+        public int WoodGathered;
+        public int HeatWoodUsed;
+        public int HeatGain;
+        public int Eaters;
+        public int MealsEaten;
+
+        public int FoodMin;
+        public int FoodMax;
+        public int WoodMin;
+        public int WoodMax;
+        public int WarmthMin;
+        public int WarmthMax;
+
+        /// <summary>Scout finds can add 0 to 2 food or 0 to 2 wood per scout.</summary>
+        public int ScoutCount;
+
+        public bool HungryPossible;
+        public bool HearthShortPossible;
+        public bool ColdPossible;
+        public bool FreezePossible;
+    }
+
+    public static class Forecast
+    {
+        public static NightForecast ForTonight(GameState state)
+        {
+            var forecast = new NightForecast();
+            forecast.StormToday = state.TodayStorm;
+            forecast.Eaters = state.LivingCount();
+
+            int unassigned = 0;
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                Survivor s = state.Survivors[i];
+                if (s.Alive && s.Job == Job.Unassigned)
+                {
+                    unassigned++;
+                }
+            }
+            forecast.UnassignedCount = unassigned;
+            forecast.Ready = unassigned == 0 && forecast.Eaters > 0 && state.Phase == DayPhase.Planning && !state.TodayStorm;
+            if (!forecast.Ready)
+            {
+                return forecast;
+            }
+
+            int woodGain = 0;
+            int foodGain = 0;
+            int heatGain = 0;
+            int heatWood = 0;
+            int scouts = 0;
+
+            // Same order and rules as GameSim.ResolveWorkAndNight with no storm.
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                Survivor s = state.Survivors[i];
+                if (!s.Alive)
+                {
+                    continue;
+                }
+
+                int yieldDiv = 1;
+                if (s.Sick || s.Health < 40)
+                {
+                    yieldDiv = 2;
+                }
+
+                if (s.Job == Job.Wood)
+                {
+                    int gain = Rules.WoodYield + (s.Trait == Trait.Woodwise ? 1 : 0);
+                    if (state.ScoutedToday)
+                    {
+                        gain += 1;
+                    }
+                    woodGain += gain / yieldDiv;
+                }
+                else if (s.Job == Job.Food)
+                {
+                    int gain = Rules.FoodYield + (s.Trait == Trait.Forager ? 1 : 0);
+                    if (state.ScoutedToday)
+                    {
+                        gain += 1;
+                    }
+                    foodGain += gain / yieldDiv;
+                }
+                else if (s.Job == Job.Heat)
+                {
+                    int gain = s.Sick ? Rules.HeatGain / 2 : Rules.HeatGain;
+                    if (s.Trait == Trait.Hearthwise)
+                    {
+                        gain += 4;
+                    }
+                    if (state.Wood - heatWood >= Rules.HeatWoodCost)
+                    {
+                        heatWood += Rules.HeatWoodCost;
+                        heatGain += gain;
+                    }
+                }
+                else if (s.Job == Job.Scout)
+                {
+                    scouts++;
+                }
+            }
+
+            forecast.FoodGathered = foodGain;
+            forecast.WoodGathered = woodGain;
+            forecast.HeatWoodUsed = heatWood;
+            forecast.HeatGain = heatGain;
+            forecast.ScoutCount = scouts;
+
+            int foodAfterMin = state.Food + foodGain;
+            int foodAfterMax = foodAfterMin + 2 * scouts;
+            int woodAfterMin = state.Wood + woodGain - heatWood;
+            int woodAfterMax = woodAfterMin + 2 * scouts;
+
+            int eaters = forecast.Eaters;
+            int fedMin = System.Math.Min(foodAfterMin, eaters);
+            int fedMax = System.Math.Min(foodAfterMax, eaters);
+            forecast.MealsEaten = fedMin;
+            forecast.FoodMin = foodAfterMin - fedMin;
+            forecast.FoodMax = foodAfterMax - fedMax;
+            forecast.HungryPossible = foodAfterMin < eaters;
+
+            // Worst case for wood and warmth assumes scouts find no wood.
+            int woodBeforeNightMin = woodAfterMin;
+            int woodBeforeNightMax = woodAfterMax;
+            bool hearthFedMin = woodBeforeNightMin >= Rules.NightWoodNeed;
+            bool hearthFedMax = woodBeforeNightMax >= Rules.NightWoodNeed;
+            forecast.WoodMin = hearthFedMin ? woodBeforeNightMin - Rules.NightWoodNeed : 0;
+            forecast.WoodMax = hearthFedMax ? woodBeforeNightMax - Rules.NightWoodNeed : 0;
+            forecast.HearthShortPossible = !hearthFedMin;
+
+            int warmthLow = state.Warmth + heatGain - (hearthFedMin ? Rules.FedWarmthLoss : Rules.UnfedWarmthLoss);
+            int warmthHigh = state.Warmth + heatGain - (hearthFedMax ? Rules.FedWarmthLoss : Rules.UnfedWarmthLoss);
+            forecast.WarmthMin = Clamp(warmthLow);
+            forecast.WarmthMax = Clamp(warmthHigh);
+            forecast.ColdPossible = forecast.WarmthMin < Rules.ColdThreshold;
+            forecast.FreezePossible = forecast.WarmthMin <= 0;
+            return forecast;
+        }
+
+        static int Clamp(int value)
+        {
+            if (value < 0) return 0;
+            if (value > 100) return 100;
+            return value;
+        }
+    }
+}
