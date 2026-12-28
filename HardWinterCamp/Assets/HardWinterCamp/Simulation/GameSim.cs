@@ -652,8 +652,9 @@ namespace HardWinterCamp.Simulation
             {
                 AddLog("Day " + State.Day + ". Scouts say a storm is coming.");
             }
-            else
+            else if (State.Day != 1)
             {
+                // Day 1 gets the opening line from NewRun instead of a bare "Day 1.".
                 AddLog("Day " + State.Day + ".");
             }
         }

@@ -426,5 +426,31 @@ namespace HardWinterCamp.Tests
             }
             return n;
         }
+
+    [Fact]
+    public void New_winter_opening_log_has_no_duplicate_day_line()
+    {
+        GameSim sim = GameSim.NewRun(7, 1);
+        Assert.Single(sim.State.Log);
+        Assert.Equal("Day 1. The pass is already white. Keep the camp alive for 20 days.", sim.State.Log[0]);
+    }
+
+    [Fact]
+    public void Later_mornings_still_log_the_day_number()
+    {
+        GameSim sim = GameSim.NewRun(7, 1);
+        for (int i = 0; i < sim.State.Survivors.Count; i++)
+        {
+            sim.Assign(sim.State.Survivors[i].Id, Job.Rest);
+        }
+        sim.EndDay();
+        if (sim.State.Phase == DayPhase.AwaitingEvent)
+        {
+            sim.ChooseEvent(sim.AvailableChoices()[0]);
+        }
+        Assert.Equal(2, sim.State.Day);
+        Assert.Contains("Day 2.", sim.State.Log);
+    }
+
     }
 }
