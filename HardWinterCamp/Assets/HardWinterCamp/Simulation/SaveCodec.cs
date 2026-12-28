@@ -1,0 +1,351 @@
+using System;
+using System.Globalization;
+using System.Text;
+
+namespace HardWinterCamp.Simulation
+{
+    public static class SaveCodec
+    {
+        public static string Write(GameState state)
+        {
+            var sb = new StringBuilder();
+            sb.Append('{');
+            WriteInt(sb, "version", state.Version, true);
+            WriteInt(sb, "seed", state.Seed, false);
+            WriteUInt(sb, "rngState", state.RngState, false);
+            WriteInt(sb, "runIndex", state.RunIndex, false);
+            WriteInt(sb, "day", state.Day, false);
+            WriteString(sb, "phase", state.Phase.ToString(), false);
+            WriteInt(sb, "food", state.Food, false);
+            WriteInt(sb, "wood", state.Wood, false);
+            WriteInt(sb, "warmth", state.Warmth, false);
+            WriteBool(sb, "todayStorm", state.TodayStorm, false);
+            WriteBool(sb, "stormWarned", state.StormWarned, false);
+            WriteBool(sb, "scoutedToday", state.ScoutedToday, false);
+            WriteBool(sb, "pendingGiftWood", state.PendingGiftWood, false);
+            WriteBool(sb, "sickForcedRestTonight", state.SickForcedRestTonight, false);
+            WriteInt(sb, "sickSurvivorId", state.SickSurvivorId, false);
+            WriteString(sb, "pendingEvent", state.PendingEvent.ToString(), false);
+            WriteBool(sb, "dayResolved", state.DayResolved, false);
+            WriteString(sb, "outcomeReason", state.OutcomeReason ?? "", false);
+            sb.Append(",\"survivors\":[");
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(',');
+                }
+                WriteSurvivor(sb, state.Survivors[i]);
+            }
+            sb.Append("],\"log\":[");
+            for (int i = 0; i < state.Log.Count; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(',');
+                }
+                sb.Append('"').Append(Escape(state.Log[i])).Append('"');
+            }
+            sb.Append("]}");
+            return sb.ToString();
+        }
+
+        public static GameState Read(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+            {
+                throw new InvalidOperationException("Save data is empty.");
+            }
+            var reader = new Reader(json);
+            var state = new GameState();
+            reader.Expect('{');
+            bool first = true;
+            while (!reader.Peek('}'))
+            {
+                if (!first)
+                {
+                    reader.Expect(',');
+                }
+                first = false;
+                string key = reader.ReadString();
+                reader.Expect(':');
+                ReadField(reader, state, key);
+            }
+            reader.Expect('}');
+            if (state.Survivors.Count == 0)
+            {
+                throw new InvalidOperationException("Save data has no survivors.");
+            }
+            return state;
+        }
+
+        static void ReadField(Reader reader, GameState state, string key)
+        {
+            switch (key)
+            {
+                case "version": state.Version = reader.ReadInt(); break;
+                case "seed": state.Seed = reader.ReadInt(); break;
+                case "rngState": state.RngState = reader.ReadUInt(); break;
+                case "runIndex": state.RunIndex = reader.ReadInt(); break;
+                case "day": state.Day = reader.ReadInt(); break;
+                case "phase": state.Phase = (DayPhase)Enum.Parse(typeof(DayPhase), reader.ReadString()); break;
+                case "food": state.Food = reader.ReadInt(); break;
+                case "wood": state.Wood = reader.ReadInt(); break;
+                case "warmth": state.Warmth = reader.ReadInt(); break;
+                case "todayStorm": state.TodayStorm = reader.ReadBool(); break;
+                case "stormWarned": state.StormWarned = reader.ReadBool(); break;
+                case "scoutedToday": state.ScoutedToday = reader.ReadBool(); break;
+                case "pendingGiftWood": state.PendingGiftWood = reader.ReadBool(); break;
+                case "sickForcedRestTonight": state.SickForcedRestTonight = reader.ReadBool(); break;
+                case "sickSurvivorId": state.SickSurvivorId = reader.ReadInt(); break;
+                case "pendingEvent": state.PendingEvent = (EventKind)Enum.Parse(typeof(EventKind), reader.ReadString()); break;
+                case "dayResolved": state.DayResolved = reader.ReadBool(); break;
+                case "outcomeReason": state.OutcomeReason = reader.ReadString(); break;
+                case "survivors": ReadSurvivors(reader, state); break;
+                case "log": ReadLog(reader, state); break;
+                default: reader.SkipValue(); break;
+            }
+        }
+
+        static void ReadSurvivors(Reader reader, GameState state)
+        {
+            reader.Expect('[');
+            bool first = true;
+            while (!reader.Peek(']'))
+            {
+                if (!first)
+                {
+                    reader.Expect(',');
+                }
+                first = false;
+                state.Survivors.Add(ReadSurvivor(reader));
+            }
+            reader.Expect(']');
+        }
+
+        static Survivor ReadSurvivor(Reader reader)
+        {
+            var s = new Survivor();
+            reader.Expect('{');
+            bool first = true;
+            while (!reader.Peek('}'))
+            {
+                if (!first)
+                {
+                    reader.Expect(',');
+                }
+                first = false;
+                string key = reader.ReadString();
+                reader.Expect(':');
+                switch (key)
+                {
+                    case "id": s.Id = reader.ReadInt(); break;
+                    case "name": s.Name = reader.ReadString(); break;
+                    case "trait": s.Trait = (Trait)Enum.Parse(typeof(Trait), reader.ReadString()); break;
+                    case "health": s.Health = reader.ReadInt(); break;
+                    case "sick": s.Sick = reader.ReadBool(); break;
+                    case "alive": s.Alive = reader.ReadBool(); break;
+                    case "job": s.Job = (Job)Enum.Parse(typeof(Job), reader.ReadString()); break;
+                    case "forcedRestTomorrow": s.ForcedRestTomorrow = reader.ReadBool(); break;
+                    case "forcedRestToday": s.ForcedRestToday = reader.ReadBool(); break;
+                    default: reader.SkipValue(); break;
+                }
+            }
+            reader.Expect('}');
+            return s;
+        }
+
+        static void ReadLog(Reader reader, GameState state)
+        {
+            reader.Expect('[');
+            bool first = true;
+            while (!reader.Peek(']'))
+            {
+                if (!first)
+                {
+                    reader.Expect(',');
+                }
+                first = false;
+                state.Log.Add(reader.ReadString());
+            }
+            reader.Expect(']');
+        }
+
+        static void WriteSurvivor(StringBuilder sb, Survivor s)
+        {
+            sb.Append('{');
+            WriteInt(sb, "id", s.Id, true);
+            WriteString(sb, "name", s.Name ?? "", false);
+            WriteString(sb, "trait", s.Trait.ToString(), false);
+            WriteInt(sb, "health", s.Health, false);
+            WriteBool(sb, "sick", s.Sick, false);
+            WriteBool(sb, "alive", s.Alive, false);
+            WriteString(sb, "job", s.Job.ToString(), false);
+            WriteBool(sb, "forcedRestTomorrow", s.ForcedRestTomorrow, false);
+            WriteBool(sb, "forcedRestToday", s.ForcedRestToday, false);
+            sb.Append('}');
+        }
+
+        static void WriteInt(StringBuilder sb, string key, int value, bool first)
+        {
+            if (!first) sb.Append(',');
+            sb.Append('"').Append(key).Append("\":").Append(value.ToString(CultureInfo.InvariantCulture));
+        }
+
+        static void WriteUInt(StringBuilder sb, string key, uint value, bool first)
+        {
+            if (!first) sb.Append(',');
+            sb.Append('"').Append(key).Append("\":").Append(value.ToString(CultureInfo.InvariantCulture));
+        }
+
+        static void WriteBool(StringBuilder sb, string key, bool value, bool first)
+        {
+            if (!first) sb.Append(',');
+            sb.Append('"').Append(key).Append("\":").Append(value ? "true" : "false");
+        }
+
+        static void WriteString(StringBuilder sb, string key, string value, bool first)
+        {
+            if (!first) sb.Append(',');
+            sb.Append('"').Append(key).Append("\":\"").Append(Escape(value)).Append('"');
+        }
+
+        static string Escape(string value)
+        {
+            return value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
+        }
+
+        sealed class Reader
+        {
+            readonly string _json;
+            int _i;
+
+            public Reader(string json)
+            {
+                _json = json;
+            }
+
+            public void Expect(char c)
+            {
+                SkipWs();
+                if (_i >= _json.Length || _json[_i] != c)
+                {
+                    throw new InvalidOperationException("Save data is not valid.");
+                }
+                _i++;
+            }
+
+            public bool Peek(char c)
+            {
+                SkipWs();
+                return _i < _json.Length && _json[_i] == c;
+            }
+
+            public string ReadString()
+            {
+                SkipWs();
+                Expect('"');
+                var sb = new StringBuilder();
+                while (_i < _json.Length)
+                {
+                    char c = _json[_i++];
+                    if (c == '"')
+                    {
+                        return sb.ToString();
+                    }
+                    if (c == '\\' && _i < _json.Length)
+                    {
+                        char n = _json[_i++];
+                        if (n == 'n') sb.Append('\n');
+                        else if (n == 'r') sb.Append('\r');
+                        else sb.Append(n);
+                    }
+                    else
+                    {
+                        sb.Append(c);
+                    }
+                }
+                throw new InvalidOperationException("Save data is not valid.");
+            }
+
+            public int ReadInt()
+            {
+                return int.Parse(ReadNumber(), CultureInfo.InvariantCulture);
+            }
+
+            public uint ReadUInt()
+            {
+                return uint.Parse(ReadNumber(), CultureInfo.InvariantCulture);
+            }
+
+            public bool ReadBool()
+            {
+                SkipWs();
+                if (Match("true")) return true;
+                if (Match("false")) return false;
+                throw new InvalidOperationException("Save data is not valid.");
+            }
+
+            public void SkipValue()
+            {
+                SkipWs();
+                if (_i >= _json.Length) throw new InvalidOperationException("Save data is not valid.");
+                char c = _json[_i];
+                if (c == '"') { ReadString(); return; }
+                if (c == '{')
+                {
+                    Expect('{');
+                    bool first = true;
+                    while (!Peek('}'))
+                    {
+                        if (!first) Expect(',');
+                        first = false;
+                        ReadString();
+                        Expect(':');
+                        SkipValue();
+                    }
+                    Expect('}');
+                    return;
+                }
+                if (c == '[')
+                {
+                    Expect('[');
+                    bool first = true;
+                    while (!Peek(']'))
+                    {
+                        if (!first) Expect(',');
+                        first = false;
+                        SkipValue();
+                    }
+                    Expect(']');
+                    return;
+                }
+                if (c == 't' || c == 'f') { ReadBool(); return; }
+                ReadNumber();
+            }
+
+            string ReadNumber()
+            {
+                SkipWs();
+                int start = _i;
+                if (_i < _json.Length && _json[_i] == '-') _i++;
+                while (_i < _json.Length && char.IsDigit(_json[_i])) _i++;
+                if (start == _i) throw new InvalidOperationException("Save data is not valid.");
+                return _json.Substring(start, _i - start);
+            }
+
+            bool Match(string text)
+            {
+                if (_i + text.Length > _json.Length) return false;
+                if (string.CompareOrdinal(_json, _i, text, 0, text.Length) != 0) return false;
+                _i += text.Length;
+                return true;
+            }
+
+            void SkipWs()
+            {
+                while (_i < _json.Length && char.IsWhiteSpace(_json[_i])) _i++;
+            }
+        }
+    }
+}

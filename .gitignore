@@ -1,0 +1,56 @@
+# Unity generated
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Bb]uild/
+**/[Bb]uilds/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+**/[Mm]emoryCaptures/
+**/[Rr]ecordings/
+
+# IDE / OS
+.vs/
+.idea/
+.vscode/
+*.csproj.user
+*.suo
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.DS_Store
+Thumbs.db
+
+# .NET test/tool output
+**/bin/
+**/obj/
+
+# Crash and build artifacts
+sysinfo.txt
+crashlytics-build.properties
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Local saves, profiles, and play telemetry (never commit play data)
+hard-winter-camp-save.json
+hard-winter-camp-profile.txt
+hard-winter-camp-telemetry.jsonl
+**/playtest-runs/
+**/playtest-output/
+
+# Secrets
+.env
+.env.*
+*.ulf
+*.alf
+*.pem
+*.pfx
+*.key
+secrets.*

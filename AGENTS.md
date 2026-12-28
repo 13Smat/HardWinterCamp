@@ -1,0 +1,13 @@
+# Agent notes
+
+Use poteto-mode for work in this repo.
+
+At the beginning of a session, before other pstack work, run `/setup-pstack`. That setup is one-time per repo. Rerun it only to change the reasoning budget or to pick up new models.
+
+Vendored pstack lives in `vendor/pstack`. Read skills from that tree when the plugin is not installed in the editor.
+
+Keep simulation rules in `HardWinterCamp/Assets/HardWinterCamp/Simulation`. Do not put `UnityEngine` references in that folder.
+
+Run `dotnet test tests/HardWinterCamp.Tests/HardWinterCamp.Tests.csproj` after simulation changes. Run the balance tool after number changes.
+
+Do not publish, deploy, or upload telemetry.
