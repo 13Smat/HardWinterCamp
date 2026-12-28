@@ -165,6 +165,12 @@ namespace HardWinterCamp.Presentation
                 case PlaytestVerb.Restart:
                     _game.StartNewRun(command.Seed);
                     return false;
+                case PlaytestVerb.Repeat:
+                    RequirePlay();
+                    _game.Sim.RepeatYesterday();
+                    _game.SetStatus("Repeated yesterday's jobs.");
+                    _game.SaveNow();
+                    return false;
                 case PlaytestVerb.Assign:
                     Assign(command.Argument1, command.Job.Value);
                     return false;
