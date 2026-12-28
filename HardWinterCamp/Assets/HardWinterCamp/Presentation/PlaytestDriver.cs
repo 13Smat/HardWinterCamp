@@ -262,6 +262,7 @@ namespace HardWinterCamp.Presentation
                 throw new InvalidOperationException(match.Name + " must rest today.");
             }
             _game.Sim.Assign(match.Id, job);
+            _game.SetStatus("");
             _game.SaveNow();
         }
 

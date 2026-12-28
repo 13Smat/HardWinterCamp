@@ -20,6 +20,9 @@ namespace HardWinterCamp.Presentation
         ScreenId _screen = ScreenId.Menu;
         string _status = "";
         Vector2 _logScroll;
+        int _logSeenCount = -1;
+        string _logSeenLast;
+        GameSim _logSeenSim;
         Texture2D _pixel;
         readonly Dictionary<string, Texture2D> _tiles = new Dictionary<string, Texture2D>();
         string _savePath;
@@ -181,6 +184,9 @@ namespace HardWinterCamp.Presentation
                 (state.StormWarned ? "    Storm warning" : "") +
                 (state.TodayStorm && !state.StormWarned ? "    Wind rising" : ""));
 
+            bool modal = state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = wasEnabled && !modal;
             DrawMap(state);
             DrawAssignments(state);
             DrawLog(state);
@@ -207,6 +213,12 @@ namespace HardWinterCamp.Presentation
             if (GUI.Button(new Rect(320, Screen.height - 58, 140, 40), "Restart"))
             {
                 StartNewRun();
+            }
+            GUI.enabled = wasEnabled;
+
+            if (!modal && !string.IsNullOrEmpty(_status))
+            {
+                GUI.Label(new Rect(476, Screen.height - 52, Screen.width - 476 - 230, 28), _status);
             }
 
             if (state.Phase == DayPhase.AwaitingEvent)
@@ -245,7 +257,15 @@ namespace HardWinterCamp.Presentation
                 }
             }
 
-            int drawn = 0;
+            DrawSurvivorMarkers(state, originX, originY);
+        }
+
+        void DrawSurvivorMarkers(GameState state, float originX, float originY)
+        {
+            // Group survivors by the area they are in, then stack each group in rows
+            // tall enough for a name so markers and labels never overlap.
+            var groups = new Dictionary<string, List<Survivor>>();
+            var order = new List<string>();
             for (int i = 0; i < state.Survivors.Count; i++)
             {
                 Survivor s = state.Survivors[i];
@@ -253,14 +273,72 @@ namespace HardWinterCamp.Presentation
                 {
                     continue;
                 }
-                Vector2 spot = JobSpot(s.Job, drawn);
-                Color token = s.Sick ? new Color(0.75f, 0.35f, 0.35f) : new Color(0.95f, 0.86f, 0.55f);
-                GUI.color = token;
-                GUI.DrawTexture(new Rect(originX + spot.x, originY + spot.y, 18, 18), _pixel);
-                GUI.color = Color.black;
-                GUI.Label(new Rect(originX + spot.x - 4, originY + spot.y + 16, 70, 20), s.Name.Split(' ')[0]);
-                GUI.color = Color.white;
-                drawn++;
+                string zone = ZoneFor(s.Job);
+                if (!groups.ContainsKey(zone))
+                {
+                    groups[zone] = new List<Survivor>();
+                    order.Add(zone);
+                }
+                groups[zone].Add(s);
+            }
+
+            for (int g = 0; g < order.Count; g++)
+            {
+                string zone = order[g];
+                List<Survivor> members = groups[zone];
+                Vector2 anchor = ZoneAnchor(zone);
+                bool labelLeft = zone == "food";
+                for (int i = 0; i < members.Count; i++)
+                {
+                    Survivor s = members[i];
+                    float mx = originX + anchor.x;
+                    float my = originY + anchor.y + i * 20;
+                    Color token = s.Sick ? new Color(0.75f, 0.35f, 0.35f) : new Color(0.95f, 0.86f, 0.55f);
+                    GUI.color = token;
+                    GUI.DrawTexture(new Rect(mx, my, 16, 16), _pixel);
+                    string name = s.Name.Split(' ')[0];
+                    Rect label = labelLeft
+                        ? new Rect(mx - 62, my - 2, 58, 20)
+                        : new Rect(mx + 20, my - 2, 64, 20);
+                    DrawOutlinedLabel(label, name, labelLeft ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+                    GUI.color = Color.white;
+                }
+            }
+        }
+
+        void DrawOutlinedLabel(Rect rect, string text, TextAnchor anchor)
+        {
+            TextAnchor previous = GUI.skin.label.alignment;
+            GUI.skin.label.alignment = anchor;
+            GUI.color = new Color(0f, 0f, 0f, 0.85f);
+            GUI.Label(new Rect(rect.x + 1, rect.y + 1, rect.width, rect.height), text);
+            GUI.Label(new Rect(rect.x - 1, rect.y - 1, rect.width, rect.height), text);
+            GUI.color = Color.white;
+            GUI.Label(rect, text);
+            GUI.skin.label.alignment = previous;
+        }
+
+        static string ZoneFor(Job job)
+        {
+            switch (job)
+            {
+                case Job.Wood: return "wood";
+                case Job.Food: return "food";
+                case Job.Scout: return "scout";
+                case Job.Heat: return "fire";
+                default: return "camp";
+            }
+        }
+
+        static Vector2 ZoneAnchor(string zone)
+        {
+            switch (zone)
+            {
+                case "wood": return new Vector2(6, 64);
+                case "food": return new Vector2(392, 64);
+                case "scout": return new Vector2(112, 6);
+                case "fire": return new Vector2(160, 150);
+                default: return new Vector2(112, 196);
             }
         }
 
@@ -295,6 +373,7 @@ namespace HardWinterCamp.Presentation
             if (GUI.Button(new Rect(x, y, 74, 22), label))
             {
                 _sim.Assign(s.Id, job);
+                _status = "";
                 SaveNow();
             }
             GUI.enabled = true;
@@ -307,6 +386,15 @@ namespace HardWinterCamp.Presentation
             GUI.Box(new Rect(20, y, Screen.width - 40, Screen.height - y - 70), "Camp log");
             Rect view = new Rect(32, y + 28, Screen.width - 64, Screen.height - y - 110);
             float height = Math.Max(view.height, state.Log.Count * 20);
+            string lastLine = state.Log.Count > 0 ? state.Log[state.Log.Count - 1] : null;
+            bool logChanged = _logSeenSim != _sim || state.Log.Count != _logSeenCount || lastLine != _logSeenLast;
+            if (logChanged)
+            {
+                _logScroll.y = Mathf.Max(0f, height - view.height);
+                _logSeenSim = _sim;
+                _logSeenCount = state.Log.Count;
+                _logSeenLast = lastLine;
+            }
             _logScroll = GUI.BeginScrollView(view, _logScroll, new Rect(0, 0, view.width - 20, height));
             for (int i = 0; i < state.Log.Count; i++)
             {
@@ -315,13 +403,49 @@ namespace HardWinterCamp.Presentation
             GUI.EndScrollView();
         }
 
+        void DrawModalBackdrop()
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.72f);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _pixel);
+            GUI.color = previous;
+        }
+
+        void DrawOpaquePanel(Rect rect, string title)
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(0.07f, 0.09f, 0.13f, 1f);
+            GUI.DrawTexture(rect, _pixel);
+            GUI.color = new Color(0.85f, 0.62f, 0.28f, 1f);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2), _pixel);
+            GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2, rect.width, 2), _pixel);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, 2, rect.height), _pixel);
+            GUI.DrawTexture(new Rect(rect.xMax - 2, rect.y, 2, rect.height), _pixel);
+            GUI.color = previous;
+            GUI.Label(new Rect(rect.x, rect.y + 6, rect.width, 24), title, CenteredTitle());
+        }
+
+        GUIStyle _centeredTitle;
+
+        GUIStyle CenteredTitle()
+        {
+            if (_centeredTitle == null)
+            {
+                _centeredTitle = new GUIStyle(GUI.skin.label);
+                _centeredTitle.alignment = TextAnchor.MiddleCenter;
+                _centeredTitle.fontStyle = FontStyle.Bold;
+            }
+            return _centeredTitle;
+        }
+
         void DrawEvent(GameState state)
         {
             float w = 520;
             float h = 280;
             float x = (Screen.width - w) * 0.5f;
             float y = (Screen.height - h) * 0.5f;
-            GUI.Box(new Rect(x, y, w, h), EventTitle(state.PendingEvent));
+            DrawModalBackdrop();
+            DrawOpaquePanel(new Rect(x, y, w, h), EventTitle(state.PendingEvent));
             GUI.Label(new Rect(x + 20, y + 36, w - 40, 60), EventBody(state));
             IReadOnlyList<EventChoice> choices = _sim.AvailableChoices();
             for (int i = 0; i < choices.Count; i++)
@@ -341,7 +465,8 @@ namespace HardWinterCamp.Presentation
             float h = 200;
             float x = (Screen.width - w) * 0.5f;
             float y = (Screen.height - h) * 0.5f;
-            GUI.Box(new Rect(x, y, w, h), state.Phase == DayPhase.Won ? "Winter survived" : "The camp is lost");
+            DrawModalBackdrop();
+            DrawOpaquePanel(new Rect(x, y, w, h), state.Phase == DayPhase.Won ? "Winter survived" : "The camp is lost");
             GUI.Label(new Rect(x + 24, y + 50, w - 48, 50), state.OutcomeReason);
             if (GUI.Button(new Rect(x + 40, y + 120, 170, 40), "Another winter"))
             {
@@ -401,6 +526,7 @@ namespace HardWinterCamp.Presentation
             {
                 int day = _sim.State.Day;
                 _sim.EndDay();
+                _status = "";
                 if (_sim.State.DayResolved || _sim.State.Phase != DayPhase.Planning)
                 {
                     _telemetry.CompleteDay(day);
@@ -493,21 +619,6 @@ namespace HardWinterCamp.Presentation
             tex.Apply();
             tex.filterMode = FilterMode.Point;
             return tex;
-        }
-
-        static Vector2 JobSpot(Job job, int index)
-        {
-            float ox = (index % 3) * 16;
-            float oy = (index / 3) * 16;
-            switch (job)
-            {
-                case Job.Wood: return new Vector2(18 + ox, 70 + oy);
-                case Job.Food: return new Vector2(330 + ox, 70 + oy);
-                case Job.Heat: return new Vector2(170 + ox, 150 + oy);
-                case Job.Scout: return new Vector2(20 + ox, 12 + oy);
-                case Job.Rest: return new Vector2(160 + ox, 120 + oy);
-                default: return new Vector2(180 + ox, 200 + oy);
-            }
         }
 
         static string TraitLabel(Trait trait)

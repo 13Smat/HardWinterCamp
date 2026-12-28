@@ -7,7 +7,7 @@ namespace HardWinterCamp.Presentation
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            if (Object.FindFirstObjectByType<GameController>() != null)
+            if (Object.FindAnyObjectByType<GameController>() != null)
             {
                 return;
             }
