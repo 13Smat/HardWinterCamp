@@ -229,13 +229,57 @@ namespace HardWinterCamp.Presentation
             GUI.color = Color.white;
         }
 
+        void RefreshSaveRecap()
+        {
+            if (string.IsNullOrEmpty(_savePath) || !File.Exists(_savePath))
+            {
+                _saveRecapHeader = "";
+                _saveRecapLine = "";
+                _saveRecapTicks = -1;
+                return;
+            }
+            long ticks = File.GetLastWriteTimeUtc(_savePath).Ticks;
+            if (_saveRecapPath == _savePath && _saveRecapTicks == ticks) return;
+            _saveRecapPath = _savePath;
+            _saveRecapTicks = ticks;
+            _saveRecapHeader = "";
+            _saveRecapLine = "";
+            try
+            {
+                GameState st = GameSim.Load(File.ReadAllText(_savePath)).State;
+                if (st != null)
+                {
+                    int act = StoryCatalog.ActForDay(st.Day);
+                    _saveRecapHeader = "STORY SO FAR  •  ACT " + act + "  •  DAY " + st.Day + "/" + Rules.WinterDays + "  •  " + st.LivingCount() + " ALIVE";
+                    if (st.Journal != null && st.Journal.Count > 0)
+                    {
+                        JournalEntry last = st.Journal[st.Journal.Count - 1];
+                        string snippet = last.Body ?? "";
+                        if (snippet.Length > 125) snippet = snippet.Substring(0, 122).TrimEnd() + "...";
+                        _saveRecapLine = last.Author + ": \"" + snippet + "\"";
+                    }
+                    else
+                    {
+                        _saveRecapLine = "The Mercers have just kindled their first fire at Ironwood Pass.";
+                    }
+                }
+            }
+            catch
+            {
+                _saveRecapHeader = "";
+                _saveRecapLine = "";
+            }
+        }
+
         void DrawMenu()
         {
-            float w = 520f;
-            float h = 540f;
+            RefreshSaveRecap();
+            bool hasRecap = !string.IsNullOrEmpty(_saveRecapHeader);
+            float w = 580f;
+            float h = hasRecap ? 620f : 540f;
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
-            if (y < 24f) y = 24f;
+            if (y < 20f) y = 20f;
             DrawOpaquePanel(new Rect(x, y, w, h), "");
 
             int prevSize = GUI.skin.label.fontSize;
@@ -243,62 +287,78 @@ namespace HardWinterCamp.Presentation
             FontStyle prevStyle = GUI.skin.label.fontStyle;
 
             GUI.skin.label.alignment = TextAnchor.MiddleCenter;
-            GUI.skin.label.fontStyle = FontStyle.Bold;
-            GUI.skin.label.fontSize = 28;
-            DrawTinted(new Rect(x + 24, y + 26, w - 48, 38), "HARD WINTER CAMP", new Color(0.97f, 0.95f, 0.90f));
+            GUI.skin.label.fontSize = 12;
+            DrawTinted(new Rect(x + 24, y + 18, w - 48, 20), "IRONWOOD PASS  •  WINTER SURVIVAL STORY", new Color(0.95f, 0.72f, 0.32f));
 
-            Fill(new Rect(x + 120, y + 70, w - 240, 2), new Color(0.95f, 0.72f, 0.32f, 0.8f));
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 30;
+            DrawTinted(new Rect(x + 24, y + 40, w - 48, 40), "HARD WINTER CAMP", new Color(0.97f, 0.95f, 0.90f));
+
+            Fill(new Rect(x + 130, y + 86, w - 260, 2), new Color(0.95f, 0.72f, 0.32f, 0.85f));
 
             GUI.skin.label.fontStyle = FontStyle.Normal;
             GUI.skin.label.fontSize = 15;
-            DrawTinted(new Rect(x + 36, y + 84, w - 72, 74),
-                "When an early blizzard buries Ironwood Pass, one family must hold an abandoned timber camp for twenty days until the spring plow breaks through.",
+            DrawTinted(new Rect(x + 40, y + 98, w - 80, 68),
+                "When an early blizzard buries Ironwood Pass, David, Clara, and eleven-year-old Milo must hold an abandoned timber camp for twenty days until the county plow breaks through.",
                 new Color(0.84f, 0.87f, 0.92f));
 
             GUI.skin.label.fontSize = 13;
-            DrawTinted(new Rect(x + 36, y + 160, w - 72, 24),
-                "DAVID, CLARA & MILO MERCER  •  3 ACTS  •  5 ENDINGS",
-                new Color(0.95f, 0.72f, 0.32f));
+            DrawTinted(new Rect(x + 40, y + 170, w - 80, 22),
+                "3 ACTS  •  15 STORY NIGHTS  •  5 ENDINGS",
+                new Color(0.76f, 0.82f, 0.88f));
 
             GUI.skin.label.fontSize = prevSize;
             GUI.skin.label.alignment = prevAlign;
             GUI.skin.label.fontStyle = prevStyle;
 
+            float cy = y + 206f;
+            if (hasRecap)
+            {
+                Fill(new Rect(x + 44, cy, w - 88, 76), new Color(0.10f, 0.13f, 0.18f, 0.95f));
+                Fill(new Rect(x + 44, cy, 3, 76), new Color(0.95f, 0.72f, 0.32f));
+                GUI.skin.label.fontSize = 12;
+                DrawTinted(new Rect(x + 58, cy + 8, w - 112, 18), _saveRecapHeader, new Color(0.95f, 0.72f, 0.32f));
+                GUI.skin.label.fontSize = 13;
+                DrawTinted(new Rect(x + 58, cy + 28, w - 112, 42), _saveRecapLine, new Color(0.84f, 0.88f, 0.93f));
+                GUI.skin.label.fontSize = prevSize;
+                cy += 88f;
+            }
+
             EnsureSelectedStyle();
-            if (GUI.Button(new Rect(x + 56, y + 202, w - 112, 44), "New winter", _selectedJob))
+            if (GUI.Button(new Rect(x + 64, cy, w - 128, 44), "New winter", _selectedJob))
             {
                 StartNewRun();
             }
             GUI.enabled = File.Exists(_savePath);
-            if (GUI.Button(new Rect(x + 56, y + 256, w - 112, 40), "Continue"))
+            if (GUI.Button(new Rect(x + 64, cy + 54, w - 128, 40), "Continue"))
             {
                 ContinueRun();
             }
             GUI.enabled = true;
-            if (GUI.Button(new Rect(x + 56, y + 306, w - 112, 40), "Restart and clear save"))
+            if (GUI.Button(new Rect(x + 64, cy + 104, w - 128, 38), "Restart and clear save"))
             {
                 ClearSave();
                 StartNewRun();
             }
-            bool tracking = GUI.Toggle(new Rect(x + 56, y + 364, w - 112, 26), _profile.TrackingEnabled, " Share anonymous play data on this computer");
+            bool tracking = GUI.Toggle(new Rect(x + 64, cy + 158, w - 128, 24), _profile.TrackingEnabled, " Share anonymous play data on this computer");
             if (tracking != _profile.TrackingEnabled)
             {
                 _profile.TrackingEnabled = tracking;
                 _telemetry.SetEnabled(tracking);
                 PersistProfile();
             }
-            GUI.skin.label.fontSize = 13;
-            DrawTinted(new Rect(x + 56, y + 392, w - 112, 24), "Tracking stays on this machine. Nothing is uploaded.", new Color(0.62f, 0.66f, 0.72f));
+            GUI.skin.label.fontSize = 12;
+            DrawTinted(new Rect(x + 64, cy + 184, w - 128, 20), "Tracking stays on this machine. Nothing is uploaded.", new Color(0.62f, 0.66f, 0.72f));
             GUI.skin.label.fontSize = prevSize;
-            if (GUI.Button(new Rect(x + 56, y + 428, w - 112, 38), _fullscreen ? "Fullscreen: On" : "Fullscreen: Off"))
+            if (GUI.Button(new Rect(x + 64, cy + 214, w - 128, 36), _fullscreen ? "Fullscreen: On" : "Fullscreen: Off"))
             {
                 SetFullscreen(!_fullscreen);
             }
-            GUI.skin.label.fontSize = 13;
-            DrawTinted(new Rect(x + 56, y + 472, w - 112, 22), "Alt+Enter or F11 switches fullscreen.", new Color(0.62f, 0.66f, 0.72f));
+            GUI.skin.label.fontSize = 12;
+            DrawTinted(new Rect(x + 64, cy + 256, w - 128, 20), "Alt+Enter or F11 switches fullscreen.", new Color(0.62f, 0.66f, 0.72f));
             if (!string.IsNullOrEmpty(_status))
             {
-                GUI.Label(new Rect(x + 56, y + 496, w - 112, 32), _status);
+                GUI.Label(new Rect(x + 64, cy + 280, w - 128, 28), _status);
             }
             GUI.skin.label.fontSize = prevSize;
         }
@@ -310,6 +370,13 @@ namespace HardWinterCamp.Presentation
         float _panelX = 844f;
         float _panelW = 420f;
         bool _logOpen;
+        bool _showChoiceEffects;
+        string _lastModalKey = "";
+        float _modalFadeStart = -100f;
+        string _saveRecapPath = "";
+        long _saveRecapTicks = -1;
+        string _saveRecapHeader = "";
+        string _saveRecapLine = "";
         int _hoverSurvivor = -1;
         int _seenDay = -1;
         DayPhase _seenPhase;
@@ -1028,66 +1095,188 @@ namespace HardWinterCamp.Presentation
             return _centeredTitle;
         }
 
+        float ModalAlpha(string key)
+        {
+            if (_lastModalKey != key)
+            {
+                _lastModalKey = key;
+                _modalFadeStart = Time.unscaledTime;
+            }
+            return Mathf.Clamp01((Time.unscaledTime - _modalFadeStart) / 0.28f);
+        }
+
+        Color SpeakerAccent(string speaker)
+        {
+            if (string.IsNullOrEmpty(speaker)) return new Color(0.95f, 0.72f, 0.32f);
+            string s = speaker.ToLowerInvariant();
+            if (s.Contains("david")) return new Color(0.92f, 0.60f, 0.26f);
+            if (s.Contains("clara")) return new Color(0.46f, 0.68f, 0.96f);
+            if (s.Contains("milo")) return new Color(0.48f, 0.80f, 0.50f);
+            if (s.Contains("elias")) return new Color(0.86f, 0.44f, 0.38f);
+            if (s.Contains("nora")) return new Color(0.76f, 0.56f, 0.88f);
+            return new Color(0.95f, 0.72f, 0.32f);
+        }
+
+        void DrawPortrait(Rect box, string speaker)
+        {
+            Color accent = SpeakerAccent(speaker);
+            string s = (speaker ?? "").ToLowerInvariant();
+            bool isChild = s.Contains("milo");
+            bool isClara = s.Contains("clara");
+            bool isElias = s.Contains("elias");
+            bool isNora = s.Contains("nora");
+
+            // Framed slate portrait backdrop
+            Fill(box, new Color(0.11f, 0.14f, 0.20f, 1f));
+            Fill(new Rect(box.x, box.y, box.width, 2), accent);
+            Fill(new Rect(box.x, box.yMax - 2, box.width, 2), accent);
+            Fill(new Rect(box.x, box.y, 2, box.height), accent);
+            Fill(new Rect(box.xMax - 2, box.y, 2, box.height), accent);
+
+            float cx = box.x + box.width * 0.5f;
+            float unit = box.width / 16f;
+            Color skin = new Color(0.92f, 0.76f, 0.61f);
+            Color hair = isElias ? new Color(0.78f, 0.80f, 0.84f)
+                : (isClara ? new Color(0.42f, 0.26f, 0.18f)
+                : (isNora ? new Color(0.22f, 0.16f, 0.14f) : new Color(0.26f, 0.18f, 0.12f)));
+            Color eye = new Color(0.14f, 0.12f, 0.12f);
+
+            // Shoulders / winter coat
+            float shW = (isChild ? 9.5f : 11.5f) * unit;
+            float shH = (isChild ? 4.8f : 5.5f) * unit;
+            Fill(new Rect(cx - shW * 0.5f, box.yMax - shH - 2, shW, shH), accent);
+            // Collar / scarf
+            Color scarf = isClara ? new Color(0.86f, 0.84f, 0.78f) : new Color(accent.r * 0.7f, accent.g * 0.7f, accent.b * 0.7f);
+            Fill(new Rect(cx - 3.2f * unit, box.yMax - shH - 2, 6.4f * unit, 1.5f * unit), scarf);
+
+            // Head
+            float headW = (isChild ? 5.2f : 5.8f) * unit;
+            float headH = (isChild ? 5.2f : 5.8f) * unit;
+            float headY = box.y + (isChild ? 4.2f : 3.2f) * unit;
+            Fill(new Rect(cx - headW * 0.5f, headY, headW, headH), skin);
+
+            // Hair / knit hat
+            if (isChild)
+            {
+                Fill(new Rect(cx - headW * 0.56f, headY - 1.2f * unit, headW * 1.12f, 2.4f * unit), new Color(0.28f, 0.52f, 0.30f));
+                Fill(new Rect(cx - 1.2f * unit, headY - 2.0f * unit, 2.4f * unit, 1.0f * unit), new Color(0.88f, 0.84f, 0.74f));
+            }
+            else
+            {
+                Fill(new Rect(cx - headW * 0.54f, headY - 0.6f * unit, headW * 1.08f, 2.0f * unit), hair);
+                if (isClara || isNora)
+                {
+                    Fill(new Rect(cx - headW * 0.58f, headY + 1.0f * unit, 1.1f * unit, 4.4f * unit), hair);
+                    Fill(new Rect(cx + headW * 0.58f - 1.1f * unit, headY + 1.0f * unit, 1.1f * unit, 4.4f * unit), hair);
+                }
+                else
+                {
+                    // Subtle beard/jaw shadow for David & Elias
+                    Fill(new Rect(cx - headW * 0.44f, headY + headH - 1.4f * unit, headW * 0.88f, 1.4f * unit), new Color(hair.r, hair.g, hair.b, 0.75f));
+                }
+            }
+
+            // Eyes
+            Fill(new Rect(cx - 1.6f * unit, headY + 2.5f * unit, 0.9f * unit, 0.9f * unit), eye);
+            Fill(new Rect(cx + 0.7f * unit, headY + 2.5f * unit, 0.9f * unit, 0.9f * unit), eye);
+        }
+
         void DrawNightJournal(GameState state)
         {
             JournalEntry entry = state.Journal[state.Journal.Count - 1];
-            float w = 580f;
-            float h = 320f;
+            float alpha = ModalAlpha("journal_" + entry.Day);
+            float w = Mathf.Min(_vw - 80f, 680f);
+            float h = 360f;
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
+
             DrawModalBackdrop();
-            DrawOpaquePanel(new Rect(x, y, w, h), entry.Title);
+            Color prevColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 0.35f + 0.65f * alpha);
+
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+            Color accent = SpeakerAccent(entry.Author);
+            Fill(new Rect(x + 2, y + 2, w - 4, 4), accent);
+
+            DrawPortrait(new Rect(x + 28, y + 24, 52, 52), entry.Author);
 
             int prevSize = GUI.skin.label.fontSize;
-            GUI.skin.label.fontSize = 14;
-            DrawTinted(new Rect(x + 30, y + 40, w - 60, 22), entry.Author.ToUpperInvariant() + "'S JOURNAL", new Color(0.95f, 0.72f, 0.32f));
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
 
-            GUI.skin.label.fontSize = 16;
-            GUI.Label(new Rect(x + 30, y + 72, w - 60, 132), entry.Body);
+            GUI.skin.label.fontSize = 13;
+            DrawTinted(new Rect(x + 94, y + 26, w - 124, 20), entry.Author.ToUpperInvariant() + "'S JOURNAL  •  ACT " + entry.Act, accent);
 
-            GUI.skin.label.fontSize = 14;
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 21;
+            DrawTinted(new Rect(x + 94, y + 48, w - 124, 30), entry.Title, new Color(0.97f, 0.95f, 0.90f));
+            GUI.skin.label.fontStyle = prevStyle;
+
+            Fill(new Rect(x + 28, y + 88, w - 56, 1), new Color(1f, 1f, 1f, 0.12f));
+
+            GUI.skin.label.fontSize = 17;
+            DrawTinted(new Rect(x + 32, y + 104, w - 64, 148), entry.Body, new Color(0.92f, 0.93f, 0.95f));
+
+            Fill(new Rect(x + 28, y + 258, w - 56, 1), new Color(1f, 1f, 1f, 0.10f));
+            GUI.skin.label.fontSize = 13;
             string summary = "Morning " + state.Day + "   •   Food " + state.Food + "   Wood " + state.Wood + "   Warmth " + state.Warmth + "   Bond " + state.FamilyBond;
-            DrawTinted(new Rect(x + 30, y + 214, w - 60, 24), summary, new Color(0.72f, 0.78f, 0.85f));
+            DrawTinted(new Rect(x + 32, y + 268, w - 64, 22), summary, new Color(0.70f, 0.77f, 0.85f));
             GUI.skin.label.fontSize = prevSize;
 
             EnsureSelectedStyle();
-            if (GUI.Button(new Rect(x + (w - 220f) * 0.5f, y + h - 64, 220f, 44f), "Next morning", _selectedJob))
+            if (GUI.Button(new Rect(x + (w - 220f) * 0.5f, y + h - 58, 220f, 42f), "Next morning", _selectedJob))
             {
                 _sim.DismissJournal();
                 SaveNow();
             }
+            GUI.color = prevColor;
         }
 
         void DrawChapterCard(GameState state)
         {
             ChapterDef ch = StoryCatalog.ChapterForAct(state.PendingChapter);
-            float w = 560f;
-            float h = 300f;
+            float alpha = ModalAlpha("chapter_" + ch.Act);
+            float w = Mathf.Min(_vw - 80f, 680f);
+            float h = 360f;
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
+
             DrawModalBackdrop();
-            DrawOpaquePanel(new Rect(x, y, w, h), ch.Title);
+            Color prevColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 0.30f + 0.70f * alpha);
+
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+            Fill(new Rect(x + 2, y + 2, w - 4, 4), new Color(0.95f, 0.72f, 0.32f));
 
             int prevSize = GUI.skin.label.fontSize;
             TextAnchor prevAlign = GUI.skin.label.alignment;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
 
+            string roman = ch.Act == 1 ? "ACT I" : (ch.Act == 2 ? "ACT II" : "ACT III");
             GUI.skin.label.alignment = TextAnchor.MiddleCenter;
-            GUI.skin.label.fontSize = 15;
-            DrawTinted(new Rect(x + 28, y + 40, w - 56, 26), ch.Subtitle.ToUpperInvariant(), new Color(0.95f, 0.72f, 0.32f));
+            GUI.skin.label.fontSize = 13;
+            DrawTinted(new Rect(x + 32, y + 26, w - 64, 22), roman + "   •   " + ch.Subtitle.ToUpperInvariant(), new Color(0.95f, 0.72f, 0.32f));
+
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 27;
+            DrawTinted(new Rect(x + 32, y + 52, w - 64, 38), ch.Title, new Color(0.97f, 0.95f, 0.90f));
+            GUI.skin.label.fontStyle = prevStyle;
+
+            Fill(new Rect(x + w * 0.28f, y + 98, w * 0.44f, 2), new Color(0.95f, 0.72f, 0.32f, 0.75f));
 
             GUI.skin.label.alignment = TextAnchor.UpperLeft;
-            GUI.skin.label.fontSize = 16;
-            GUI.Label(new Rect(x + 32, y + 78, w - 64, 130), ch.Body);
+            GUI.skin.label.fontSize = 17;
+            DrawTinted(new Rect(x + 48, y + 118, w - 96, 150), ch.Body, new Color(0.90f, 0.92f, 0.95f));
 
             GUI.skin.label.fontSize = prevSize;
             GUI.skin.label.alignment = prevAlign;
 
             EnsureSelectedStyle();
-            if (GUI.Button(new Rect(x + (w - 220f) * 0.5f, y + h - 68, 220f, 44f), "Begin " + ch.Title.Split(':')[0], _selectedJob))
+            if (GUI.Button(new Rect(x + (w - 240f) * 0.5f, y + h - 66, 240f, 44f), "Begin " + ch.Title.Split(':')[0], _selectedJob))
             {
                 _sim.DismissChapter();
                 SaveNow();
             }
+            GUI.color = prevColor;
         }
 
         void DrawStoryScene(GameState state)
@@ -1098,74 +1287,152 @@ namespace HardWinterCamp.Presentation
                 return;
             }
             IReadOnlyList<StoryOptionDef> options = _sim.AvailableStoryOptions();
-            float w = Mathf.Max(_panelW, 560f);
-            float h = 195f + options.Count * 86f;
-            if (h > _vh - 40f) h = _vh - 40f;
-            float x = _vw - 16f - w;
+            float alpha = ModalAlpha("story_" + beat.Id + "_" + state.Day);
+            float optRowH = _showChoiceEffects ? 72f : 52f;
+            float w = Mathf.Min(_vw - 80f, 760f);
+            float h = 248f + options.Count * optRowH;
+            if (h > _vh - 36f) h = _vh - 36f;
+            float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
 
             Color previousDim = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.24f);
+            GUI.color = new Color(0f, 0f, 0f, 0.52f);
             GUI.DrawTexture(new Rect(0, 0, _vw, _vh), _pixel);
-            GUI.color = previousDim;
+            GUI.color = new Color(1f, 1f, 1f, 0.40f + 0.60f * alpha);
 
-            DrawOpaquePanel(new Rect(x, y, w, h), beat.Title);
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+            Color accent = SpeakerAccent(beat.Speaker);
+            Fill(new Rect(x + 2, y + 2, w - 4, 4), accent);
+
+            DrawPortrait(new Rect(x + 28, y + 22, 54, 54), beat.Speaker);
 
             int prevSize = GUI.skin.label.fontSize;
-            float bodyTop = y + 38f;
-            if (!string.IsNullOrEmpty(beat.Speaker))
-            {
-                GUI.skin.label.fontSize = 14;
-                DrawTinted(new Rect(x + 24, bodyTop, w - 48, 22), beat.Speaker.ToUpperInvariant(), new Color(0.95f, 0.72f, 0.32f));
-                bodyTop += 24f;
-            }
-            GUI.skin.label.fontSize = 15;
-            GUI.Label(new Rect(x + 24, bodyTop, w - 48, 114), beat.ResolveBody(state));
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+
+            GUI.skin.label.fontSize = 13;
+            string eyebrow = (string.IsNullOrEmpty(beat.Speaker) ? "CAMP" : beat.Speaker.ToUpperInvariant()) + "   •   ACT " + beat.Act + " · DAY " + state.Day;
+            DrawTinted(new Rect(x + 96, y + 24, w - 250, 20), eyebrow, accent);
+
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 22;
+            DrawTinted(new Rect(x + 96, y + 46, w - 250, 30), beat.Title, new Color(0.97f, 0.95f, 0.90f));
+            GUI.skin.label.fontStyle = prevStyle;
+
+            // Quiet "Show effects" toggle so choices feel narrative by default
+            GUI.skin.toggle.fontSize = 13;
+            _showChoiceEffects = GUI.Toggle(new Rect(x + w - 144, y + 26, 122, 24), _showChoiceEffects, " Show effects");
+
+            Fill(new Rect(x + 28, y + 88, w - 56, 1), new Color(1f, 1f, 1f, 0.12f));
+
+            GUI.skin.label.fontSize = 16;
+            DrawTinted(new Rect(x + 32, y + 102, w - 64, 126), beat.ResolveBody(state), new Color(0.92f, 0.93f, 0.95f));
             GUI.skin.label.fontSize = prevSize;
 
-            float optStart = bodyTop + 118f;
+            float optStart = y + 236f;
             for (int i = 0; i < options.Count; i++)
             {
                 StoryOptionDef opt = options[i];
-                float by = optStart + i * 82f;
-                if (GUI.Button(new Rect(x + 28, by, w - 56, 34), opt.Label))
+                float by = optStart + i * optRowH;
+                Rect btnRect = new Rect(x + 32, by, w - 64, 40f);
+                Fill(new Rect(btnRect.x - 4, btnRect.y + 4, 3, btnRect.height - 8), accent);
+                if (GUI.Button(btnRect, opt.Label))
                 {
                     _sim.ChooseStory(opt.Id);
                     AfterResolveForPlaytest();
                 }
-                GUI.skin.label.fontSize = 13;
-                DrawTinted(new Rect(x + 34, by + 36, w - 68, 42), opt.Hint, new Color(0.76f, 0.80f, 0.86f));
-                GUI.skin.label.fontSize = prevSize;
+                if (_showChoiceEffects)
+                {
+                    GUI.skin.label.fontSize = 13;
+                    DrawTinted(new Rect(x + 40, by + 42, w - 80, 26), opt.Hint, new Color(0.70f, 0.76f, 0.84f));
+                    GUI.skin.label.fontSize = prevSize;
+                }
+                else if (btnRect.Contains(Event.current.mousePosition))
+                {
+                    _jobTooltip = opt.Hint;
+                }
             }
+            GUI.color = previousDim;
         }
 
         void DrawEvent(GameState state)
         {
-            // Sit over the assignments panel so the camp, storm, and gate stay visible.
-            float w = Mathf.Max(_panelW, 520f);
-            float h = 390;
-            float x = _vw - 16f - w;
-            float y = (_vh - h) * 0.5f;
-            Color previousDim = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.18f);
-            GUI.DrawTexture(new Rect(0, 0, _vw, _vh), _pixel);
-            GUI.color = previousDim;
-            DrawOpaquePanel(new Rect(x, y, w, h), EventTitle(state.PendingEvent));
-            GUI.Label(new Rect(x + 20, y + 36, w - 40, 40), EventBody(state));
+            RandomEventNarrative nar = StoryCatalog.DescribeRandomEvent(state, state.PendingEvent);
             IReadOnlyList<EventChoice> choices = _sim.AvailableChoices();
+            float alpha = ModalAlpha("event_" + state.PendingEvent + "_" + state.Day);
+            float optRowH = _showChoiceEffects ? 74f : 52f;
+            float w = Mathf.Min(_vw - 80f, 740f);
+            float h = 236f + choices.Count * optRowH;
+            if (h > _vh - 36f) h = _vh - 36f;
+            float x = (_vw - w) * 0.5f;
+            float y = (_vh - h) * 0.5f;
+
+            Color previousDim = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.48f);
+            GUI.DrawTexture(new Rect(0, 0, _vw, _vh), _pixel);
+            GUI.color = new Color(1f, 1f, 1f, 0.40f + 0.60f * alpha);
+
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+            Color accent = SpeakerAccent(nar.Speaker);
+            Fill(new Rect(x + 2, y + 2, w - 4, 4), accent);
+
+            DrawPortrait(new Rect(x + 28, y + 22, 54, 54), nar.Speaker);
+
+            int prevSize = GUI.skin.label.fontSize;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+
+            GUI.skin.label.fontSize = 13;
+            DrawTinted(new Rect(x + 96, y + 24, w - 250, 20), nar.Speaker.ToUpperInvariant() + "   •   DAY " + state.Day, accent);
+
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 22;
+            DrawTinted(new Rect(x + 96, y + 46, w - 250, 30), nar.Title, new Color(0.97f, 0.95f, 0.90f));
+            GUI.skin.label.fontStyle = prevStyle;
+
+            GUI.skin.toggle.fontSize = 13;
+            _showChoiceEffects = GUI.Toggle(new Rect(x + w - 144, y + 26, 122, 24), _showChoiceEffects, " Show effects");
+
+            Fill(new Rect(x + 28, y + 88, w - 56, 1), new Color(1f, 1f, 1f, 0.12f));
+
+            GUI.skin.label.fontSize = 16;
+            DrawTinted(new Rect(x + 32, y + 102, w - 64, 114), nar.Body, new Color(0.92f, 0.93f, 0.95f));
+            GUI.skin.label.fontSize = prevSize;
+
+            float optStart = y + 224f;
             for (int i = 0; i < choices.Count; i++)
             {
                 EventChoice choice = choices[i];
-                float by = y + 82 + i * 96;
-                if (GUI.Button(new Rect(x + 30, by, w - 60, 34), ChoiceLabel(choice)))
+                float by = optStart + i * optRowH;
+                Rect btnRect = new Rect(x + 32, by, w - 64, 40f);
+                Fill(new Rect(btnRect.x - 4, btnRect.y + 4, 3, btnRect.height - 8), accent);
+                if (GUI.Button(btnRect, ChoiceLabel(choice)))
                 {
                     _sim.ChooseEvent(choice);
                     AfterResolveForPlaytest();
                 }
-                int hintSize = GUI.skin.label.fontSize;
-                GUI.skin.label.fontSize = 14;
-                GUI.Label(new Rect(x + 36, by + 36, w - 72, 52), ChoiceHint(state, choice));
-                GUI.skin.label.fontSize = hintSize;
+                string hint = ChoiceHint(state, choice);
+                if (_showChoiceEffects)
+                {
+                    GUI.skin.label.fontSize = 13;
+                    DrawTinted(new Rect(x + 40, by + 42, w - 80, 28), hint, new Color(0.70f, 0.76f, 0.84f));
+                    GUI.skin.label.fontSize = prevSize;
+                }
+                else if (btnRect.Contains(Event.current.mousePosition))
+                {
+                    _jobTooltip = hint;
+                }
+            }
+            GUI.color = previousDim;
+        }
+
+        Color EndingAccent(EndingId eid)
+        {
+            switch (eid)
+            {
+                case EndingId.TheOpenDoor: return new Color(0.96f, 0.74f, 0.30f);
+                case EndingId.HomeTogether: return new Color(0.50f, 0.82f, 0.54f);
+                case EndingId.HardBargain: return new Color(0.72f, 0.78f, 0.88f);
+                case EndingId.EmptyChair: return new Color(0.58f, 0.68f, 0.84f);
+                default: return new Color(0.86f, 0.42f, 0.36f);
             }
         }
 
@@ -1174,47 +1441,73 @@ namespace HardWinterCamp.Presentation
             EndingId eid = state.Ending != EndingId.None ? state.Ending : StoryCatalog.EvaluateEnding(state);
             EndingDef ending = StoryCatalog.FindEnding(eid);
             List<string> choices = StoryCatalog.ChoicesThatMattered(state);
+            float alpha = ModalAlpha("ending_" + eid);
+            Color accent = EndingAccent(eid);
 
-            float w = 640f;
-            float h = 500f;
+            float w = Mathf.Min(_vw - 60f, 740f);
+            float h = 540f;
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
+
             DrawModalBackdrop();
-            DrawOpaquePanel(new Rect(x, y, w, h), ending.Title);
+            Color prevColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 0.30f + 0.70f * alpha);
+
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+            Fill(new Rect(x + 2, y + 2, w - 4, 4), accent);
 
             int prevSize = GUI.skin.label.fontSize;
-            GUI.skin.label.fontSize = 15;
-            DrawTinted(new Rect(x + 28, y + 40, w - 56, 26), ending.Subtitle, new Color(0.95f, 0.72f, 0.32f));
+            TextAnchor prevAlign = GUI.skin.label.alignment;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
 
-            GUI.skin.label.fontSize = 15;
-            GUI.Label(new Rect(x + 28, y + 72, w - 56, 128), ending.Epilogue);
-
+            GUI.skin.label.alignment = TextAnchor.MiddleCenter;
             GUI.skin.label.fontSize = 13;
-            DrawTinted(new Rect(x + 28, y + 206, w - 56, 22), "CHOICES THAT MATTERED", new Color(0.92f, 0.72f, 0.38f));
+            DrawTinted(new Rect(x + 32, y + 20, w - 64, 20), state.Phase == DayPhase.Won ? "EPILOGUE  •  IRONWOOD PASS" : "EPILOGUE  •  WINTER'S END", accent);
+
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 28;
+            DrawTinted(new Rect(x + 32, y + 42, w - 64, 38), ending.Title, new Color(0.97f, 0.95f, 0.90f));
+            GUI.skin.label.fontStyle = prevStyle;
+
+            GUI.skin.label.fontSize = 15;
+            DrawTinted(new Rect(x + 32, y + 82, w - 64, 24), ending.Subtitle, accent);
+
+            Fill(new Rect(x + w * 0.25f, y + 112, w * 0.50f, 1), new Color(1f, 1f, 1f, 0.16f));
+
+            GUI.skin.label.alignment = TextAnchor.UpperLeft;
+            GUI.skin.label.fontSize = 16;
+            DrawTinted(new Rect(x + 40, y + 126, w - 80, 128), ending.Epilogue, new Color(0.92f, 0.93f, 0.95f));
+
+            Fill(new Rect(x + 40, y + 260, w - 80, 1), new Color(1f, 1f, 1f, 0.12f));
+            GUI.skin.label.fontSize = 13;
+            DrawTinted(new Rect(x + 40, y + 270, w - 80, 22), "CHOICES THAT MATTERED", accent);
+
             GUI.skin.label.fontSize = 14;
             int shown = Math.Min(4, choices.Count);
             for (int i = 0; i < shown; i++)
             {
-                GUI.Label(new Rect(x + 32, y + 230 + i * 32, w - 64, 30), "• " + choices[i]);
+                DrawTinted(new Rect(x + 44, y + 296 + i * 28, w - 88, 26), "•  " + choices[i], new Color(0.84f, 0.88f, 0.92f));
             }
 
-            GUI.skin.label.fontSize = 14;
+            GUI.skin.label.fontSize = 13;
             string stats = "Days: " + state.Day + "/" + Rules.WinterDays +
-                           "   Alive: " + state.LivingCount() + "/" + state.Survivors.Count +
-                           "   Bond: " + state.FamilyBond +
-                           "   Food: " + state.Food + "   Wood: " + state.Wood + "   Warmth: " + state.Warmth;
-            DrawTinted(new Rect(x + 28, y + 372, w - 56, 28), stats, new Color(0.74f, 0.80f, 0.86f));
+                           "   •   Alive: " + state.LivingCount() + "/" + state.Survivors.Count +
+                           "   •   Bond: " + state.FamilyBond +
+                           "   •   Food " + state.Food + "  Wood " + state.Wood + "  Warmth " + state.Warmth;
+            DrawTinted(new Rect(x + 40, y + 422, w - 80, 24), stats, new Color(0.70f, 0.77f, 0.85f));
             GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.alignment = prevAlign;
 
             EnsureSelectedStyle();
-            if (GUI.Button(new Rect(x + 100, y + h - 68, 210, 46), "Play again", _selectedJob))
+            if (GUI.Button(new Rect(x + w * 0.5f - 210f, y + h - 66, 200f, 44f), "Play again", _selectedJob))
             {
                 StartNewRun();
             }
-            if (GUI.Button(new Rect(x + 340, y + h - 64, 180, 40), "Menu"))
+            if (GUI.Button(new Rect(x + w * 0.5f + 16f, y + h - 64, 190f, 40f), "Menu"))
             {
                 ReturnToMenu();
             }
+            GUI.color = prevColor;
         }
 
         internal void StartNewRun()
