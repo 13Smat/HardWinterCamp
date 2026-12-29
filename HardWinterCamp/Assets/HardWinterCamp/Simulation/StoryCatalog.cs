@@ -73,18 +73,49 @@ namespace HardWinterCamp.Simulation
         public string Title;
         public string Speaker;
         public string RequiresSurvivorName;
+        public string[] RequiresLiving;
         public string DefaultBody;
         public List<BodyVariant> Variants = new List<BodyVariant>();
         public List<StoryOptionDef> Options = new List<StoryOptionDef>();
 
         public bool Matches(GameState state)
         {
-            if (string.IsNullOrEmpty(RequiresSurvivorName)) return true;
-            if (state == null || state.Survivors == null) return false;
+            if (state == null) return string.IsNullOrEmpty(RequiresSurvivorName);
+            if (!string.IsNullOrEmpty(RequiresSurvivorName) && !HasLivingPrefix(state, RequiresSurvivorName))
+            {
+                return false;
+            }
+            if (RequiresLiving != null)
+            {
+                for (int r = 0; r < RequiresLiving.Length; r++)
+                {
+                    if (!HasLivingPrefix(state, RequiresLiving[r])) return false;
+                }
+            }
+            return true;
+        }
+
+        public string ResolveSpeaker(GameState state)
+        {
+            if (state == null || string.IsNullOrEmpty(Speaker)) return Speaker;
+            // Visiting strangers (Elias/Nora on arrival day) speak even before joining.
+            if (Id == "act1_elias" || Id == "act2_nora") return Speaker;
+            string first = Speaker.Split(' ')[0];
+            if (HasLivingPrefix(state, first)) return Speaker;
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                if (state.Survivors[i].Alive) return state.Survivors[i].Name;
+            }
+            return Speaker;
+        }
+
+        static bool HasLivingPrefix(GameState state, string prefix)
+        {
+            if (state == null || state.Survivors == null || string.IsNullOrEmpty(prefix)) return false;
             for (int i = 0; i < state.Survivors.Count; i++)
             {
                 Survivor s = state.Survivors[i];
-                if (s.Alive && s.Name != null && s.Name.StartsWith(RequiresSurvivorName, StringComparison.OrdinalIgnoreCase))
+                if (s.Alive && s.Name != null && s.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
@@ -96,6 +127,10 @@ namespace HardWinterCamp.Simulation
         {
             if (state != null)
             {
+                if (Id == "act3_whiteout" && !HasLivingPrefix(state, "Milo"))
+                {
+                    return "A final January whiteout slams into Ironwood Pass just as distant yellow strobes flicker somewhere down the lower switchback. The county plow is two miles out and fighting ten-foot drifts. Your cabin walls shudder and the stove is eating dry pine faster than you can split it. Everything comes down to how you cross the last forty-eight hours.";
+                }
                 for (int i = 0; i < Variants.Count; i++)
                 {
                     if (state.HasFlag(Variants[i].RequiredFlag))
@@ -164,6 +199,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act1_radio",
+                RequiresLiving = new[] { "David", "Clara" },
                 Day = 2,
                 Act = 1,
                 Title = "The Dead Radio",
@@ -209,6 +245,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act1_milo_fear",
+                RequiresLiving = new[] { "Milo" },
                 Day = 4,
                 Act = 1,
                 Title = "When the Lantern Dims",
@@ -311,6 +348,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act1_disagreement",
+                RequiresLiving = new[] { "David", "Clara", "Milo" },
                 Day = 6,
                 Act = 1,
                 Title = "Two Ways to Hold a Roof",
@@ -361,6 +399,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act2_birthday",
+                RequiresLiving = new[] { "David", "Clara", "Milo" },
                 Day = 7,
                 Act = 2,
                 Title = "Thirty-Seven in the Snow",
@@ -408,6 +447,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act2_pantry",
+                RequiresLiving = new[] { "Milo" },
                 Day = 8,
                 Act = 2,
                 Title = "The Locked Pantry",
@@ -504,6 +544,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act2_empty_ridge",
+                RequiresLiving = new[] { "David" },
                 Day = 9,
                 Act = 2,
                 Title = "The Unmarked Ridge",
@@ -610,6 +651,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act2_chimney",
+                RequiresLiving = new[] { "David" },
                 Day = 11,
                 Act = 2,
                 Title = "The Cracked Flue",
@@ -713,6 +755,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act2_milo_win",
+                RequiresLiving = new[] { "Milo" },
                 Day = 13,
                 Act = 2,
                 Title = "Milo's Snare Line",
@@ -761,6 +804,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act3_debt",
+                RequiresLiving = new[] { "David" },
                 Day = 15,
                 Act = 3,
                 Title = "The Debt of Winter",
@@ -877,6 +921,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act3_thin_nerves",
+                RequiresLiving = new[] { "David", "Clara", "Milo" },
                 Day = 16,
                 Act = 3,
                 Title = "The Cold Table",
@@ -924,6 +969,7 @@ namespace HardWinterCamp.Simulation
             new StoryBeatDef
             {
                 Id = "act3_safe_choice",
+                RequiresLiving = new[] { "David", "Clara", "Milo" },
                 Day = 17,
                 Act = 3,
                 Title = "The Padlocked Larder",
@@ -1056,69 +1102,101 @@ namespace HardWinterCamp.Simulation
 
         public static RandomEventNarrative DescribeRandomEvent(GameState state, EventKind kind)
         {
-            string david = LivingFirstNameOr(state, 1, "David");
-            string clara = LivingFirstNameOr(state, 2, "Clara");
-            string milo = LivingFirstNameOr(state, 3, "Milo");
-            string sickName = FirstSickName(state);
+            Survivor lead = PickLivingSurvivor(state, 1, null);
+            Survivor helper = PickLivingSurvivor(state, 3, lead);
+            Survivor nurse = PickLivingSurvivor(state, 2, null);
+            Survivor sick = FirstSickSurvivor(state);
 
             if (kind == EventKind.Storm)
             {
+                string leadFirst = FirstNameOf(lead, "Camp");
+                string speaker = lead != null ? lead.Name : "Ironwood Camp";
+                string action = helper != null
+                    ? leadFirst + " braces the cabin door while " + FirstNameOf(helper, "the camp") + " pulls the shutters tight. "
+                    : leadFirst + " braces the cabin door and pulls the shutters tight. ";
                 return new RandomEventNarrative
                 {
                     Title = "Whiteout on Ironwood Pass",
-                    Speaker = david + " Mercer",
+                    Speaker = speaker,
                     Body = "A hard north gale slams into the clearing before dusk, driving snow sideways through the palisade slats. " +
-                           david + " braces the cabin door while " + milo + " pulls the shutters tight. " +
+                           action +
                            "Sheltering inside burns extra firewood, yet sending anyone into that wind risks frostbite and broken footing."
                 };
             }
             if (kind == EventKind.Sickness)
             {
-                string who = string.IsNullOrEmpty(sickName) ? "Someone in camp" : sickName;
+                // Avoid having the sick survivor check their own forehead when another survivor is alive.
+                if (nurse != null && sick != null && nurse.Id == sick.Id)
+                {
+                    Survivor alt = PickLivingSurvivor(state, 1, sick);
+                    if (alt != null) nurse = alt;
+                }
+                string speaker = nurse != null ? nurse.Name : "Ironwood Camp";
+                string who = sick != null ? sick.Name : "Someone in camp";
+                string checkLine = (nurse != null && (sick == null || nurse.Id != sick.Id))
+                    ? FirstNameOf(nurse, "Someone") + " presses a hand to " + who + "'s forehead and frowns—hot skin, shallow breath, and a wet chest cough. "
+                    : who + " wakes with hot skin, shallow breath, and a wet chest cough. ";
                 return new RandomEventNarrative
                 {
                     Title = "Fever in the Bunkroom",
-                    Speaker = clara + " Mercer",
-                    Body = clara + " presses the back of her hand to " + who + "'s forehead and frowns—hot skin, shallow breath, and a wet chest cough. " +
+                    Speaker = speaker,
+                    Body = checkLine +
                            "Bed rest and extra broth give the best odds of breaking the fever, though losing a pair of hands right now hurts the whole camp."
                 };
             }
-            return new RandomEventNarrative
             {
-                Title = "Voices Beyond the Palisade",
-                Speaker = david + " Mercer",
-                Body = "Two snow-crusted travelers hail the gate at twilight, leaning on pine staffs with blue lips and empty packs. " +
-                       milo + " peeks between the fence posts while " + david + " rests a hand on the gate bar. " +
-                       "Sharing food or opening a bunk thins your larder, yet turning them back into the dark won't sit easy."
-            };
-        }
-
-        static string LivingFirstNameOr(GameState state, int id, string fallback)
-        {
-            if (state != null)
-            {
-                Survivor s = state.Find(id);
-                if (s != null && s.Alive && !string.IsNullOrWhiteSpace(s.Name))
+                string leadFirst = FirstNameOf(lead, "Camp");
+                string speaker = lead != null ? lead.Name : "Ironwood Camp";
+                string gateLine = helper != null
+                    ? FirstNameOf(helper, "Someone") + " peeks between the fence posts while " + leadFirst + " rests a hand on the gate bar. "
+                    : leadFirst + " rests a hand on the gate bar and studies them through the fence slats. ";
+                return new RandomEventNarrative
                 {
-                    int sp = s.Name.IndexOf(' ');
-                    return sp > 0 ? s.Name.Substring(0, sp) : s.Name;
-                }
+                    Title = "Voices Beyond the Palisade",
+                    Speaker = speaker,
+                    Body = "Two snow-crusted travelers hail the gate at twilight, leaning on pine staffs with blue lips and empty packs. " +
+                           gateLine +
+                           "Sharing food or opening a bunk thins your larder, yet turning them back into the dark won't sit easy."
+                };
             }
-            return fallback;
         }
 
-        static string FirstSickName(GameState state)
+        static Survivor PickLivingSurvivor(GameState state, int preferredId, Survivor exclude)
         {
-            if (state == null || state.Survivors == null) return "";
+            if (state == null || state.Survivors == null) return null;
+            Survivor pref = state.Find(preferredId);
+            if (pref != null && pref.Alive && (exclude == null || pref.Id != exclude.Id))
+            {
+                return pref;
+            }
             for (int i = 0; i < state.Survivors.Count; i++)
             {
-                if (state.Survivors[i].Alive && state.Survivors[i].Sick)
+                Survivor s = state.Survivors[i];
+                if (s.Alive && (exclude == null || s.Id != exclude.Id))
                 {
-                    return state.Survivors[i].Name;
+                    return s;
                 }
             }
-            return "";
+            return null;
         }
+
+        static Survivor FirstSickSurvivor(GameState state)
+        {
+            if (state == null || state.Survivors == null) return null;
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                if (state.Survivors[i].Alive && state.Survivors[i].Sick) return state.Survivors[i];
+            }
+            return null;
+        }
+
+        static string FirstNameOf(Survivor s, string fallback)
+        {
+            if (s == null || string.IsNullOrWhiteSpace(s.Name)) return fallback;
+            int sp = s.Name.IndexOf(' ');
+            return sp > 0 ? s.Name.Substring(0, sp) : s.Name;
+        }
+
 
         public static int ActForDay(int day)
         {
@@ -1158,7 +1236,8 @@ namespace HardWinterCamp.Simulation
 
         public static StoryBeatDef BeatForDay(GameState state, int day)
         {
-            // Prefer conditional beats whose requirement matches, then fall back to unconditional beat for that day.
+            // Prefer conditional beats whose requirement matches, then fall back to unconditional beat for that day
+            // provided its required living characters are alive.
             StoryBeatDef fallback = null;
             for (int i = 0; i < Beats.Count; i++)
             {
@@ -1171,7 +1250,7 @@ namespace HardWinterCamp.Simulation
                         return beat;
                     }
                 }
-                else if (fallback == null)
+                else if (fallback == null && (state == null || beat.Matches(state)))
                 {
                     fallback = beat;
                 }

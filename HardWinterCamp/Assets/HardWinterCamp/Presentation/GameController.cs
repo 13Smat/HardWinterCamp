@@ -1310,7 +1310,7 @@ namespace HardWinterCamp.Presentation
             {
                 GUI.skin.label.fontSize = 14;
                 DrawTinted(new Rect(view.x, view.y + 8, view.width, 40),
-                    "No entries yet. Clara and Milo write in the camp notebook at the end of each day.",
+                    "No entries yet. The Mercers write in the camp notebook at the end of each day.",
                     new Color(0.74f, 0.78f, 0.84f));
                 GUI.skin.label.fontSize = size;
                 return;
@@ -1409,10 +1409,10 @@ namespace HardWinterCamp.Presentation
             GUI.color = previous;
         }
 
-        void DrawModalBackdrop()
+        void DrawModalBackdrop(float alpha = 0.72f)
         {
             Color previous = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.72f);
+            GUI.color = new Color(0f, 0f, 0f, alpha);
             GUI.DrawTexture(new Rect(0, 0, _vw, _vh), _pixel);
             GUI.color = previous;
         }
@@ -1450,7 +1450,7 @@ namespace HardWinterCamp.Presentation
             {
                 _lastModalKey = key;
                 _modalFadeStart = Time.unscaledTime;
-                if (_audio != null && (key.StartsWith("chapter:") || key.StartsWith("story:") || key.StartsWith("event:") || key.StartsWith("journal:") || key.StartsWith("end:") || key == "coldopen:0"))
+                if (_audio != null && (key.StartsWith("chapter_") || key.StartsWith("story_") || key.StartsWith("event_") || key.StartsWith("journal_") || key.StartsWith("ending_") || key == "coldopen:0"))
                 {
                     _audio.PlayStoryChime();
                 }
@@ -1543,7 +1543,7 @@ namespace HardWinterCamp.Presentation
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
 
-            DrawModalBackdrop();
+            DrawModalBackdrop(0.28f);
             Color prevColor = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, 0.35f + 0.65f * alpha);
 
@@ -1654,16 +1654,16 @@ namespace HardWinterCamp.Presentation
             GUI.color = new Color(1f, 1f, 1f, 0.40f + 0.60f * alpha);
 
             DrawOpaquePanel(new Rect(x, y, w, h), "");
-            Color accent = SpeakerAccent(beat.Speaker);
+            Color accent = SpeakerAccent(beat.ResolveSpeaker(state));
             Fill(new Rect(x + 2, y + 2, w - 4, 4), accent);
 
-            DrawPortrait(new Rect(x + 28, y + 22, 54, 54), beat.Speaker);
+            DrawPortrait(new Rect(x + 28, y + 22, 54, 54), beat.ResolveSpeaker(state));
 
             int prevSize = GUI.skin.label.fontSize;
             FontStyle prevStyle = GUI.skin.label.fontStyle;
 
             GUI.skin.label.fontSize = 13;
-            string eyebrow = (string.IsNullOrEmpty(beat.Speaker) ? "CAMP" : beat.Speaker.ToUpperInvariant()) + "   •   ACT " + beat.Act + " · DAY " + state.Day;
+            string eyebrow = (string.IsNullOrEmpty(beat.ResolveSpeaker(state)) ? "CAMP" : beat.ResolveSpeaker(state).ToUpperInvariant()) + "   •   ACT " + beat.Act + " · DAY " + state.Day;
             DrawTinted(new Rect(x + 96, y + 24, w - 250, 20), eyebrow, accent);
 
             GUI.skin.label.fontStyle = FontStyle.Bold;

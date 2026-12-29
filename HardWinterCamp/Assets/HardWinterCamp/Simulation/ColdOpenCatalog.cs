@@ -28,9 +28,9 @@ namespace HardWinterCamp.Simulation
             new ColdOpenCard
             {
                 SceneKey = "breakdown",
-                Kicker = "SIX MILES PAST THE MILEPOST",
+                Kicker = "TWO MILES BELOW THE SUMMIT",
                 Title = "Dead on the Switchback",
-                Body = "A sharp crack under the hood, then silence as the steering went heavy. The pickup slid nose-first into a drift with a snapped belt and a dying battery. Steam curled from the grille while Clara pulled both wool blankets out of the cab and wrapped them around Milo's shoulders."
+                Body = "A hard metallic knock under the hood, then silence as the engine threw a rod two miles below the summit. The pickup slid nose-first into a drift while snow already erased the ruts behind them. Steam curled from the grille as Clara pulled both wool blankets from the cab and wrapped them around Milo's shoulders."
             },
             new ColdOpenCard
             {

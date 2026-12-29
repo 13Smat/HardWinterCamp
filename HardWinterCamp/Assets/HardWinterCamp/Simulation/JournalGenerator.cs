@@ -110,7 +110,16 @@ namespace HardWinterCamp.Simulation
             string author = PickAuthor(state, ctx.Day);
             string title = PickTitle(ctx);
             HashSet<string> used = CollectUsedSentences(state);
-            string body = BuildBody(state, ctx, author, used);
+            string body;
+            _activeState = state;
+            try
+            {
+                body = BuildBody(state, ctx, author, used);
+            }
+            finally
+            {
+                _activeState = null;
+            }
             return new JournalEntry
             {
                 Day = ctx.Day,
@@ -161,6 +170,49 @@ namespace HardWinterCamp.Simulation
             return list.ToArray();
         }
 
+        [ThreadStatic]
+        static GameState _activeState;
+
+        static bool MentionsDeadCharacter(GameState state, string line)
+        {
+            if (state == null || string.IsNullOrEmpty(line)) return false;
+            Survivor david = state.Find(1);
+            Survivor clara = state.Find(2);
+            Survivor milo = state.Find(3);
+            if (david != null && !david.Alive && (ContainsWord(line, "David") || ContainsWord(line, "Dad"))) return true;
+            if (clara != null && !clara.Alive && (ContainsWord(line, "Clara") || ContainsWord(line, "Mom"))) return true;
+            if (milo != null && !milo.Alive && ContainsWord(line, "Milo")) return true;
+            if (HasDeadName(state, "Elias") && ContainsWord(line, "Elias")) return true;
+            if (HasDeadName(state, "Nora") && ContainsWord(line, "Nora")) return true;
+            return false;
+        }
+
+        static bool HasDeadName(GameState state, string prefix)
+        {
+            if (state == null || state.Survivors == null) return false;
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                Survivor s = state.Survivors[i];
+                if (!s.Alive && s.Name != null && s.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        static bool ContainsWord(string text, string word)
+        {
+            int idx = text.IndexOf(word, StringComparison.OrdinalIgnoreCase);
+            while (idx >= 0)
+            {
+                bool leftOk = idx == 0 || !char.IsLetter(text[idx - 1]);
+                int end = idx + word.Length;
+                bool rightOk = end >= text.Length || !char.IsLetter(text[end]);
+                if (leftOk && rightOk) return true;
+                idx = text.IndexOf(word, idx + 1, StringComparison.OrdinalIgnoreCase);
+            }
+            return false;
+        }
+
         static string TryPickUnused(string[] pool, int seed, HashSet<string> used)
         {
             if (pool == null || pool.Length == 0) return null;
@@ -168,6 +220,7 @@ namespace HardWinterCamp.Simulation
             for (int i = 0; i < pool.Length; i++)
             {
                 string candidate = pool[(start + i) % pool.Length];
+                if (MentionsDeadCharacter(_activeState, candidate)) continue;
                 if (!ContainsAnyUsedSentence(candidate, used))
                 {
                     MarkUsed(candidate, used);
@@ -180,19 +233,19 @@ namespace HardWinterCamp.Simulation
         static string PickUnused(string[] pool, int seed, HashSet<string> used)
         {
             if (pool == null || pool.Length == 0) return "";
+            string picked = TryPickUnused(pool, seed, used);
+            if (picked != null) return picked;
             int start = Math.Abs(seed) % pool.Length;
             for (int i = 0; i < pool.Length; i++)
             {
-                string candidate = pool[(start + i) % pool.Length];
-                if (!ContainsAnyUsedSentence(candidate, used))
+                string c = pool[(start + i) % pool.Length];
+                if (!MentionsDeadCharacter(_activeState, c))
                 {
-                    MarkUsed(candidate, used);
-                    return candidate;
+                    MarkUsed(c, used);
+                    return c;
                 }
             }
-            string fallback = pool[start];
-            MarkUsed(fallback, used);
-            return fallback;
+            return "The stove is banked and the pass is quiet for the night.";
         }
 
         static bool ContainsAnyUsedSentence(string candidate, HashSet<string> used)
@@ -229,7 +282,19 @@ namespace HardWinterCamp.Simulation
             if (claraAlive) return "Clara";
             if (davidAlive) return "David";
             if (miloAlive) return "Milo";
-            return "David";
+            if (state != null && state.Survivors != null)
+            {
+                for (int i = 0; i < state.Survivors.Count; i++)
+                {
+                    if (state.Survivors[i].Alive && !string.IsNullOrWhiteSpace(state.Survivors[i].Name))
+                    {
+                        string n = state.Survivors[i].Name;
+                        int sp = n.IndexOf(' ');
+                        return sp > 0 ? n.Substring(0, sp) : n;
+                    }
+                }
+            }
+            return "Camp";
         }
 
         static string PickTitle(DayJournalContext ctx)
