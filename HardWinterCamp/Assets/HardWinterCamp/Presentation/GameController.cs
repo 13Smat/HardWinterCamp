@@ -308,7 +308,7 @@ namespace HardWinterCamp.Presentation
             TrackDusk(state);
             DrawTopBar(state);
 
-            bool modal = state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
+            bool modal = (state.PendingChapter > 0 && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !modal;
             _hoverSurvivor = -1;
@@ -323,9 +323,20 @@ namespace HardWinterCamp.Presentation
             DrawBottomBar(state, modal, wasEnabled);
             GUI.enabled = wasEnabled;
 
-            if (state.Phase == DayPhase.AwaitingEvent)
+            if (state.PendingChapter > 0 && state.Phase == DayPhase.Planning)
             {
-                DrawEvent(state);
+                DrawChapterCard(state);
+            }
+            else if (state.Phase == DayPhase.AwaitingEvent)
+            {
+                if (state.PendingEvent == EventKind.Story)
+                {
+                    DrawStoryScene(state);
+                }
+                else
+                {
+                    DrawEvent(state);
+                }
             }
             else if (state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost)
             {
@@ -957,6 +968,87 @@ namespace HardWinterCamp.Presentation
             return _centeredTitle;
         }
 
+        void DrawChapterCard(GameState state)
+        {
+            ChapterDef ch = StoryCatalog.ChapterForAct(state.PendingChapter);
+            float w = 560f;
+            float h = 300f;
+            float x = (_vw - w) * 0.5f;
+            float y = (_vh - h) * 0.5f;
+            DrawModalBackdrop();
+            DrawOpaquePanel(new Rect(x, y, w, h), ch.Title);
+
+            int prevSize = GUI.skin.label.fontSize;
+            TextAnchor prevAlign = GUI.skin.label.alignment;
+
+            GUI.skin.label.alignment = TextAnchor.MiddleCenter;
+            GUI.skin.label.fontSize = 15;
+            DrawTinted(new Rect(x + 28, y + 40, w - 56, 26), ch.Subtitle.ToUpperInvariant(), new Color(0.95f, 0.72f, 0.32f));
+
+            GUI.skin.label.alignment = TextAnchor.UpperLeft;
+            GUI.skin.label.fontSize = 16;
+            GUI.Label(new Rect(x + 32, y + 78, w - 64, 130), ch.Body);
+
+            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.alignment = prevAlign;
+
+            EnsureSelectedStyle();
+            if (GUI.Button(new Rect(x + (w - 220f) * 0.5f, y + h - 68, 220f, 44f), "Begin " + ch.Title.Split(':')[0], _selectedJob))
+            {
+                _sim.DismissChapter();
+                SaveNow();
+            }
+        }
+
+        void DrawStoryScene(GameState state)
+        {
+            StoryBeatDef beat = StoryCatalog.FindBeat(state.PendingStoryId);
+            if (beat == null)
+            {
+                return;
+            }
+            IReadOnlyList<StoryOptionDef> options = _sim.AvailableStoryOptions();
+            float w = Mathf.Max(_panelW, 560f);
+            float h = 195f + options.Count * 86f;
+            if (h > _vh - 40f) h = _vh - 40f;
+            float x = _vw - 16f - w;
+            float y = (_vh - h) * 0.5f;
+
+            Color previousDim = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.24f);
+            GUI.DrawTexture(new Rect(0, 0, _vw, _vh), _pixel);
+            GUI.color = previousDim;
+
+            DrawOpaquePanel(new Rect(x, y, w, h), beat.Title);
+
+            int prevSize = GUI.skin.label.fontSize;
+            float bodyTop = y + 38f;
+            if (!string.IsNullOrEmpty(beat.Speaker))
+            {
+                GUI.skin.label.fontSize = 14;
+                DrawTinted(new Rect(x + 24, bodyTop, w - 48, 22), beat.Speaker.ToUpperInvariant(), new Color(0.95f, 0.72f, 0.32f));
+                bodyTop += 24f;
+            }
+            GUI.skin.label.fontSize = 15;
+            GUI.Label(new Rect(x + 24, bodyTop, w - 48, 114), beat.ResolveBody(state));
+            GUI.skin.label.fontSize = prevSize;
+
+            float optStart = bodyTop + 118f;
+            for (int i = 0; i < options.Count; i++)
+            {
+                StoryOptionDef opt = options[i];
+                float by = optStart + i * 82f;
+                if (GUI.Button(new Rect(x + 28, by, w - 56, 34), opt.Label))
+                {
+                    _sim.ChooseStory(opt.Id);
+                    AfterResolveForPlaytest();
+                }
+                GUI.skin.label.fontSize = 13;
+                DrawTinted(new Rect(x + 34, by + 36, w - 68, 42), opt.Hint, new Color(0.76f, 0.80f, 0.86f));
+                GUI.skin.label.fontSize = prevSize;
+            }
+        }
+
         void DrawEvent(GameState state)
         {
             // Sit over the assignments panel so the camp, storm, and gate stay visible.
@@ -989,22 +1081,47 @@ namespace HardWinterCamp.Presentation
 
         void DrawOutcome(GameState state)
         {
-            float w = 500;
-            float h = 280;
+            EndingId eid = state.Ending != EndingId.None ? state.Ending : StoryCatalog.EvaluateEnding(state);
+            EndingDef ending = StoryCatalog.FindEnding(eid);
+            List<string> choices = StoryCatalog.ChoicesThatMattered(state);
+
+            float w = 640f;
+            float h = 500f;
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
             DrawModalBackdrop();
-            DrawOpaquePanel(new Rect(x, y, w, h), state.Phase == DayPhase.Won ? "Winter survived" : "The camp is lost");
-            GUI.Label(new Rect(x + 24, y + 42, w - 48, 28), state.OutcomeReason);
-            GUI.Label(new Rect(x + 24, y + 78, w - 48, 26), "Days survived: " + state.Day + " / " + Rules.WinterDays);
-            GUI.Label(new Rect(x + 24, y + 104, w - 48, 26), "Survivors alive: " + state.LivingCount() + " / " + state.Survivors.Count);
-            GUI.Label(new Rect(x + 24, y + 130, w - 48, 26), "Food " + state.Food + "    Wood " + state.Wood + "    Warmth " + state.Warmth);
+            DrawOpaquePanel(new Rect(x, y, w, h), ending.Title);
+
+            int prevSize = GUI.skin.label.fontSize;
+            GUI.skin.label.fontSize = 15;
+            DrawTinted(new Rect(x + 28, y + 40, w - 56, 26), ending.Subtitle, new Color(0.95f, 0.72f, 0.32f));
+
+            GUI.skin.label.fontSize = 15;
+            GUI.Label(new Rect(x + 28, y + 72, w - 56, 128), ending.Epilogue);
+
+            GUI.skin.label.fontSize = 13;
+            DrawTinted(new Rect(x + 28, y + 206, w - 56, 22), "CHOICES THAT MATTERED", new Color(0.92f, 0.72f, 0.38f));
+            GUI.skin.label.fontSize = 14;
+            int shown = Math.Min(4, choices.Count);
+            for (int i = 0; i < shown; i++)
+            {
+                GUI.Label(new Rect(x + 32, y + 230 + i * 32, w - 64, 30), "• " + choices[i]);
+            }
+
+            GUI.skin.label.fontSize = 14;
+            string stats = "Days: " + state.Day + "/" + Rules.WinterDays +
+                           "   Alive: " + state.LivingCount() + "/" + state.Survivors.Count +
+                           "   Bond: " + state.FamilyBond +
+                           "   Food: " + state.Food + "   Wood: " + state.Wood + "   Warmth: " + state.Warmth;
+            DrawTinted(new Rect(x + 28, y + 372, w - 56, 28), stats, new Color(0.74f, 0.80f, 0.86f));
+            GUI.skin.label.fontSize = prevSize;
+
             EnsureSelectedStyle();
-            if (GUI.Button(new Rect(x + 36, y + 190, 220, 52), "Play again", _selectedJob))
+            if (GUI.Button(new Rect(x + 100, y + h - 68, 210, 46), "Play again", _selectedJob))
             {
                 StartNewRun();
             }
-            if (GUI.Button(new Rect(x + 280, y + 196, 170, 40), "Menu"))
+            if (GUI.Button(new Rect(x + 340, y + h - 64, 180, 40), "Menu"))
             {
                 ReturnToMenu();
             }

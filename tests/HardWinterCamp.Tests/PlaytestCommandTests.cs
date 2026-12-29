@@ -25,6 +25,10 @@ namespace HardWinterCamp.Tests
         {
             PlaytestCommand command;
             string error;
+            Assert.True(PlaytestCommandParser.TryParse("next", out command, out error));
+            Assert.Equal(PlaytestVerb.Next, command.Verb);
+            Assert.True(PlaytestCommandParser.TryParse("choose milo_radio", out command, out error));
+            Assert.Equal("milo_radio", command.Argument1);
             Assert.True(PlaytestCommandParser.TryParse("choose turnaway", out command, out error));
             Assert.Equal(EventChoice.StrangersTurnAway, command.Choice);
 

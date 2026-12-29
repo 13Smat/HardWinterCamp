@@ -26,7 +26,8 @@ namespace HardWinterCamp.Simulation
         None = 0,
         Storm = 1,
         Sickness = 2,
-        Strangers = 3
+        Strangers = 3,
+        Story = 4
     }
 
     public enum EventChoice
@@ -75,7 +76,7 @@ namespace HardWinterCamp.Simulation
         public const int HighMoraleThreshold = 80;
         public const int HeatWoodCost = 1;
         public const int NightWoodNeed = 2;
-        public const int FedWarmthLoss = 6;
+        public const int FedWarmthLoss = 7;
         public const int UnfedWarmthLoss = 20;
         public const int ColdThreshold = 35;
         public const int ColdDamage = 8;
@@ -140,6 +141,8 @@ namespace HardWinterCamp.Simulation
         public uint RngState;
         public int RunIndex;
         public int Day;
+        public int Act = 1;
+        public int PendingChapter;
         public DayPhase Phase;
         public int Food;
         public int Wood;
@@ -152,10 +155,14 @@ namespace HardWinterCamp.Simulation
         public bool SickForcedRestTonight;
         public int SickSurvivorId;
         public EventKind PendingEvent;
+        public string PendingStoryId = "";
+        public string LastStoryOutcome = "";
+        public EndingId Ending;
         public bool DayResolved;
         public string OutcomeReason;
         public List<Survivor> Survivors = new List<Survivor>();
         public List<string> Log = new List<string>();
+        public List<string> StoryFlags = new List<string>();
 
         public GameState Clone()
         {
@@ -166,6 +173,8 @@ namespace HardWinterCamp.Simulation
                 RngState = RngState,
                 RunIndex = RunIndex,
                 Day = Day,
+                Act = Act,
+                PendingChapter = PendingChapter,
                 Phase = Phase,
                 Food = Food,
                 Wood = Wood,
@@ -178,6 +187,9 @@ namespace HardWinterCamp.Simulation
                 SickForcedRestTonight = SickForcedRestTonight,
                 SickSurvivorId = SickSurvivorId,
                 PendingEvent = PendingEvent,
+                PendingStoryId = PendingStoryId,
+                LastStoryOutcome = LastStoryOutcome,
+                Ending = Ending,
                 DayResolved = DayResolved,
                 OutcomeReason = OutcomeReason
             };
@@ -186,6 +198,7 @@ namespace HardWinterCamp.Simulation
                 copy.Survivors.Add(Survivors[i].Clone());
             }
             copy.Log.AddRange(Log);
+            copy.StoryFlags.AddRange(StoryFlags);
             return copy;
         }
 
@@ -228,6 +241,24 @@ namespace HardWinterCamp.Simulation
                 }
             }
             return count == 0 ? 0 : sum / count;
+        }
+
+        public bool HasFlag(string flag)
+        {
+            if (string.IsNullOrEmpty(flag)) return false;
+            for (int i = 0; i < StoryFlags.Count; i++)
+            {
+                if (string.Equals(StoryFlags[i], flag, StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        public void AddFlag(string flag)
+        {
+            if (!string.IsNullOrEmpty(flag) && !HasFlag(flag))
+            {
+                StoryFlags.Add(flag);
+            }
         }
 
         public Survivor Find(int id)

@@ -16,6 +16,8 @@ namespace HardWinterCamp.Simulation
             WriteUInt(sb, "rngState", state.RngState, false);
             WriteInt(sb, "runIndex", state.RunIndex, false);
             WriteInt(sb, "day", state.Day, false);
+            WriteInt(sb, "act", state.Act, false);
+            WriteInt(sb, "pendingChapter", state.PendingChapter, false);
             WriteInt(sb, "phase", (int)state.Phase, false);
             WriteInt(sb, "food", state.Food, false);
             WriteInt(sb, "wood", state.Wood, false);
@@ -28,6 +30,9 @@ namespace HardWinterCamp.Simulation
             WriteBool(sb, "sickForcedRestTonight", state.SickForcedRestTonight, false);
             WriteInt(sb, "sickSurvivorId", state.SickSurvivorId, false);
             WriteInt(sb, "pendingEvent", (int)state.PendingEvent, false);
+            WriteString(sb, "pendingStoryId", state.PendingStoryId ?? "", false);
+            WriteString(sb, "lastStoryOutcome", state.LastStoryOutcome ?? "", false);
+            WriteInt(sb, "ending", (int)state.Ending, false);
             WriteBool(sb, "dayResolved", state.DayResolved, false);
             WriteString(sb, "outcomeReason", state.OutcomeReason ?? "", false);
 
@@ -44,6 +49,14 @@ namespace HardWinterCamp.Simulation
             {
                 if (i > 0) sb.Append(',');
                 sb.Append('"').Append(Escape(state.Log[i] ?? "")).Append('"');
+            }
+            sb.Append(']');
+
+            sb.Append(",\"storyFlags\":[");
+            for (int i = 0; i < state.StoryFlags.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append('"').Append(Escape(state.StoryFlags[i] ?? "")).Append('"');
             }
             sb.Append(']');
 
@@ -89,6 +102,8 @@ namespace HardWinterCamp.Simulation
                 case "rngState": state.RngState = reader.ReadUInt(); break;
                 case "runIndex": state.RunIndex = reader.ReadInt(); break;
                 case "day": state.Day = reader.ReadInt(); break;
+                case "act": state.Act = reader.ReadInt(); break;
+                case "pendingChapter": state.PendingChapter = reader.ReadInt(); break;
                 case "phase": state.Phase = (DayPhase)reader.ReadInt(); break;
                 case "food": state.Food = reader.ReadInt(); break;
                 case "wood": state.Wood = reader.ReadInt(); break;
@@ -101,10 +116,14 @@ namespace HardWinterCamp.Simulation
                 case "sickForcedRestTonight": state.SickForcedRestTonight = reader.ReadBool(); break;
                 case "sickSurvivorId": state.SickSurvivorId = reader.ReadInt(); break;
                 case "pendingEvent": state.PendingEvent = (EventKind)reader.ReadInt(); break;
+                case "pendingStoryId": state.PendingStoryId = reader.ReadString(); break;
+                case "lastStoryOutcome": state.LastStoryOutcome = reader.ReadString(); break;
+                case "ending": state.Ending = (EndingId)reader.ReadInt(); break;
                 case "dayResolved": state.DayResolved = reader.ReadBool(); break;
                 case "outcomeReason": state.OutcomeReason = reader.ReadString(); break;
                 case "survivors": ReadSurvivors(reader, state); break;
                 case "log": ReadLog(reader, state); break;
+                case "storyFlags": ReadStringList(reader, state.StoryFlags); break;
                 default: reader.SkipValue(); break;
             }
         }
@@ -166,6 +185,19 @@ namespace HardWinterCamp.Simulation
             }
             reader.Expect('}');
             return s;
+        }
+
+        static void ReadStringList(Reader reader, List<string> target)
+        {
+            reader.Expect('[');
+            bool first = true;
+            while (!reader.Peek(']'))
+            {
+                if (!first) reader.Expect(',');
+                first = false;
+                target.Add(reader.ReadString());
+            }
+            reader.Expect(']');
         }
 
         static void ReadLog(Reader reader, GameState state)

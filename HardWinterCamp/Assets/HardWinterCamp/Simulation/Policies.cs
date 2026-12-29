@@ -7,6 +7,7 @@ namespace HardWinterCamp.Simulation
         string Name { get; }
         void Assign(GameSim sim);
         EventChoice Choose(GameSim sim);
+        string ChooseStory(GameSim sim);
     }
 
     public sealed class SensiblePolicy : IPlayPolicy
@@ -131,6 +132,29 @@ namespace HardWinterCamp.Simulation
             return EventChoice.StrangersTurnAway;
         }
 
+        public string ChooseStory(GameSim sim)
+        {
+            IReadOnlyList<StoryOptionDef> opts = sim.AvailableStoryOptions();
+            string[] preferred =
+            {
+                "milo_radio", "fix_radio",
+                "elias_join", "elias_helped",
+                "pry_floor", "leave_pantry",
+                "signal_fire", "ridge_crate",
+                "nora_join", "nora_trade",
+                "debt_haul", "debt_feast",
+                "final_huddle", "final_burn"
+            };
+            for (int p = 0; p < preferred.Length; p++)
+            {
+                for (int i = 0; i < opts.Count; i++)
+                {
+                    if (opts[i].Id == preferred[p]) return opts[i].Id;
+                }
+            }
+            return opts.Count > 0 ? opts[0].Id : "";
+        }
+
         static bool Has(IReadOnlyList<EventChoice> list, EventChoice choice)
         {
             for (int i = 0; i < list.Count; i++)
@@ -177,6 +201,12 @@ namespace HardWinterCamp.Simulation
             }
             return EventChoice.StrangersTurnAway;
         }
+
+        public string ChooseStory(GameSim sim)
+        {
+            IReadOnlyList<StoryOptionDef> opts = sim.AvailableStoryOptions();
+            return opts.Count > 0 ? opts[opts.Count - 1].Id : "";
+        }
     }
 
     public static class PolicyRunner
@@ -195,7 +225,14 @@ namespace HardWinterCamp.Simulation
                 }
                 else if (sim.State.Phase == DayPhase.AwaitingEvent)
                 {
-                    sim.ChooseEvent(policy.Choose(sim));
+                    if (sim.State.PendingEvent == EventKind.Story)
+                    {
+                        sim.ChooseStory(policy.ChooseStory(sim));
+                    }
+                    else
+                    {
+                        sim.ChooseEvent(policy.Choose(sim));
+                    }
                 }
             }
             return sim.State.Phase;

@@ -26,6 +26,8 @@ namespace HardWinterCamp.Simulation
                 RngState = rng,
                 RunIndex = runIndex,
                 Day = 1,
+                Act = 1,
+                PendingChapter = 1,
                 Phase = DayPhase.Planning,
                 Food = Rules.StartFood,
                 Wood = Rules.StartWood,
@@ -44,6 +46,11 @@ namespace HardWinterCamp.Simulation
             sim.BeginMorning();
             sim.AddLog("Day 1. Ironwood Pass closed behind the truck. Hold the camp for 20 days.");
             return sim;
+        }
+
+        public void DismissChapter()
+        {
+            State.PendingChapter = 0;
         }
 
         public void Assign(int survivorId, Job job)
@@ -169,6 +176,147 @@ namespace HardWinterCamp.Simulation
             RequirePhase(DayPhase.Planning);
             State.TodayStorm = true;
             State.StormWarned = warned;
+        }
+
+        public IReadOnlyList<StoryOptionDef> AvailableStoryOptions()
+        {
+            var list = new List<StoryOptionDef>();
+            if (State.Phase != DayPhase.AwaitingEvent || State.PendingEvent != EventKind.Story)
+            {
+                return list;
+            }
+            StoryBeatDef beat = StoryCatalog.FindBeat(State.PendingStoryId);
+            if (beat == null)
+            {
+                return list;
+            }
+            for (int i = 0; i < beat.Options.Count; i++)
+            {
+                if (IsStoryOptionLegal(beat.Options[i]))
+                {
+                    list.Add(beat.Options[i]);
+                }
+            }
+            return list;
+        }
+
+        public bool IsStoryOptionLegal(StoryOptionDef opt)
+        {
+            if (opt == null) return false;
+            if (State.Wood < opt.RequireWood) return false;
+            if (State.Food < opt.RequireFood) return false;
+            if (opt.RequireFreeSlot && State.LivingCount() >= Rules.MaxSurvivors) return false;
+            if (opt.RequireHealthyAdult && FirstHealthyAdult() == null) return false;
+            return true;
+        }
+
+        public void ChooseStory(string optionId)
+        {
+            RequirePhase(DayPhase.AwaitingEvent);
+            if (State.PendingEvent != EventKind.Story)
+            {
+                throw new InvalidOperationException("No story scene is waiting.");
+            }
+            StoryBeatDef beat = StoryCatalog.FindBeat(State.PendingStoryId);
+            if (beat == null)
+            {
+                throw new InvalidOperationException("Unknown story scene.");
+            }
+            StoryOptionDef chosen = null;
+            for (int i = 0; i < beat.Options.Count; i++)
+            {
+                if (string.Equals(beat.Options[i].Id, optionId, StringComparison.OrdinalIgnoreCase))
+                {
+                    chosen = beat.Options[i];
+                    break;
+                }
+            }
+            if (chosen == null || !IsStoryOptionLegal(chosen))
+            {
+                throw new InvalidOperationException("That story choice is not available.");
+            }
+
+            bool hasBonus = (!string.IsNullOrEmpty(chosen.BonusIfFlag) && State.HasFlag(chosen.BonusIfFlag)) ||
+                            (!string.IsNullOrEmpty(chosen.BonusIfAltFlag) && State.HasFlag(chosen.BonusIfAltFlag));
+
+            State.Food = Math.Max(0, State.Food + chosen.FoodDelta + (hasBonus ? chosen.BonusFoodDelta : 0));
+            State.Wood = Math.Max(0, State.Wood + chosen.WoodDelta + (hasBonus ? chosen.BonusWoodDelta : 0));
+            State.Warmth = Clamp(State.Warmth + chosen.WarmthDelta, 0, 100);
+            State.FamilyBond = Clamp(State.FamilyBond + chosen.BondDelta, 0, 100);
+
+            if (chosen.MoraleDelta != 0)
+            {
+                ShiftAllMorale(chosen.MoraleDelta);
+            }
+            if (chosen.AllHealthDelta != 0)
+            {
+                for (int i = 0; i < State.Survivors.Count; i++)
+                {
+                    if (State.Survivors[i].Alive)
+                    {
+                        State.Survivors[i].Health = Clamp(State.Survivors[i].Health + chosen.AllHealthDelta, 0, 100);
+                    }
+                }
+            }
+            if (chosen.ChildMoraleDelta != 0 || chosen.ChildHealthDelta != 0)
+            {
+                Survivor child = FirstLivingChild();
+                if (child != null)
+                {
+                    child.Morale = Clamp(child.Morale + chosen.ChildMoraleDelta, 0, 100);
+                    child.Health = Clamp(child.Health + chosen.ChildHealthDelta, 0, 100);
+                }
+            }
+            if (chosen.AdultHealthDelta != 0)
+            {
+                Survivor adult = FirstHealthyAdult() ?? FirstLivingAdult();
+                if (adult != null)
+                {
+                    adult.Health = Clamp(adult.Health + chosen.AdultHealthDelta, 0, 100);
+                }
+            }
+            if (chosen.Joiner != null && State.LivingCount() < Rules.MaxSurvivors)
+            {
+                int id = NextSurvivorId();
+                Survivor joiner = Make(id, chosen.Joiner.Name, chosen.Joiner.Trait, chosen.Joiner.Age, false, false, chosen.Joiner.Backstory);
+                joiner.Sick = chosen.Joiner.StartsSick;
+                joiner.Job = Job.Unassigned;
+                State.Survivors.Add(joiner);
+            }
+
+            State.AddFlag(chosen.SetFlag);
+            string outcome = hasBonus && !string.IsNullOrEmpty(chosen.BonusOutcomeText) ? chosen.BonusOutcomeText : chosen.OutcomeText;
+            State.LastStoryOutcome = outcome ?? "";
+            if (!string.IsNullOrEmpty(outcome))
+            {
+                AddLog(outcome);
+            }
+
+            KillTheDead();
+            State.PendingEvent = EventKind.None;
+            State.PendingStoryId = "";
+            if (CheckEnd())
+            {
+                return;
+            }
+            AdvanceToNextMorningOrWin();
+        }
+
+        public void ForceStoryBeat(string beatId)
+        {
+            if (State.Phase != DayPhase.Planning && State.Phase != DayPhase.AwaitingEvent)
+            {
+                throw new InvalidOperationException("The run is already over.");
+            }
+            StoryBeatDef beat = StoryCatalog.FindBeat(beatId);
+            if (beat == null)
+            {
+                throw new InvalidOperationException("Unknown story beat: " + beatId);
+            }
+            State.Phase = DayPhase.AwaitingEvent;
+            State.PendingEvent = EventKind.Story;
+            State.PendingStoryId = beat.Id;
+            AddLog(beat.Title + ".");
         }
 
         public void ForceEveningEvent(EventKind kind)
@@ -643,6 +791,16 @@ namespace HardWinterCamp.Simulation
 
         void MaybeQueueEveningEvent()
         {
+            StoryBeatDef beat = StoryCatalog.BeatForDay(State.Day);
+            if (beat != null)
+            {
+                State.Phase = DayPhase.AwaitingEvent;
+                State.PendingEvent = EventKind.Story;
+                State.PendingStoryId = beat.Id;
+                AddLog(beat.Title + ".");
+                return;
+            }
+
             if (State.Day <= 2)
             {
                 AdvanceToNextMorningOrWin();
@@ -704,7 +862,8 @@ namespace HardWinterCamp.Simulation
             if (State.LivingCount() <= 0)
             {
                 State.Phase = DayPhase.Lost;
-                State.OutcomeReason = "The last survivor died on day " + State.Day + ".";
+                State.Ending = EndingId.CampLost;
+                State.OutcomeReason = StoryCatalog.FindEnding(State.Ending).Subtitle;
                 AddLog(State.OutcomeReason);
                 return;
             }
@@ -713,12 +872,20 @@ namespace HardWinterCamp.Simulation
             {
                 State.Phase = DayPhase.Won;
                 State.PendingEvent = EventKind.None;
-                State.OutcomeReason = "The camp survived all 20 days.";
+                State.PendingStoryId = "";
+                State.Ending = StoryCatalog.EvaluateEnding(State);
+                State.OutcomeReason = StoryCatalog.FindEnding(State.Ending).Subtitle;
                 AddLog(State.OutcomeReason);
                 return;
             }
 
             State.Day += 1;
+            State.Act = StoryCatalog.ActForDay(State.Day);
+            ChapterDef newChapter = StoryCatalog.ChapterStartingOnDay(State.Day);
+            if (newChapter != null)
+            {
+                State.PendingChapter = newChapter.Act;
+            }
             State.Phase = DayPhase.Planning;
             State.PendingEvent = EventKind.None;
             State.DayResolved = false;
@@ -764,7 +931,7 @@ namespace HardWinterCamp.Simulation
             }
 
             SeededRng rng = Rng();
-            bool storm = State.Day >= 3 && rng.Chance(22);
+            bool storm = State.Day >= 3 && !StoryCatalog.HasBeatOnDay(State.Day) && rng.Chance(22);
             State.RngState = rng.State;
             State.TodayStorm = storm;
             State.StormWarned = storm && State.ScoutedToday;
@@ -875,11 +1042,42 @@ namespace HardWinterCamp.Simulation
             {
                 State.Phase = DayPhase.Lost;
                 State.PendingEvent = EventKind.None;
-                State.OutcomeReason = "The last survivor died on day " + State.Day + ".";
+                State.PendingStoryId = "";
+                State.Ending = EndingId.CampLost;
+                State.OutcomeReason = StoryCatalog.FindEnding(State.Ending).Subtitle;
                 AddLog(State.OutcomeReason);
                 return true;
             }
             return false;
+        }
+
+        Survivor FirstLivingChild()
+        {
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                if (State.Survivors[i].Alive && State.Survivors[i].IsChild) return State.Survivors[i];
+            }
+            return null;
+        }
+
+        Survivor FirstHealthyAdult()
+        {
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                Survivor s = State.Survivors[i];
+                if (s.Alive && !s.IsChild && !s.Sick && s.Health >= 30) return s;
+            }
+            return null;
+        }
+
+        Survivor FirstLivingAdult()
+        {
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                Survivor s = State.Survivors[i];
+                if (s.Alive && !s.IsChild) return s;
+            }
+            return null;
         }
 
         Survivor FirstHealthy()

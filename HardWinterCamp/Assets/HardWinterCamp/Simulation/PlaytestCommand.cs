@@ -15,6 +15,7 @@ namespace HardWinterCamp.Simulation
         Continue,
         Restart,
         Repeat,
+        Next,
         Quit,
         Help
     }
@@ -106,13 +107,12 @@ namespace HardWinterCamp.Simulation
                         error = "Usage: choose <choice>";
                         return false;
                     }
+                    parsed.Argument1 = parts[1];
                     EventChoice choice;
-                    if (!TryParseChoice(parts[1], out choice))
+                    if (TryParseChoice(parts[1], out choice))
                     {
-                        error = "Unknown choice '" + parts[1] + "'.";
-                        return false;
+                        parsed.Choice = choice;
                     }
-                    parsed.Choice = choice;
                     break;
                 case "save":
                     parsed.Verb = PlaytestVerb.Save;
@@ -125,6 +125,9 @@ namespace HardWinterCamp.Simulation
                     break;
                 case "restart":
                     parsed.Verb = PlaytestVerb.Restart;
+                    break;
+                case "next":
+                    parsed.Verb = PlaytestVerb.Next;
                     break;
                 case "repeat":
                     parsed.Verb = PlaytestVerb.Repeat;

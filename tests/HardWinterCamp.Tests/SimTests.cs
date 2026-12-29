@@ -194,7 +194,14 @@ namespace HardWinterCamp.Tests
                 }
                 else
                 {
-                    sim.ChooseEvent(policy.Choose(sim));
+                    if (sim.State.PendingEvent == EventKind.Story)
+                    {
+                        sim.ChooseStory(policy.ChooseStory(sim));
+                    }
+                    else
+                    {
+                        sim.ChooseEvent(policy.Choose(sim));
+                    }
                 }
             }
             Assert.Equal(DayPhase.Won, sim.State.Phase);
@@ -395,7 +402,14 @@ namespace HardWinterCamp.Tests
                 }
                 else if (sim.State.Phase == DayPhase.AwaitingEvent)
                 {
-                    sim.ChooseEvent(policy.Choose(sim));
+                    if (sim.State.PendingEvent == EventKind.Story)
+                    {
+                        sim.ChooseStory(policy.ChooseStory(sim));
+                    }
+                    else
+                    {
+                        sim.ChooseEvent(policy.Choose(sim));
+                    }
                 }
             }
         }

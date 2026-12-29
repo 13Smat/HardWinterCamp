@@ -171,6 +171,14 @@ namespace HardWinterCamp.Presentation
                 case PlaytestVerb.Restart:
                     _game.StartNewRun(command.Seed);
                     return false;
+                case PlaytestVerb.Next:
+                    RequirePlay();
+                    if (_game.Sim.State.PendingChapter > 0)
+                    {
+                        _game.Sim.DismissChapter();
+                        _game.SaveNow();
+                    }
+                    return false;
                 case PlaytestVerb.Repeat:
                     RequirePlay();
                     _game.Sim.RepeatYesterday();
@@ -347,6 +355,9 @@ namespace HardWinterCamp.Presentation
             GameState st = sim.State;
             sb.Append("  \"run\": {\n");
             sb.Append("    \"day\": ").Append(st.Day).Append(",\n");
+            sb.Append("    \"act\": ").Append(st.Act).Append(",\n");
+            sb.Append("    \"pendingChapter\": ").Append(st.PendingChapter).Append(",\n");
+            sb.Append("    \"familyBond\": ").Append(st.FamilyBond).Append(",\n");
             Field(sb, "phase", st.Phase.ToString(), true, 4);
             sb.Append("    \"seed\": ").Append(st.Seed).Append(",\n");
             sb.Append("    \"food\": ").Append(st.Food).Append(",\n");
@@ -355,6 +366,8 @@ namespace HardWinterCamp.Presentation
             sb.Append("    \"people\": ").Append(st.LivingCount()).Append(",\n");
             sb.Append("    \"stormWarned\": ").Append(st.StormWarned ? "true" : "false").Append(",\n");
             Field(sb, "pendingEvent", st.PendingEvent.ToString(), true, 4);
+            Field(sb, "pendingStoryId", st.PendingStoryId ?? "", true, 4);
+            Field(sb, "ending", st.Ending.ToString(), true, 4);
             Field(sb, "outcome", st.OutcomeReason, true, 4);
             sb.Append("    \"choices\": [");
             IReadOnlyList<EventChoice> choices = sim.AvailableChoices();
@@ -372,6 +385,8 @@ namespace HardWinterCamp.Presentation
                   .Append(", \"name\": \"").Append(Escape(s.Name)).Append("\"")
                   .Append(", \"job\": \"").Append(s.Job.ToString()).Append("\"")
                   .Append(", \"health\": ").Append(s.Health)
+                  .Append(", \"morale\": ").Append(s.Morale)
+                  .Append(", \"isChild\": ").Append(s.IsChild ? "true" : "false")
                   .Append(", \"sick\": ").Append(s.Sick ? "true" : "false")
                   .Append(", \"alive\": ").Append(s.Alive ? "true" : "false")
                   .Append(", \"mustRest\": ").Append(s.ForcedRestToday ? "true" : "false")
@@ -379,6 +394,13 @@ namespace HardWinterCamp.Presentation
                 sb.Append(i + 1 < st.Survivors.Count ? ",\n" : "\n");
             }
             sb.Append("    ],\n");
+            sb.Append("    \"storyFlags\": [");
+            for (int i = 0; i < st.StoryFlags.Count; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append('"').Append(Escape(st.StoryFlags[i])).Append('"');
+            }
+            sb.Append("],\n");
             sb.Append("    \"log\": [\n");
             int start = Math.Max(0, st.Log.Count - 8);
             for (int i = start; i < st.Log.Count; i++)
