@@ -358,12 +358,14 @@ namespace HardWinterCamp.Simulation
                             "We lost " + who + " before dawn, and the silence left behind is heavier than the snow.",
                             "I sat with " + who + " until the breathing stopped, wishing a stethoscope could bargain with the cold."
                         };
-                return PickUnused(lines, pick, used);
+                string mourn = lines[Math.Abs(pick) % lines.Length];
+                MarkUsed(mourn, used);
+                return mourn;
             }
 
             if (!string.IsNullOrEmpty(ctx.StoryOutcome))
             {
-                string outcome = ctx.StoryOutcome.Trim();
+                string outcome = PersonalizeStoryOutcome(ctx.StoryOutcome.Trim(), author);
                 MarkUsed(outcome, used);
                 return outcome;
             }
@@ -730,8 +732,8 @@ namespace HardWinterCamp.Simulation
             if (ctx.Day == 14 && state.HasFlag("milo_arc_brave") && HasLivingName(state, "Milo"))
             {
                 string line = author == "Milo"
-                    ? "My hands didn't even shake when the stovepipe slipped tonight. I don't think the dark outside is bigger than us anymore."
-                    : "Milo stood right beside the sparks without flinching tonight; somewhere in these two weeks he stopped being afraid of the dark.";
+                    ? "I don't think the dark outside is bigger than us anymore."
+                    : "Somewhere in these two weeks he stopped being afraid of the dark, and we can see it in how he carries himself.";
                 MarkUsed(line, used);
                 return line;
             }
@@ -952,6 +954,89 @@ namespace HardWinterCamp.Simulation
             if (string.IsNullOrWhiteSpace(fullName)) return "";
             int space = fullName.IndexOf(' ');
             return space > 0 ? fullName.Substring(0, space) : fullName;
+        }
+
+        /// <summary>Converts 3rd-person/2nd-person scene outcome text into the journal author's first-person voice.</summary>
+        public static string PersonalizeStoryOutcome(string outcome, string author)
+        {
+            if (string.IsNullOrEmpty(outcome)) return "";
+            string s = outcome;
+
+            // Convert 2nd-person scene narrator phrasing into 1st-person camp diary voice.
+            s = s.Replace("You and Elias return", "Elias and we returned");
+            s = s.Replace("You nail a warning plank", "We nailed a warning plank");
+            s = s.Replace("You bank the stove and count", "We banked the stove and counted");
+            s = s.Replace("You wrestle the hot stovepipe back bare-handed", "We wrestled the hot stovepipe back bare-handed");
+            s = s.Replace("You drag the wool blankets", "We dragged the wool blankets");
+            s = s.Replace("you haul back", "we hauled back");
+            s = s.Replace("Nora leads you straight", "Nora led us straight");
+            s = s.Replace("Your shelves", "Our shelves");
+            s = s.Replace("Your runner", "Our runner");
+            s = s.Replace("your runner", "our runner");
+            s = s.Replace("your table", "our table");
+
+            if (author == "David")
+            {
+                s = s.Replace("David and Clara splice", "Clara and I spliced");
+                s = s.Replace("David splits", "I split");
+                s = s.Replace("David feeds", "I fed");
+                s = s.Replace("David exhales and sits down beside Clara.", "I exhaled and sat down beside Clara.");
+                s = s.Replace("David stacks", "I stacked");
+                s = s.Replace("David hands Clara", "I handed Clara");
+                s = s.Replace("David wedges", "I wedged");
+                s = s.Replace("David crawls", "I crawled");
+                s = s.Replace("David ties", "I tied");
+                s = s.Replace("David slides once on the frost shingles and catches the eave, then packs", "I slid once on the frost shingles and caught the eave, then packed");
+                s = s.Replace("while David stows", "while I stowed");
+                s = s.Replace("David kneels beside Milo's chair and says he's sorry.", "I knelt beside Milo's chair and said I was sorry.");
+                s = s.Replace("David comes back", "I came back");
+                s = s.Replace("David drops", "I dropped");
+                s = s.Replace("David reaches across the pine planks and admits he was terrified of failing them.", "I reached across the pine planks and admitted I was terrified of failing them.");
+                s = s.Replace("David's", "my");
+                s = s.Replace("David ", "I ");
+            }
+            else if (author == "Clara")
+            {
+                s = s.Replace("David and Clara splice", "David and I spliced");
+                s = s.Replace("beside Clara.", "beside me.");
+                s = s.Replace("while Clara washes", "while I washed");
+                s = s.Replace("hands Clara", "handed me");
+                s = s.Replace("Clara laughs with tears on her lashes", "I laughed with tears on my lashes");
+                s = s.Replace("Clara slips the rough cedar comb into her apron pocket and kisses", "I slipped the rough cedar comb into my apron pocket and kissed");
+                s = s.Replace("though Clara lingers", "though I lingered");
+                s = s.Replace("Clara barely speaks", "I barely spoke");
+                s = s.Replace("Clara tucks", "I tucked");
+                s = s.Replace("while Clara dries", "while I dried");
+                s = s.Replace("Clara laughs once, softly, and rests her forehead against his wrist.", "I laughed once, softly, and rested my forehead against his wrist.");
+                s = s.Replace("Clara's", "my");
+                s = s.Replace("Clara ", "I ");
+            }
+            else if (author == "Milo")
+            {
+                s = s.Replace("Milo spreads the tiny brass screws on his coat and hums while he scrapes", "I spread the tiny brass screws on my coat and hummed while I scraped");
+                s = s.Replace("Milo grips the lantern bail with both mittens and walks", "I gripped the lantern bail with both mittens and walked");
+                s = s.Replace("By dusk Milo can tell", "By dusk I could tell");
+                s = s.Replace("though Milo pulls his knees up", "though I pulled my knees up");
+                s = s.Replace("until Milo's breathing steadies.", "until my breathing steadied.");
+                s = s.Replace("Milo clutches", "I clutched");
+                s = s.Replace("Milo turns", "I turned");
+                s = s.Replace("when Milo carries", "when I carried");
+                s = s.Replace("kisses the top of Milo's head.", "kissed the top of my head.");
+                s = s.Replace("Milo drags out", "I dragged out");
+                s = s.Replace("while Milo holds", "while I held");
+                s = s.Replace("Milo stands an inch taller", "I stood an inch taller");
+                s = s.Replace("Milo nods solemnly while Clara dries his socks", "I nodded solemnly while Mom dried my socks");
+                s = s.Replace("yet Milo eats looking down at his spoon and leaves", "yet I ate looking down at my spoon and left");
+                s = s.Replace("Milo stands steady through the smoke and sparks until the flue seats tight. Nobody calls him little after tonight.", "I stood steady through the smoke and sparks until the flue seated tight. Nobody calls me little after tonight.");
+                s = s.Replace("while Milo watches from behind the bunk curtain, clutching his collar.", "while I watched from behind the bunk curtain, clutching my collar.");
+                s = s.Replace("Even Milo laughs", "Even I laughed");
+                s = s.Replace("beside Milo's chair", "beside my chair");
+                s = s.Replace("though Milo stops asking", "though I stopped asking");
+                s = s.Replace("Milo lines", "I lined");
+                s = s.Replace("Milo's", "my");
+                s = s.Replace("Milo ", "I ");
+            }
+            return s;
         }
     }
 }

@@ -149,5 +149,61 @@ namespace HardWinterCamp.Tests
             }
             Assert.Empty(duplicates);
         }
+
+        [Theory]
+        [InlineData(1, "David Mercer", "David")]
+        [InlineData(2, "Clara Mercer", "Clara")]
+        [InlineData(3, "Milo Mercer", "Milo")]
+        public void Mourning_entry_actually_mourns_the_fallen_instead_of_falling_back(int deadId, string fullName, string firstName)
+        {
+            var sim = GameSim.NewRun(19, 1);
+            sim.State.Day = 20;
+            sim.State.Find(deadId).Alive = false;
+            var ctx = new DayJournalContext { Day = 20, DiedName = fullName };
+
+            JournalEntry entry = JournalGenerator.WriteNight(sim.State, ctx);
+            Assert.Contains(firstName, entry.Title);
+            Assert.Contains(firstName, entry.Body);
+            Assert.DoesNotContain("the pass is quiet for the night", entry.Body);
+        }
+
+        [Fact]
+        public void Personalized_story_outcomes_have_no_self_references_or_second_person_narrator_voice()
+        {
+            string[] authors = { "David", "Clara", "Milo" };
+            foreach (StoryBeatDef beat in StoryCatalog.Beats)
+            {
+                foreach (StoryOptionDef opt in beat.Options)
+                {
+                    string[] texts = { opt.OutcomeText, opt.BonusOutcomeText };
+                    foreach (string raw in texts)
+                    {
+                        if (string.IsNullOrEmpty(raw)) continue;
+                        foreach (string author in authors)
+                        {
+                            string p = JournalGenerator.PersonalizeStoryOutcome(raw, author);
+                            Assert.DoesNotMatch("\\b" + author + "\\b", p);
+                            Assert.DoesNotMatch("\\b[Yy]our\\b", p);
+                            Assert.DoesNotMatch("\\b[Yy]ou\\b", p);
+                        }
+                    }
+                }
+            }
+        }
+
+        [Fact]
+        public void Daily_vignette_provides_flavor_on_day1_day20_and_quiet_days()
+        {
+            var sim = GameSim.NewRun(7, 1);
+            Assert.NotEmpty(StoryCatalog.DailyVignette(sim.State)); // Day 1
+
+            sim.State.Day = Rules.WinterDays;
+            Assert.Contains("plow", StoryCatalog.DailyVignette(sim.State)); // Day 20
+
+            // Quiet day when a beat's required character is absent
+            sim.State.Day = 3;
+            sim.State.Find(3).Alive = false; // Milo beat won't fire -> quiet day vignette fires
+            Assert.NotEmpty(StoryCatalog.DailyVignette(sim.State));
+        }
     }
 }

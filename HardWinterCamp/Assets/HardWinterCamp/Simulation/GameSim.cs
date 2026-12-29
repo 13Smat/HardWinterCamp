@@ -45,7 +45,8 @@ namespace HardWinterCamp.Simulation
                 "Eleven years old. Quick hands for berries and kindling, but tires fast."));
             var sim = new GameSim(state);
             sim.BeginMorning();
-            sim.AddLog("Day 1. Ironwood Pass closed behind the truck. Hold the camp for 20 days.");
+            string v1 = StoryCatalog.DailyVignette(state);
+            sim.AddLog("Day 1. Ironwood Pass closed behind the truck—hold for 20 days. " + v1);
             return sim;
         }
 
@@ -1061,6 +1062,11 @@ namespace HardWinterCamp.Simulation
             if (State.Day > 1)
             {
                 AddLog("Day " + State.Day + ".");
+                string vig = StoryCatalog.DailyVignette(State);
+                if (!string.IsNullOrEmpty(vig))
+                {
+                    AddLog(vig);
+                }
             }
             if (State.PendingGiftWood)
             {

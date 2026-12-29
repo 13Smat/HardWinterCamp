@@ -1587,5 +1587,43 @@ namespace HardWinterCamp.Simulation
             }
             return false;
         }
+
+        static readonly string[] QuietDayVignettes =
+        {
+            "Ravens line the palisade posts at dawn, watching the chimney smoke rise straight into the frost.",
+            "A shelf of snow slides off the lookout roof with a soft thump, showering the clearing in bright powder.",
+            "Pitch-pine resin pops in the hearth and fills the bunkhouse with the sharp smell of summer woods.",
+            "Icicles along the cabin eaves catch the low winter sun like a row of glass knives.",
+            "Out beyond the fence, the spruce boughs groan under fresh rime before settling back into silence.",
+            "Someone left a 1989 county forestry calendar nailed behind the larder door, still turned to November.",
+            "A red squirrel scolds from the woodpile tarp until the porch door creaks open.",
+            "Blue shadow stretches across the snow trails before noon, making the hearth glow brighter by contrast."
+        };
+
+        /// <summary>Short atmospheric camp vignette so Day 1, Day 20, and quiet mornings always have a human moment.</summary>
+        public static string DailyVignette(GameState state)
+        {
+            if (state == null) return "";
+            if (state.Day == 1)
+            {
+                bool miloAlive = false;
+                for (int i = 0; i < state.Survivors.Count; i++)
+                    if (state.Survivors[i].Alive && state.Survivors[i].IsChild) miloAlive = true;
+                return miloAlive
+                    ? "Milo finds twelve faded chalk tallies scratched into the bunkhouse beam by an old timber crew."
+                    : "Twelve faded chalk tallies sit scratched into the bunkhouse beam from an old timber crew.";
+            }
+            if (state.Day == Rules.WinterDays)
+            {
+                return "At first light, everyone pauses by the woodpile to listen down-valley for the rumble of the county plow.";
+            }
+            // Quiet day fallback when no authored story beat is scheduled today
+            if (BeatForDay(state) == null)
+            {
+                int idx = Math.Abs(state.Seed * 13 + state.Day * 7) % QuietDayVignettes.Length;
+                return QuietDayVignettes[idx];
+            }
+            return "";
+        }
     }
 }
