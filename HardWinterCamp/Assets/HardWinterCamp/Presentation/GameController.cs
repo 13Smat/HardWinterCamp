@@ -610,6 +610,8 @@ namespace HardWinterCamp.Presentation
         float _panelW = 420f;
         bool _logOpen;
         bool _showChoiceEffects;
+        bool _confirmRestart;
+        bool _day1HintsDismissed;
         string _lastModalKey = "";
         float _modalFadeStart = -100f;
         string _saveRecapPath = "";
@@ -648,7 +650,7 @@ namespace HardWinterCamp.Presentation
             TrackDusk(state);
             DrawTopBar(state);
 
-            bool modal = ((state.PendingJournal || state.PendingChapter > 0) && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
+            bool modal = _confirmRestart || ((state.PendingJournal || state.PendingChapter > 0) && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !modal;
             _hoverSurvivor = -1;
@@ -687,6 +689,10 @@ namespace HardWinterCamp.Presentation
             else if (state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost)
             {
                 DrawOutcome(state);
+            }
+            if (_confirmRestart)
+            {
+                DrawRestartConfirmModal(state);
             }
             DrawTooltip();
         }
@@ -750,7 +756,11 @@ namespace HardWinterCamp.Presentation
             x = DrawResource(x, y, 1, state.Wood.ToString(), state.Wood == 0);
             x = DrawResource(x, y, 2, state.Warmth.ToString(), state.Warmth < Rules.ColdThreshold);
             x = DrawResource(x, y, 3, state.LivingCount().ToString(), false);
-            DrawTinted(new Rect(x, y + 3, 92, 26), "Bond " + state.FamilyBond, state.FamilyBond < 50 ? new Color(1f, 0.56f, 0.42f) : new Color(0.95f, 0.78f, 0.46f));
+            Color prevBondColor = GUI.color;
+            GUI.color = state.FamilyBond < 50 ? new Color(1f, 0.56f, 0.42f) : new Color(0.95f, 0.78f, 0.46f);
+            string bondTip = "Family Bond (" + state.FamilyBond + "/100)\nHow close David, Clara, and Milo stay under pressure.\nShapes morale, story scenes, and your ending.";
+            GUI.Label(new Rect(x, y + 3, 92, 26), new GUIContent("Bond " + state.FamilyBond, bondTip));
+            GUI.color = prevBondColor;
             x += 92f;
 
             if (state.StormWarned || (state.TodayStorm && !state.StormWarned))
@@ -821,7 +831,8 @@ namespace HardWinterCamp.Presentation
             }
             if (GUI.Button(new Rect(224, by, 96, 34), "Restart"))
             {
-                StartNewRun();
+                PlayClick();
+                _confirmRestart = true;
             }
 
             // Collapsed log: the latest line, plus a toggle that opens the full log.
@@ -1064,6 +1075,95 @@ namespace HardWinterCamp.Presentation
                     }
                 }
                 DrawSurvivorBadges(s, r.Status.X, r.Status.Y, r.Status.W);
+            }
+
+            if (state.Day == 1 && !_day1HintsDismissed && state.Phase == DayPhase.Planning)
+            {
+                DrawDay1Hints(state);
+            }
+        }
+
+        void DrawDay1Hints(GameState state)
+        {
+            AssignmentRow lastRow = CampUiLayout.Row(_layout, Math.Max(0, state.Survivors.Count - 1));
+            float hy = lastRow.Row.Bottom + 16f;
+            float avail = _layout.ContentBottom - hy - 8f;
+            if (avail < 118f) return;
+
+            float w = _panelW;
+            float h = Mathf.Min(156f, avail);
+            float x = _panelX;
+            Fill(new Rect(x, hy, w, h), new Color(0.09f, 0.12f, 0.17f, 0.94f));
+            Fill(new Rect(x, hy, 3f, h), new Color(0.95f, 0.72f, 0.32f));
+
+            int prevSize = GUI.skin.label.fontSize;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+            GUI.skin.label.fontSize = 12;
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            DrawTinted(new Rect(x + 14f, hy + 8f, w - 96f, 20f), "DAY 1 GUIDE", new Color(0.95f, 0.72f, 0.32f));
+            GUI.skin.label.fontStyle = FontStyle.Normal;
+
+            if (GUI.Button(new Rect(x + w - 74f, hy + 6f, 64f, 22f), "Got it"))
+            {
+                PlayClick();
+                _day1HintsDismissed = true;
+            }
+
+            GUI.skin.label.fontSize = 13;
+            DrawTinted(new Rect(x + 14f, hy + 32f, w - 24f, 36f),
+                "Job icons: Axe = Wood · Basket = Food · Flame = Heat · Binoculars = Scout · Bed = Rest. Hover any icon or name for details.",
+                new Color(0.86f, 0.90f, 0.94f));
+            DrawTinted(new Rect(x + 14f, hy + 72f, w - 24f, 36f),
+                "Morale (hover a name): Keeps spirits up. Low morale slows work or risks a hard night.",
+                new Color(0.78f, 0.84f, 0.90f));
+            DrawTinted(new Rect(x + 14f, hy + 110f, w - 24f, 36f),
+                "Bond (top bar): How close the Mercers stay under pressure. Shapes story choices and your ending.",
+                new Color(0.78f, 0.84f, 0.90f));
+
+            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.fontStyle = prevStyle;
+        }
+
+        void DrawRestartConfirmModal(GameState state)
+        {
+            DrawModalBackdrop();
+            float w = 440f;
+            float h = 210f;
+            float x = (_vw - w) * 0.5f;
+            float y = (_vh - h) * 0.5f;
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+
+            int prevSize = GUI.skin.label.fontSize;
+            TextAnchor prevAlign = GUI.skin.label.alignment;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+
+            GUI.skin.label.alignment = TextAnchor.MiddleCenter;
+            GUI.skin.label.fontSize = 12;
+            DrawTinted(new Rect(x + 24f, y + 18f, w - 48f, 20f), "CONFIRM RESTART", new Color(0.95f, 0.72f, 0.32f));
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 21;
+            DrawTinted(new Rect(x + 24f, y + 40f, w - 48f, 30f), "Restart this winter?", new Color(0.97f, 0.95f, 0.90f));
+            GUI.skin.label.fontStyle = FontStyle.Normal;
+            GUI.skin.label.fontSize = 15;
+            DrawTinted(new Rect(x + 32f, y + 78f, w - 64f, 52f),
+                "Your current progress on Day " + state.Day + " will be lost and a new winter will begin.",
+                new Color(0.84f, 0.88f, 0.93f));
+
+            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.alignment = prevAlign;
+            GUI.skin.label.fontStyle = prevStyle;
+
+            EnsureSelectedStyle();
+            if (GUI.Button(new Rect(x + 36f, y + h - 54f, 165f, 36f), "Cancel"))
+            {
+                PlayClick();
+                _confirmRestart = false;
+            }
+            if (GUI.Button(new Rect(x + w - 201f, y + h - 54f, 165f, 36f), "Restart winter", _selectedJob))
+            {
+                PlayClick();
+                _confirmRestart = false;
+                StartNewRun(null, false);
             }
         }
 
@@ -1779,6 +1879,8 @@ namespace HardWinterCamp.Presentation
             _telemetry.StartRun(_sim.State.Day);
             _profile.RunCount = _telemetry.RunCount;
             _coldOpenIndex = 0;
+            _confirmRestart = false;
+            _day1HintsDismissed = false;
             _screen = showColdOpen ? ScreenId.ColdOpen : ScreenId.Play;
             _status = "";
             SaveNow();
