@@ -173,7 +173,12 @@ namespace HardWinterCamp.Presentation
                     return false;
                 case PlaytestVerb.Next:
                     RequirePlay();
-                    if (_game.Sim.State.PendingChapter > 0)
+                    if (_game.Sim.State.PendingJournal)
+                    {
+                        _game.Sim.DismissJournal();
+                        _game.SaveNow();
+                    }
+                    else if (_game.Sim.State.PendingChapter > 0)
                     {
                         _game.Sim.DismissChapter();
                         _game.SaveNow();
@@ -357,6 +362,8 @@ namespace HardWinterCamp.Presentation
             sb.Append("    \"day\": ").Append(st.Day).Append(",\n");
             sb.Append("    \"act\": ").Append(st.Act).Append(",\n");
             sb.Append("    \"pendingChapter\": ").Append(st.PendingChapter).Append(",\n");
+            sb.Append("    \"pendingJournal\": ").Append(st.PendingJournal ? "true" : "false").Append(",\n");
+            sb.Append("    \"journalCount\": ").Append(st.Journal.Count).Append(",\n");
             sb.Append("    \"familyBond\": ").Append(st.FamilyBond).Append(",\n");
             Field(sb, "phase", st.Phase.ToString(), true, 4);
             sb.Append("    \"seed\": ").Append(st.Seed).Append(",\n");
@@ -401,6 +408,18 @@ namespace HardWinterCamp.Presentation
                 sb.Append('"').Append(Escape(st.StoryFlags[i])).Append('"');
             }
             sb.Append("],\n");
+            sb.Append("    \"journal\": [\n");
+            int jStart = Math.Max(0, st.Journal.Count - 4);
+            for (int i = jStart; i < st.Journal.Count; i++)
+            {
+                JournalEntry je = st.Journal[i];
+                sb.Append("      {\"day\": ").Append(je.Day)
+                  .Append(", \"author\": \"").Append(Escape(je.Author ?? "")).Append("\"")
+                  .Append(", \"title\": \"").Append(Escape(je.Title ?? "")).Append("\"")
+                  .Append(", \"body\": \"").Append(Escape(je.Body ?? "")).Append("\"}");
+                sb.Append(i + 1 < st.Journal.Count ? ",\n" : "\n");
+            }
+            sb.Append("    ],\n");
             sb.Append("    \"log\": [\n");
             int start = Math.Max(0, st.Log.Count - 8);
             for (int i = start; i < st.Log.Count; i++)

@@ -18,6 +18,7 @@ namespace HardWinterCamp.Simulation
             WriteInt(sb, "day", state.Day, false);
             WriteInt(sb, "act", state.Act, false);
             WriteInt(sb, "pendingChapter", state.PendingChapter, false);
+            WriteBool(sb, "pendingJournal", state.PendingJournal, false);
             WriteInt(sb, "phase", (int)state.Phase, false);
             WriteInt(sb, "food", state.Food, false);
             WriteInt(sb, "wood", state.Wood, false);
@@ -57,6 +58,14 @@ namespace HardWinterCamp.Simulation
             {
                 if (i > 0) sb.Append(',');
                 sb.Append('"').Append(Escape(state.StoryFlags[i] ?? "")).Append('"');
+            }
+            sb.Append(']');
+
+            sb.Append(",\"journal\":[");
+            for (int i = 0; i < state.Journal.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                WriteJournalEntry(sb, state.Journal[i]);
             }
             sb.Append(']');
 
@@ -104,6 +113,7 @@ namespace HardWinterCamp.Simulation
                 case "day": state.Day = reader.ReadInt(); break;
                 case "act": state.Act = reader.ReadInt(); break;
                 case "pendingChapter": state.PendingChapter = reader.ReadInt(); break;
+                case "pendingJournal": state.PendingJournal = reader.ReadBool(); break;
                 case "phase": state.Phase = (DayPhase)reader.ReadInt(); break;
                 case "food": state.Food = reader.ReadInt(); break;
                 case "wood": state.Wood = reader.ReadInt(); break;
@@ -124,6 +134,7 @@ namespace HardWinterCamp.Simulation
                 case "survivors": ReadSurvivors(reader, state); break;
                 case "log": ReadLog(reader, state); break;
                 case "storyFlags": ReadStringList(reader, state.StoryFlags); break;
+                case "journal": ReadJournal(reader, state); break;
                 default: reader.SkipValue(); break;
             }
         }
@@ -198,6 +209,50 @@ namespace HardWinterCamp.Simulation
                 target.Add(reader.ReadString());
             }
             reader.Expect(']');
+        }
+
+        static void ReadJournal(Reader reader, GameState state)
+        {
+            reader.Expect('[');
+            bool first = true;
+            while (!reader.Peek(']'))
+            {
+                if (!first) reader.Expect(',');
+                first = false;
+                var entry = new JournalEntry();
+                reader.Expect('{');
+                bool ef = true;
+                while (!reader.Peek('}'))
+                {
+                    if (!ef) reader.Expect(',');
+                    ef = false;
+                    string k = reader.ReadString();
+                    reader.Expect(':');
+                    switch (k)
+                    {
+                        case "day": entry.Day = reader.ReadInt(); break;
+                        case "act": entry.Act = reader.ReadInt(); break;
+                        case "author": entry.Author = reader.ReadString(); break;
+                        case "title": entry.Title = reader.ReadString(); break;
+                        case "body": entry.Body = reader.ReadString(); break;
+                        default: reader.SkipValue(); break;
+                    }
+                }
+                reader.Expect('}');
+                state.Journal.Add(entry);
+            }
+            reader.Expect(']');
+        }
+
+        static void WriteJournalEntry(StringBuilder sb, JournalEntry e)
+        {
+            sb.Append('{');
+            WriteInt(sb, "day", e.Day, true);
+            WriteInt(sb, "act", e.Act, false);
+            WriteString(sb, "author", e.Author ?? "", false);
+            WriteString(sb, "title", e.Title ?? "", false);
+            WriteString(sb, "body", e.Body ?? "", false);
+            sb.Append('}');
         }
 
         static void ReadLog(Reader reader, GameState state)

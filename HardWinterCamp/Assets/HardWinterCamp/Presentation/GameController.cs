@@ -308,7 +308,7 @@ namespace HardWinterCamp.Presentation
             TrackDusk(state);
             DrawTopBar(state);
 
-            bool modal = (state.PendingChapter > 0 && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
+            bool modal = ((state.PendingJournal || state.PendingChapter > 0) && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !modal;
             _hoverSurvivor = -1;
@@ -323,7 +323,11 @@ namespace HardWinterCamp.Presentation
             DrawBottomBar(state, modal, wasEnabled);
             GUI.enabled = wasEnabled;
 
-            if (state.PendingChapter > 0 && state.Phase == DayPhase.Planning)
+            if (state.PendingJournal && state.Phase == DayPhase.Planning && state.Journal.Count > 0)
+            {
+                DrawNightJournal(state);
+            }
+            else if (state.PendingChapter > 0 && state.Phase == DayPhase.Planning)
             {
                 DrawChapterCard(state);
             }
@@ -475,12 +479,14 @@ namespace HardWinterCamp.Presentation
             float logRight = _vw - 16f - (state.Phase == DayPhase.Planning ? 330f : 0f);
             string latest = !modal && !string.IsNullOrEmpty(_status)
                 ? _status
-                : (state.Log.Count > 0 ? state.Log[state.Log.Count - 1] : "");
+                : (state.Journal.Count > 0
+                    ? state.Journal[state.Journal.Count - 1].Title + " (" + state.Journal[state.Journal.Count - 1].Author + ")"
+                    : (state.Log.Count > 0 ? state.Log[state.Log.Count - 1] : ""));
             int size = GUI.skin.label.fontSize;
             GUI.skin.label.fontSize = 14;
             DrawTinted(new Rect(logX, by + 5, logRight - logX - 84f, 24), latest, new Color(0.78f, 0.81f, 0.86f));
             GUI.skin.label.fontSize = size;
-            if (GUI.Button(new Rect(logRight - 76f, by, 76, 34), _logOpen ? "Hide log" : "Log"))
+            if (GUI.Button(new Rect(logRight - 86f, by, 86, 34), _logOpen ? "Close" : "Journal"))
             {
                 _logOpen = !_logOpen;
             }
@@ -837,28 +843,38 @@ namespace HardWinterCamp.Presentation
 
         void DrawLogDrawer(GameState state, float bottomBarTop)
         {
-            float w = Mathf.Min(760f, _vw - 32f);
-            float h = 230f;
+            float w = Mathf.Min(780f, _vw - 32f);
+            float h = 280f;
             float x = 16f;
             float y = bottomBarTop - 12f - h;
             Fill(new Rect(x, y, w, h), new Color(0.06f, 0.08f, 0.11f, 0.97f));
-            Fill(new Rect(x, y, w, 1), new Color(0.92f, 0.72f, 0.38f, 0.6f));
+            Fill(new Rect(x, y, w, 1), new Color(0.92f, 0.72f, 0.38f, 0.65f));
             int size = GUI.skin.label.fontSize;
             GUI.skin.label.fontSize = 14;
-            DrawTinted(new Rect(x + 12, y + 6, 200, 20), "CAMP LOG", new Color(0.92f, 0.72f, 0.38f));
+            DrawTinted(new Rect(x + 14, y + 8, 240, 22), "CAMP JOURNAL (" + state.Journal.Count + ")", new Color(0.92f, 0.72f, 0.38f));
 
-            Rect view = new Rect(x + 12, y + 30, w - 24, h - 40);
-            const float lineH = 20f;
-            int visible = Mathf.Max(1, Mathf.FloorToInt(view.height / lineH));
-            int maxStart = Mathf.Max(0, state.Log.Count - visible);
-            string lastLine = state.Log.Count > 0 ? state.Log[state.Log.Count - 1] : null;
-            bool logChanged = _logSeenSim != _sim || state.Log.Count != _logSeenCount || lastLine != _logSeenLast;
-            if (logChanged)
+            Rect view = new Rect(x + 14, y + 34, w - 28, h - 44);
+            if (state.Journal.Count == 0)
+            {
+                GUI.skin.label.fontSize = 14;
+                DrawTinted(new Rect(view.x, view.y + 8, view.width, 40),
+                    "No entries yet. Clara and Milo write in the camp notebook at the end of each day.",
+                    new Color(0.74f, 0.78f, 0.84f));
+                GUI.skin.label.fontSize = size;
+                return;
+            }
+
+            const float entryH = 112f;
+            int visible = Mathf.Max(1, Mathf.FloorToInt(view.height / entryH));
+            int maxStart = Mathf.Max(0, state.Journal.Count - visible);
+            string lastTitle = state.Journal[state.Journal.Count - 1].Title;
+            bool changed = _logSeenSim != _sim || state.Journal.Count != _logSeenCount || lastTitle != _logSeenLast;
+            if (changed)
             {
                 _logStart = maxStart;
                 _logSeenSim = _sim;
-                _logSeenCount = state.Log.Count;
-                _logSeenLast = lastLine;
+                _logSeenCount = state.Journal.Count;
+                _logSeenLast = lastTitle;
             }
             _logStart = Mathf.Clamp(_logStart, 0, maxStart);
 
@@ -870,16 +886,24 @@ namespace HardWinterCamp.Presentation
                 e.Use();
             }
 
-            int endLine = Mathf.Min(state.Log.Count, _logStart + visible);
-            for (int i = _logStart; i < endLine; i++)
+            int end = Mathf.Min(state.Journal.Count, _logStart + visible);
+            for (int i = _logStart; i < end; i++)
             {
-                float ly = view.y + (i - _logStart) * lineH;
-                bool newest = i == state.Log.Count - 1;
-                DrawTinted(new Rect(view.x, ly, view.width, lineH), state.Log[i], newest ? Color.white : new Color(0.74f, 0.77f, 0.82f));
+                JournalEntry entry = state.Journal[i];
+                float ey = view.y + (i - _logStart) * entryH;
+                GUI.skin.label.fontSize = 14;
+                DrawTinted(new Rect(view.x, ey, view.width, 20), entry.Title + "  —  " + entry.Author, new Color(0.95f, 0.74f, 0.36f));
+                GUI.skin.label.fontSize = 14;
+                DrawTinted(new Rect(view.x, ey + 22, view.width, entryH - 28), entry.Body, new Color(0.86f, 0.89f, 0.93f));
+                if (i + 1 < end)
+                {
+                    Fill(new Rect(view.x, ey + entryH - 4, view.width, 1), new Color(1f, 1f, 1f, 0.08f));
+                }
             }
             if (maxStart > 0)
             {
-                DrawTinted(new Rect(x + w - 150, y + 6, 140, 20), "Scroll for older", new Color(0.55f, 0.58f, 0.64f));
+                GUI.skin.label.fontSize = 13;
+                DrawTinted(new Rect(x + w - 160, y + 8, 146, 20), "Scroll for older", new Color(0.55f, 0.58f, 0.64f));
             }
             GUI.skin.label.fontSize = size;
         }
@@ -966,6 +990,36 @@ namespace HardWinterCamp.Presentation
                 _centeredTitle.fontStyle = FontStyle.Bold;
             }
             return _centeredTitle;
+        }
+
+        void DrawNightJournal(GameState state)
+        {
+            JournalEntry entry = state.Journal[state.Journal.Count - 1];
+            float w = 580f;
+            float h = 320f;
+            float x = (_vw - w) * 0.5f;
+            float y = (_vh - h) * 0.5f;
+            DrawModalBackdrop();
+            DrawOpaquePanel(new Rect(x, y, w, h), entry.Title);
+
+            int prevSize = GUI.skin.label.fontSize;
+            GUI.skin.label.fontSize = 14;
+            DrawTinted(new Rect(x + 30, y + 40, w - 60, 22), entry.Author.ToUpperInvariant() + "'S JOURNAL", new Color(0.95f, 0.72f, 0.32f));
+
+            GUI.skin.label.fontSize = 16;
+            GUI.Label(new Rect(x + 30, y + 72, w - 60, 132), entry.Body);
+
+            GUI.skin.label.fontSize = 14;
+            string summary = "Morning " + state.Day + "   •   Food " + state.Food + "   Wood " + state.Wood + "   Warmth " + state.Warmth + "   Bond " + state.FamilyBond;
+            DrawTinted(new Rect(x + 30, y + 214, w - 60, 24), summary, new Color(0.72f, 0.78f, 0.85f));
+            GUI.skin.label.fontSize = prevSize;
+
+            EnsureSelectedStyle();
+            if (GUI.Button(new Rect(x + (w - 220f) * 0.5f, y + h - 64, 220f, 44f), "Next morning", _selectedJob))
+            {
+                _sim.DismissJournal();
+                SaveNow();
+            }
         }
 
         void DrawChapterCard(GameState state)

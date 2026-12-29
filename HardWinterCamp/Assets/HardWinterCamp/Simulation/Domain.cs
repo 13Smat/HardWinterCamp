@@ -143,6 +143,7 @@ namespace HardWinterCamp.Simulation
         public int Day;
         public int Act = 1;
         public int PendingChapter;
+        public bool PendingJournal;
         public DayPhase Phase;
         public int Food;
         public int Wood;
@@ -163,6 +164,7 @@ namespace HardWinterCamp.Simulation
         public List<Survivor> Survivors = new List<Survivor>();
         public List<string> Log = new List<string>();
         public List<string> StoryFlags = new List<string>();
+        public List<JournalEntry> Journal = new List<JournalEntry>();
 
         public GameState Clone()
         {
@@ -175,6 +177,7 @@ namespace HardWinterCamp.Simulation
                 Day = Day,
                 Act = Act,
                 PendingChapter = PendingChapter,
+                PendingJournal = PendingJournal,
                 Phase = Phase,
                 Food = Food,
                 Wood = Wood,
@@ -199,6 +202,7 @@ namespace HardWinterCamp.Simulation
             }
             copy.Log.AddRange(Log);
             copy.StoryFlags.AddRange(StoryFlags);
+            for (int i = 0; i < Journal.Count; i++) copy.Journal.Add(Journal[i].Clone());
             return copy;
         }
 

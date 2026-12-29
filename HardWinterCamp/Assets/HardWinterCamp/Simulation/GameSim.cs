@@ -6,6 +6,7 @@ namespace HardWinterCamp.Simulation
     public sealed class GameSim
     {
         public GameState State { get; private set; }
+        DayJournalContext _todayCtx;
 
         public GameSim(GameState state)
         {
@@ -51,6 +52,11 @@ namespace HardWinterCamp.Simulation
         public void DismissChapter()
         {
             State.PendingChapter = 0;
+        }
+
+        public void DismissJournal()
+        {
+            State.PendingJournal = false;
         }
 
         public void Assign(int survivorId, Job job)
@@ -293,6 +299,11 @@ namespace HardWinterCamp.Simulation
             }
 
             KillTheDead();
+            if (_todayCtx != null)
+            {
+                _todayCtx.StoryTitle = beat.Title;
+                _todayCtx.StoryOutcome = outcome ?? "";
+            }
             State.PendingEvent = EventKind.None;
             State.PendingStoryId = "";
             if (CheckEnd())
@@ -566,6 +577,7 @@ namespace HardWinterCamp.Simulation
 
         void ResolveWorkAndNight(StormMode storm)
         {
+            _todayCtx = new DayJournalContext { Day = State.Day, HadStorm = storm != StormMode.None, StormSheltered = storm == StormMode.Shelter };
             int woodGain = 0;
             int foodGain = 0;
             int heatGain = 0;
@@ -687,12 +699,14 @@ namespace HardWinterCamp.Simulation
                             s.Health = Clamp(s.Health - Rules.ChildHeavyWorkDamage, 0, 100);
                             s.Morale = Clamp(s.Morale - 5, 0, 100);
                             AddLog(s.Name + " strains hauling heavy logs.");
+                            if (_todayCtx != null) _todayCtx.MiloOverworked = true;
                         }
                         else if (s.ConsecutiveWorkDays >= 3)
                         {
                             s.Health = Clamp(s.Health - Rules.ChildOverworkDamage, 0, 100);
                             s.Morale = Clamp(s.Morale - 3, 0, 100);
                             AddLog(s.Name + " is worn down and needs a rest day.");
+                            if (_todayCtx != null) _todayCtx.MiloOverworked = true;
                         }
                     }
                 }
@@ -713,6 +727,7 @@ namespace HardWinterCamp.Simulation
 
             State.Wood += woodGain;
             State.Food += foodGain;
+            if (_todayCtx != null) { _todayCtx.WoodGathered = woodGain; _todayCtx.FoodGathered = foodGain; }
             State.Wood -= heatWood;
             if (woodGain > 0 || foodGain > 0)
             {
@@ -741,6 +756,7 @@ namespace HardWinterCamp.Simulation
             int unfed = eaters - fed;
             if (unfed > 0)
             {
+                if (_todayCtx != null) _todayCtx.UnfedCount = unfed;
                 AddLog(unfed + " survivors go hungry.");
                 DamageUnfed(unfed);
             }
@@ -766,12 +782,14 @@ namespace HardWinterCamp.Simulation
             State.Warmth = Clamp(warmth, 0, 100);
             if (State.Warmth <= 0)
             {
+                if (_todayCtx != null) _todayCtx.Froze = true;
                 DamageAll(Rules.FreezeDamage);
                 ShiftAllMorale(-8);
                 AddLog("The camp freezes.");
             }
             else if (State.Warmth < Rules.ColdThreshold)
             {
+                if (_todayCtx != null) _todayCtx.ColdNight = true;
                 DamageAll(Rules.ColdDamage);
                 ShiftAllMorale(-4);
                 AddLog("The cold bites through the walls.");
@@ -857,8 +875,23 @@ namespace HardWinterCamp.Simulation
             AddLog(target.Name + " falls ill.");
         }
 
+        void RecordNightJournal()
+        {
+            DayJournalContext ctx = _todayCtx ?? new DayJournalContext { Day = State.Day };
+            if (string.IsNullOrEmpty(ctx.StoryOutcome) && !string.IsNullOrEmpty(State.LastStoryOutcome))
+            {
+                // Keep outcome only if it happened today (cleared after recording).
+            }
+            JournalEntry entry = JournalGenerator.WriteNight(State, ctx);
+            State.Journal.Add(entry);
+            State.PendingJournal = true;
+            _todayCtx = null;
+            State.LastStoryOutcome = "";
+        }
+
         void AdvanceToNextMorningOrWin()
         {
+            RecordNightJournal();
             if (State.LivingCount() <= 0)
             {
                 State.Phase = DayPhase.Lost;
@@ -974,6 +1007,7 @@ namespace HardWinterCamp.Simulation
                         s.Sick = false;
                         s.Morale = Clamp(s.Morale + 6, 0, 100);
                         AddLog(s.Name + " recovers overnight.");
+                        if (_todayCtx != null && string.IsNullOrEmpty(_todayCtx.RecoveredName)) _todayCtx.RecoveredName = s.Name;
                     }
                 }
             }
@@ -1031,6 +1065,7 @@ namespace HardWinterCamp.Simulation
                     s.Health = 0;
                     s.Job = Job.Unassigned;
                     AddLog(s.Name + " dies in the night.");
+                    if (_todayCtx != null && string.IsNullOrEmpty(_todayCtx.DiedName)) _todayCtx.DiedName = s.Name;
                     ShiftAllMorale(s.IsFamily ? -22 : -14);
                 }
             }
