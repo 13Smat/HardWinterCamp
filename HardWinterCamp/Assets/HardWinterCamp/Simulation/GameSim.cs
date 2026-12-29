@@ -46,7 +46,7 @@ namespace HardWinterCamp.Simulation
             var sim = new GameSim(state);
             sim.BeginMorning();
             string v1 = StoryCatalog.DailyVignette(state);
-            sim.AddLog("Day 1. Ironwood Pass closed behind the truck—hold for 20 days. " + v1);
+            sim.AddLog("Day 1. Ironwood Pass is closed—hold 20 days. " + v1);
             return sim;
         }
 

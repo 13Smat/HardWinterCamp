@@ -1610,8 +1610,8 @@ namespace HardWinterCamp.Simulation
                 for (int i = 0; i < state.Survivors.Count; i++)
                     if (state.Survivors[i].Alive && state.Survivors[i].IsChild) miloAlive = true;
                 return miloAlive
-                    ? "Milo finds twelve faded chalk tallies scratched into the bunkhouse beam by an old timber crew."
-                    : "Twelve faded chalk tallies sit scratched into the bunkhouse beam from an old timber crew.";
+                    ? "Milo spots old chalk tallies on the bunk beam."
+                    : "Old chalk tallies mark the bunkhouse beam.";
             }
             if (state.Day == Rules.WinterDays)
             {
