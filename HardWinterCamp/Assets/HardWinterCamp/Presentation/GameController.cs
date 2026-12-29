@@ -231,42 +231,76 @@ namespace HardWinterCamp.Presentation
 
         void DrawMenu()
         {
-            float w = 460f;
+            float w = 520f;
+            float h = 540f;
             float x = (_vw - w) * 0.5f;
-            GUI.Box(new Rect(x, 60, w, 520), "Hard Winter Camp");
-            GUI.Label(new Rect(x + 24, 130, w - 48, 70), "Keep a mountain camp alive for 20 winter days. Assign work, face storms, sickness, and strangers.");
-            if (GUI.Button(new Rect(x + 40, 220, w - 80, 40), "New winter"))
+            float y = (_vh - h) * 0.5f;
+            if (y < 24f) y = 24f;
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+
+            int prevSize = GUI.skin.label.fontSize;
+            TextAnchor prevAlign = GUI.skin.label.alignment;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+
+            GUI.skin.label.alignment = TextAnchor.MiddleCenter;
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 28;
+            DrawTinted(new Rect(x + 24, y + 26, w - 48, 38), "HARD WINTER CAMP", new Color(0.97f, 0.95f, 0.90f));
+
+            Fill(new Rect(x + 120, y + 70, w - 240, 2), new Color(0.95f, 0.72f, 0.32f, 0.8f));
+
+            GUI.skin.label.fontStyle = FontStyle.Normal;
+            GUI.skin.label.fontSize = 15;
+            DrawTinted(new Rect(x + 36, y + 84, w - 72, 74),
+                "When an early blizzard buries Ironwood Pass, one family must hold an abandoned timber camp for twenty days until the spring plow breaks through.",
+                new Color(0.84f, 0.87f, 0.92f));
+
+            GUI.skin.label.fontSize = 13;
+            DrawTinted(new Rect(x + 36, y + 160, w - 72, 24),
+                "DAVID, CLARA & MILO MERCER  •  3 ACTS  •  5 ENDINGS",
+                new Color(0.95f, 0.72f, 0.32f));
+
+            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.alignment = prevAlign;
+            GUI.skin.label.fontStyle = prevStyle;
+
+            EnsureSelectedStyle();
+            if (GUI.Button(new Rect(x + 56, y + 202, w - 112, 44), "New winter", _selectedJob))
             {
                 StartNewRun();
             }
             GUI.enabled = File.Exists(_savePath);
-            if (GUI.Button(new Rect(x + 40, 270, w - 80, 40), "Continue"))
+            if (GUI.Button(new Rect(x + 56, y + 256, w - 112, 40), "Continue"))
             {
                 ContinueRun();
             }
             GUI.enabled = true;
-            if (GUI.Button(new Rect(x + 40, 320, w - 80, 40), "Restart and clear save"))
+            if (GUI.Button(new Rect(x + 56, y + 306, w - 112, 40), "Restart and clear save"))
             {
                 ClearSave();
                 StartNewRun();
             }
-            bool tracking = GUI.Toggle(new Rect(x + 40, 380, w - 80, 28), _profile.TrackingEnabled, " Share anonymous play data on this computer");
+            bool tracking = GUI.Toggle(new Rect(x + 56, y + 364, w - 112, 26), _profile.TrackingEnabled, " Share anonymous play data on this computer");
             if (tracking != _profile.TrackingEnabled)
             {
                 _profile.TrackingEnabled = tracking;
                 _telemetry.SetEnabled(tracking);
                 PersistProfile();
             }
-            GUI.Label(new Rect(x + 40, 416, w - 80, 40), "Tracking stays on this machine. Nothing is uploaded.");
-            if (GUI.Button(new Rect(x + 40, 462, w - 80, 40), _fullscreen ? "Fullscreen: On" : "Fullscreen: Off"))
+            GUI.skin.label.fontSize = 13;
+            DrawTinted(new Rect(x + 56, y + 392, w - 112, 24), "Tracking stays on this machine. Nothing is uploaded.", new Color(0.62f, 0.66f, 0.72f));
+            GUI.skin.label.fontSize = prevSize;
+            if (GUI.Button(new Rect(x + 56, y + 428, w - 112, 38), _fullscreen ? "Fullscreen: On" : "Fullscreen: Off"))
             {
                 SetFullscreen(!_fullscreen);
             }
-            GUI.Label(new Rect(x + 40, 506, w - 80, 24), "Alt+Enter or F11 switches fullscreen.");
+            GUI.skin.label.fontSize = 13;
+            DrawTinted(new Rect(x + 56, y + 472, w - 112, 22), "Alt+Enter or F11 switches fullscreen.", new Color(0.62f, 0.66f, 0.72f));
             if (!string.IsNullOrEmpty(_status))
             {
-                GUI.Label(new Rect(x + 40, 532, w - 80, 36), _status);
+                GUI.Label(new Rect(x + 56, y + 496, w - 112, 32), _status);
             }
+            GUI.skin.label.fontSize = prevSize;
         }
 
         // Layout, recomputed every frame from the window size (1280x720 and up).
@@ -396,14 +430,16 @@ namespace HardWinterCamp.Presentation
             TextAnchor align = GUI.skin.label.alignment;
             GUI.skin.label.fontStyle = FontStyle.Bold;
             GUI.skin.label.fontSize = 20;
-            GUI.Label(new Rect(x, y, 150, 30), "Day " + state.Day + " / " + Rules.WinterDays);
+            GUI.Label(new Rect(x, y, 196, 30), "Act " + state.Act + " · Day " + state.Day + "/" + Rules.WinterDays);
             GUI.skin.label.fontStyle = FontStyle.Normal;
             GUI.skin.label.fontSize = 18;
-            x += 140f;
+            x += 190f;
             x = DrawResource(x, y, 0, state.Food.ToString(), state.Food == 0);
             x = DrawResource(x, y, 1, state.Wood.ToString(), state.Wood == 0);
             x = DrawResource(x, y, 2, state.Warmth.ToString(), state.Warmth < Rules.ColdThreshold);
             x = DrawResource(x, y, 3, state.LivingCount().ToString(), false);
+            DrawTinted(new Rect(x, y + 3, 92, 26), "Bond " + state.FamilyBond, state.FamilyBond < 50 ? new Color(1f, 0.56f, 0.42f) : new Color(0.95f, 0.78f, 0.46f));
+            x += 92f;
 
             if (state.StormWarned || (state.TodayStorm && !state.StormWarned))
             {
@@ -1550,6 +1586,10 @@ namespace HardWinterCamp.Presentation
             else if (s.Sick)
             {
                 DrawTinted(new Rect(x, y, w, 22f), "sick " + s.Health, new Color(1f, 0.62f, 0.32f));
+            }
+            else if (s.IsChild && s.ConsecutiveWorkDays >= 2)
+            {
+                DrawTinted(new Rect(x, y, w, 22f), "tired " + s.Health, new Color(0.98f, 0.76f, 0.34f));
             }
             else
             {

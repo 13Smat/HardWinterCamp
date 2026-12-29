@@ -102,6 +102,7 @@ namespace HardWinterCamp.Presentation
 
             DrawStores(state, originX, originY);
             DrawFire(state, originX, originY, time);
+            DrawFamilyCabinSmoke(state, originX, originY, time);
 
             MapPlacement placement = CampSceneLayout.Place(state);
             for (int i = 0; i < placement.Graves.Count; i++)
@@ -111,10 +112,16 @@ namespace HardWinterCamp.Presentation
             }
 
             bool strangers = state.Phase == DayPhase.AwaitingEvent && state.PendingEvent == EventKind.Strangers;
+            bool storyVisitor = state.Phase == DayPhase.AwaitingEvent && state.PendingEvent == EventKind.Story && (state.PendingStoryId == "act1_elias" || state.PendingStoryId == "act2_nora");
             if (strangers)
             {
                 DrawPerson(originX, originY, 152, 191, new Color(0.72f, 0.62f, 0.42f), MapPose.Idle, false, time, 0.2f);
                 DrawPerson(originX, originY, 168, 191, new Color(0.58f, 0.50f, 0.66f), MapPose.Idle, false, time, 0.7f);
+            }
+            else if (storyVisitor)
+            {
+                Color visitorCoat = state.PendingStoryId == "act1_elias" ? new Color(0.32f, 0.48f, 0.62f) : new Color(0.56f, 0.42f, 0.34f);
+                DrawPerson(originX, originY, 160, 191, visitorCoat, MapPose.Idle, state.PendingStoryId == "act2_nora", time, 0.4f);
             }
 
             // Draw people from back to front so nearer people overlap correctly.
@@ -156,6 +163,11 @@ namespace HardWinterCamp.Presentation
             if (strangers)
             {
                 DrawTag(new Rect(originX + 124 * Scale, originY + 144 * Scale, 72 * Scale, 16), "TRAVELERS");
+            }
+            else if (storyVisitor)
+            {
+                string vname = state.PendingStoryId == "act1_elias" ? "ELIAS" : "NORA";
+                DrawTag(new Rect(originX + 132 * Scale, originY + 144 * Scale, 56 * Scale, 16), vname);
             }
 
             if (state.TodayStorm || (state.Phase == DayPhase.AwaitingEvent && state.PendingEvent == EventKind.Storm))
@@ -261,6 +273,26 @@ namespace HardWinterCamp.Presentation
             if (food == 0)
             {
                 RectAt(ox, oy, fx, fy + 9, 17, 1, new Color(0.55f, 0.60f, 0.66f));
+            }
+        }
+
+        void DrawFamilyCabinSmoke(GameState state, float ox, float oy, float time)
+        {
+            // Warm porch lantern by the Mercers' cabin door (left cabin at 70, 150)
+            if (state.Warmth > 0 && state.LivingFamilyCount() > 0)
+            {
+                float pulse = 0.78f + 0.18f * Mathf.Sin(time * 3.2f);
+                RectAt(ox, oy, 85, 171, 2, 2, new Color(1f, 0.80f, 0.32f, pulse));
+                // Gentle chimney smoke puffs rising from (102, 148)
+                for (int i = 0; i < 3; i++)
+                {
+                    float phase = (time * 0.45f + i * 0.33f) % 1f;
+                    float sx = 101 + phase * 6f + Mathf.Sin(time * 2f + i) * 1.2f;
+                    float sy = 146 - phase * 14f;
+                    float alpha = (1f - phase) * 0.55f;
+                    float sz = 2f + phase * 2.5f;
+                    RectAt(ox, oy, sx, sy, sz, sz * 0.8f, new Color(0.86f, 0.89f, 0.94f, alpha));
+                }
             }
         }
 
