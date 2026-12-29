@@ -108,6 +108,12 @@ namespace HardWinterCamp.Presentation
 
             // Let the UI redraw after the action before capturing.
             yield return null;
+            // Wait for walk and dusk animations to finish so captures show settled poses.
+            float settleDeadline = Time.realtimeSinceStartup + 3f;
+            while (_game != null && !_game.SceneSettled && Time.realtimeSinceStartup < settleDeadline)
+            {
+                yield return null;
+            }
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
 
