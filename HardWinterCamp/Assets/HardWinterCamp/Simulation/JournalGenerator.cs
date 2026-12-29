@@ -700,6 +700,31 @@ namespace HardWinterCamp.Simulation
                 return PickUnused(finalLines, pick, used);
             }
 
+            if (ctx.Day == 14 && state.HasFlag("milo_arc_brave") && HasLivingName(state, "Milo"))
+            {
+                string line = author == "Milo"
+                    ? "My hands didn't even shake when the stovepipe slipped tonight. I don't think the dark outside is bigger than us anymore."
+                    : "Milo stood right beside the sparks without flinching tonight; somewhere in these two weeks he stopped being afraid of the dark.";
+                MarkUsed(line, used);
+                return line;
+            }
+            if (ctx.Day == 19 && state.HasFlag("couple_arc_resolved") && HasLivingName(state, "David") && HasLivingName(state, "Clara"))
+            {
+                string line = author == "Milo"
+                    ? "I woke up for a second and heard Mom and Dad talking low by the stove—not arguing, just laughing softly."
+                    : "For the first time since the truck died, the quiet between us feels warm instead of guarded.";
+                MarkUsed(line, used);
+                return line;
+            }
+            if (ctx.Day == 19 && state.HasFlag("couple_arc_strained") && HasLivingName(state, "David") && HasLivingName(state, "Clara"))
+            {
+                string line = author == "Milo"
+                    ? "Mom and Dad barely talked while they banked the coals tonight, even though the plow comes tomorrow."
+                    : "We divided the last watch without looking up from the floorboards; survival is one thing, and forgiving the strain is another.";
+                MarkUsed(line, used);
+                return line;
+            }
+
             if (left <= 3)
             {
                 string unit = left == 1 ? "One night left" : (left + " nights left");

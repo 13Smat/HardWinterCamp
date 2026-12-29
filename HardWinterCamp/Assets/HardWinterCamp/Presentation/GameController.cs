@@ -1962,12 +1962,13 @@ namespace HardWinterCamp.Presentation
         {
             EndingId eid = state.Ending != EndingId.None ? state.Ending : StoryCatalog.EvaluateEnding(state);
             EndingDef ending = StoryCatalog.FindEnding(eid);
+            List<string> arcs = StoryCatalog.CharacterArcEpilogues(state);
             List<string> choices = StoryCatalog.ChoicesThatMattered(state);
             float alpha = ModalAlpha("ending_" + eid);
             Color accent = EndingAccent(eid);
 
-            float w = Mathf.Min(_vw - 60f, 740f);
-            float h = 540f;
+            float w = Mathf.Min(_vw - 60f, 760f);
+            float h = Mathf.Min(_vh - 32f, arcs.Count > 0 ? 616f : 540f);
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
 
@@ -1997,18 +1998,38 @@ namespace HardWinterCamp.Presentation
             Fill(new Rect(x + w * 0.25f, y + 112, w * 0.50f, 1), new Color(1f, 1f, 1f, 0.16f));
 
             GUI.skin.label.alignment = TextAnchor.UpperLeft;
-            GUI.skin.label.fontSize = 16;
-            DrawTinted(new Rect(x + 40, y + 126, w - 80, 128), ending.Epilogue, new Color(0.92f, 0.93f, 0.95f));
+            GUI.skin.label.fontSize = 15;
+            DrawTinted(new Rect(x + 40, y + 120, w - 80, 108), ending.Epilogue, new Color(0.92f, 0.93f, 0.95f));
 
-            Fill(new Rect(x + 40, y + 260, w - 80, 1), new Color(1f, 1f, 1f, 0.12f));
+            float cursorY = y + 232f;
+            if (arcs.Count > 0)
+            {
+                Fill(new Rect(x + 40, cursorY, w - 80, 1), new Color(1f, 1f, 1f, 0.12f));
+                cursorY += 8f;
+                GUI.skin.label.fontSize = 12;
+                DrawTinted(new Rect(x + 40, cursorY, w - 80, 18), "THE MERCERS AFTERWARD", accent);
+                cursorY += 20f;
+                GUI.skin.label.fontSize = 14;
+                for (int i = 0; i < arcs.Count; i++)
+                {
+                    DrawTinted(new Rect(x + 42, cursorY, w - 84, 42), arcs[i], new Color(0.89f, 0.91f, 0.94f));
+                    cursorY += 44f;
+                }
+                cursorY += 4f;
+            }
+
+            Fill(new Rect(x + 40, cursorY, w - 80, 1), new Color(1f, 1f, 1f, 0.12f));
+            cursorY += 8f;
+            GUI.skin.label.fontSize = 12;
+            DrawTinted(new Rect(x + 40, cursorY, w - 80, 18), "CHOICES THAT MATTERED", accent);
+            cursorY += 20f;
+
             GUI.skin.label.fontSize = 13;
-            DrawTinted(new Rect(x + 40, y + 270, w - 80, 22), "CHOICES THAT MATTERED", accent);
-
-            GUI.skin.label.fontSize = 14;
-            int shown = Math.Min(4, choices.Count);
+            int maxChoices = arcs.Count > 0 ? 3 : 4;
+            int shown = Math.Min(maxChoices, choices.Count);
             for (int i = 0; i < shown; i++)
             {
-                DrawTinted(new Rect(x + 44, y + 296 + i * 28, w - 88, 26), "•  " + choices[i], new Color(0.84f, 0.88f, 0.92f));
+                DrawTinted(new Rect(x + 44, cursorY + i * 24, w - 88, 22), "•  " + choices[i], new Color(0.82f, 0.86f, 0.90f));
             }
 
             GUI.skin.label.fontSize = 13;
@@ -2016,7 +2037,7 @@ namespace HardWinterCamp.Presentation
                            "   •   Alive: " + state.LivingCount() + "/" + state.Survivors.Count +
                            "   •   Bond: " + state.FamilyBond +
                            "   •   Food " + state.Food + "  Wood " + state.Wood + "  Warmth " + state.Warmth;
-            DrawTinted(new Rect(x + 40, y + 422, w - 80, 24), stats, new Color(0.70f, 0.77f, 0.85f));
+            DrawTinted(new Rect(x + 40, y + h - 96, w - 80, 24), stats, new Color(0.70f, 0.77f, 0.85f));
             GUI.skin.label.fontSize = prevSize;
             GUI.skin.label.alignment = prevAlign;
 

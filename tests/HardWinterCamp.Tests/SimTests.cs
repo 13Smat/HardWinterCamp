@@ -378,7 +378,11 @@ namespace HardWinterCamp.Tests
             sim.EndDay();
             if (sim.State.Phase == DayPhase.AwaitingEvent)
             {
-                sim.ChooseEvent(new SensiblePolicy().Choose(sim));
+                var p = new SensiblePolicy();
+                if (sim.State.PendingEvent == EventKind.Story)
+                    sim.ChooseStory(p.ChooseStory(sim));
+                else
+                    sim.ChooseEvent(p.Choose(sim));
             }
             if (sim.State.Phase == DayPhase.Planning)
             {

@@ -244,6 +244,50 @@ namespace HardWinterCamp.Simulation
 
             new StoryBeatDef
             {
+                Id = "act1_milo_shadows",
+                RequiresLiving = new[] { "Milo" },
+                Day = 3,
+                Act = 1,
+                Title = "Shadows by the Palisade",
+                Speaker = "Milo Mercer",
+                DefaultBody = "At dusk the wind begins to moan through the notched timber posts of the palisade. Milo presses his sleeve against the frosted pane, watching the pine shadows stretch across the snow. \"Something is moving out by the gate,\" he says softly, shoulders drawn tight around his ears. It is only drifting spindrift, yet the dark beyond the fire looks vast to an eleven-year-old.",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "milo_walk_gate",
+                        Label = "Walk the palisade line with him by lantern light",
+                        Hint = "-2 warmth, +5 family bond, Milo +6 morale. Helps Milo face the dark.",
+                        WarmthDelta = -2,
+                        BondDelta = 5,
+                        ChildMoraleDelta = 6,
+                        SetFlag = "milo_brave_step",
+                        OutcomeText = "Milo grips the lantern bail with both mittens and walks the whole timber line without looking back once."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "milo_porch_watch",
+                        Label = "Teach him to read snow tracks from the porch step",
+                        Hint = "Free. +3 family bond, Milo +4 morale.",
+                        BondDelta = 3,
+                        ChildMoraleDelta = 4,
+                        SetFlag = "milo_brave_step",
+                        OutcomeText = "By dusk Milo can tell a hare's track from a drifting branch, and the dark beyond the fence looks smaller."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "milo_stay_inside",
+                        Label = "Bolt the shutter and keep him beside the stove",
+                        Hint = "Free. Milo -4 morale. Keeps him sheltered and fearful.",
+                        ChildMoraleDelta = -4,
+                        SetFlag = "milo_sheltered",
+                        OutcomeText = "The shutter latches tight, though Milo pulls his knees up every time the wind hits the boards."
+                    }
+                }
+            },
+
+            new StoryBeatDef
+            {
                 Id = "act1_milo_fear",
                 RequiresLiving = new[] { "Milo" },
                 Day = 4,
@@ -808,6 +852,49 @@ namespace HardWinterCamp.Simulation
             // ACT 3 — THE BREAKING POINT (Days 14–20)
             new StoryBeatDef
             {
+                Id = "act3_milo_courage",
+                RequiresLiving = new[] { "Milo" },
+                Day = 14,
+                Act = 3,
+                Title = "The Boy Who Didn't Flinch",
+                Speaker = "Milo Mercer",
+                DefaultBody = "A heavy roof slide jars the cabin beam after sundown and knocks the stovepipe collar loose. Grey smoke curls into the bunkroom while sparks hiss across the hearthstone. Someone has to hold the brass lantern steady and pass the iron wedges while the hot pipe is hammered back into place—and Milo is standing right beside the bricks, eyes wide.",
+                Variants = new List<BodyVariant>
+                {
+                    new BodyVariant
+                    {
+                        RequiredFlag = "milo_brave_step",
+                        Body = "A heavy roof slide jars the cabin beam after sundown and knocks the stovepipe collar loose, showering sparks across the hearthstone. Milo doesn't freeze the way he did the first week. Before anyone calls his name, he has the snow-water bucket by his boot and the brass lantern held steady in both hands, waiting for your word."
+                    }
+                },
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "milo_hold_lantern",
+                        Label = "Trust Milo to hold the lantern and pass the wedges",
+                        Hint = "-2 warmth from the draft, +5 family bond, Milo +8 morale.",
+                        WarmthDelta = -2,
+                        BondDelta = 5,
+                        ChildMoraleDelta = 8,
+                        SetFlag = "milo_arc_brave",
+                        OutcomeText = "Milo stands steady through the smoke and sparks until the flue seats tight. Nobody calls him little after tonight."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "milo_back_bunk",
+                        Label = "Send Milo under the blankets and hammer it alone",
+                        Hint = "-4 warmth, adult -6 hp. Keeps Milo out of the smoke.",
+                        WarmthDelta = -4,
+                        AdultHealthDelta = -6,
+                        SetFlag = "milo_arc_scared",
+                        OutcomeText = "You wrestle the hot stovepipe back bare-handed while Milo watches from behind the bunk curtain, clutching his collar."
+                    }
+                }
+            },
+
+            new StoryBeatDef
+            {
                 Id = "act3_debt",
                 RequiresLiving = new[] { "David" },
                 Day = 15,
@@ -1061,6 +1148,65 @@ namespace HardWinterCamp.Simulation
                         AllHealthDelta = 4,
                         SetFlag = "huddled_together",
                         OutcomeText = "You drag the wool blankets around the stone hearth and wait out the dark shoulder to shoulder."
+                    }
+                }
+            },
+
+            new StoryBeatDef
+            {
+                Id = "act3_couple_reckoning",
+                RequiresLiving = new[] { "David", "Clara" },
+                Day = 19,
+                Act = 3,
+                Title = "Before the Plow",
+                Speaker = "Clara Mercer",
+                DefaultBody = "Once Milo is breathing evenly in his bunk, David and Clara sit across the rough plank table with the lantern turned low. Nineteen days of rationing, cold arguments, and counting sticks have worn every nerve thin. Tomorrow the pass is supposed to open—and tonight is the last quiet hour to decide what kind of silence you carry down the mountain.",
+                Variants = new List<BodyVariant>
+                {
+                    new BodyVariant
+                    {
+                        RequiredFlag = "family_pushed",
+                        Body = "Clara sets two tin cups down between you, neither of them steaming. Nineteen days of hard calls and clipped answers have built a thin wall across the table since that first argument in Act 1. Tomorrow the road opens, and both of you know surviving the snow is not the same as coming home whole."
+                    },
+                    new BodyVariant
+                    {
+                        RequiredFlag = "clara_birthday_kept",
+                        Body = "Clara warms her palms around a tin cup and meets David's eyes over the low wick. Even after nineteen days of ice and short breath, the quiet between them feels worn smooth instead of sharp. Tomorrow the plow breaks through, and there is one last night to speak plainly."
+                    }
+                },
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "couple_burn_tea",
+                        Label = "Burn one log for hot pine tea and talk until midnight",
+                        Hint = "-1 wood, +2 warmth, +10 family bond, +4 morale. Resolves the strain between David and Clara.",
+                        RequireWood = 1,
+                        WoodDelta = -1,
+                        WarmthDelta = 2,
+                        BondDelta = 10,
+                        MoraleDelta = 4,
+                        SetFlag = "couple_arc_resolved",
+                        OutcomeText = "They stay up past midnight over steaming cups, admitting how scared they both were and swearing never to take a warm kitchen for granted again."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "couple_make_peace",
+                        Label = "Put down the ledger and speak honestly in the dark",
+                        Hint = "Free. +8 family bond, +3 morale. Resolves the strain between David and Clara.",
+                        BondDelta = 8,
+                        MoraleDelta = 3,
+                        SetFlag = "couple_arc_resolved",
+                        OutcomeText = "David reaches across the pine planks and admits he was terrified of failing them. Clara laughs once, softly, and rests her forehead against his wrist."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "couple_keep_distance",
+                        Label = "Split the final stove watch in silence and save your breath",
+                        Hint = "Free. -5 family bond. Leaves the distance unresolved.",
+                        BondDelta = -5,
+                        SetFlag = "couple_arc_strained",
+                        OutcomeText = "They divide the last stove watch into two neat halves and keep their eyes on the floorboards. Tomorrow the plow comes, and neither knows what to say first."
                     }
                 }
             }
@@ -1363,6 +1509,12 @@ namespace HardWinterCamp.Simulation
             if (state.HasFlag("larder_padlocked")) lines.Add("Padlocked the larder to guarantee the food math—at a chill between you.");
             else if (state.HasFlag("milo_praised")) lines.Add("Celebrated Milo's snowshoe hare catch beside the hearth.");
 
+            if (state.HasFlag("milo_arc_brave")) lines.Add("Trusted Milo beside the stove when the flue slipped—he left the pass unafraid.");
+            else if (state.HasFlag("milo_arc_scared")) lines.Add("Kept Milo tucked behind the bunk curtain through the worst of the dark.");
+
+            if (state.HasFlag("couple_arc_resolved")) lines.Add("David and Clara made peace across the table on the eve of rescue.");
+            else if (state.HasFlag("couple_arc_strained")) lines.Add("David and Clara split the final watch in silence, leaving their winter strain unspoken.");
+
             if (state.HasFlag("guided_plow")) lines.Add("Marked Milepost 12 with a lantern to guide the plow in the whiteout.");
             else if (state.HasFlag("burned_camp")) lines.Add("Broke up the spare bunks to keep the hearth roaring through the whiteout.");
             else if (state.HasFlag("huddled_together")) lines.Add("Huddled together beside the coals for the last two nights.");
@@ -1372,6 +1524,68 @@ namespace HardWinterCamp.Simulation
                 lines.Add("Held the hearth against Ironwood Pass for " + state.Day + " days.");
             }
             return lines;
+        }
+
+        public static List<string> CharacterArcEpilogues(GameState state)
+        {
+            var arcs = new List<string>();
+            if (state == null || state.Phase == DayPhase.Lost || state.LivingCount() <= 0)
+            {
+                return arcs;
+            }
+
+            bool davidAlive = IsNamedSurvivorAlive(state, "David");
+            bool claraAlive = IsNamedSurvivorAlive(state, "Clara");
+            bool miloAlive = IsNamedSurvivorAlive(state, "Milo");
+
+            if (miloAlive)
+            {
+                if (state.HasFlag("milo_arc_brave") ||
+                    (state.HasFlag("milo_brave_step") && state.HasFlag("milo_praised") && !state.HasFlag("milo_arc_scared")))
+                {
+                    arcs.Add("Milo walked off Ironwood Pass taller than he arrived—steady with a lantern, unafraid of the dark, and proud of the winter he helped hold.");
+                }
+                else if (state.HasFlag("milo_arc_scared") || state.HasFlag("milo_sheltered") || state.HasFlag("milo_sent_crawlspace"))
+                {
+                    arcs.Add("Milo came down the mountain quiet and watchful, still flinching when a shutter slams and keeping a pocket flashlight beside his bed all spring.");
+                }
+                else
+                {
+                    arcs.Add("Milo grew up faster than an eleven-year-old should on that ridge, carrying both quiet pride and the long shadows of the snow.");
+                }
+            }
+
+            if (davidAlive && claraAlive)
+            {
+                if (state.HasFlag("couple_arc_resolved") || (state.FamilyBond >= 75 && !state.HasFlag("couple_arc_strained")))
+                {
+                    arcs.Add("David and Clara left the pass closer than they entered it—their hard arguments worn down to honesty, reaching for each other's hand before the truck cleared the summit.");
+                }
+                else if (state.HasFlag("couple_arc_strained") || state.FamilyBond < 55)
+                {
+                    arcs.Add("Between David and Clara, the winter left a quiet frost neither rushed to name; they kept the family breathing, even if the thaw between them would take all spring.");
+                }
+                else
+                {
+                    arcs.Add("David and Clara carried the camp side by side, tired to the bone, learning how much weight two people can share when there is nowhere else to set it down.");
+                }
+            }
+
+            return arcs;
+        }
+
+        static bool IsNamedSurvivorAlive(GameState state, string firstName)
+        {
+            if (state == null || state.Survivors == null) return false;
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                Survivor s = state.Survivors[i];
+                if (s.Alive && s.Name != null && s.Name.StartsWith(firstName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }
