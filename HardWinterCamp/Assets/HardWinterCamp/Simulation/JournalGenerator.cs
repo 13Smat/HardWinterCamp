@@ -181,9 +181,17 @@ namespace HardWinterCamp.Simulation
                     ? "My arms ache from hauling logs, though I didn't tell Dad."
                     : "Milo's shoulders were shaking after hauling wood today. He needs a rest day by the stove.");
             }
-            else if (ctx.WoodGathered > 0 || ctx.FoodGathered > 0)
+            else if (ctx.WoodGathered > 0 && ctx.FoodGathered > 0)
             {
                 sb.Append("Brought in " + ctx.WoodGathered + " wood and " + ctx.FoodGathered + " food before dusk settled over the pines.");
+            }
+            else if (ctx.WoodGathered > 0)
+            {
+                sb.Append("Hauled in " + ctx.WoodGathered + " wood from the timber before dusk settled over the clearing.");
+            }
+            else if (ctx.FoodGathered > 0)
+            {
+                sb.Append("Foraged " + ctx.FoodGathered + " food along the snow-crusted bushes before dark.");
             }
             else
             {

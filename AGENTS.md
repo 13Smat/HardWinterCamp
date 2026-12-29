@@ -6,7 +6,7 @@ At the beginning of a session, before other pstack work, run `/setup-pstack`. Th
 
 Vendored pstack lives in `vendor/pstack`. Read skills from that tree when the plugin is not installed in the editor.
 
-Keep simulation rules in `HardWinterCamp/Assets/HardWinterCamp/Simulation`. Do not put `UnityEngine` references in that folder.
+Keep simulation rules, story data (`StoryCatalog.cs`), and journal generation (`JournalGenerator.cs`) in `HardWinterCamp/Assets/HardWinterCamp/Simulation`. Do not put `UnityEngine` references in that folder. See `docs/STORY.md` for story structure and content rules.
 
 Run `dotnet test tests/HardWinterCamp.Tests/HardWinterCamp.Tests.csproj` after simulation changes. Run the balance tool after number changes.
 

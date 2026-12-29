@@ -39,8 +39,11 @@ Use `-Run <name>` to address a specific run. Without it, commands use the latest
 - `new [seed]` starts a winter. A seed makes the run repeatable.
 - `assign <id|name> <wood|food|heat|scout|rest>` assigns one survivor. Names match the full name or first name.
 - `endday` ends the day once everyone alive is assigned.
-- `choose <choice>` answers an event: `shelter`, `work`, `scout`, `bedrest`, `keepworking`, `rations`, `share`, `turnaway`, `takein`.
-- `save`, `menu`, `continue`, `restart`, `quit`.
+- `choose <choice>` answers a random event (`shelter`, `work`, `scout`, `bedrest`, `keepworking`, `rations`, `share`, `turnaway`, `takein`) OR a story scene by option ID (e.g. `milo_radio`, `elias_join`) or 1-based index (`1`, `2`, `3`).
+- `next` dismisses a Night Journal card or a Chapter Title Card.
+- `repeat`, `save`, `menu`, `continue`, `restart`, `quit`.
+
+The JSON `run` object exposes full story state for automated testing: `act`, `pendingChapter`, `pendingJournal`, `pendingStoryId`, `familyBond`, `ending`, `storyFlags`, `journalCount`, `journal` (recent entries), `choices` (active random or story options), and per-survivor `morale` and `isChild`.
 
 A failed command still writes a screenshot and returns exit code 2, with `ok: false` and an `error` string.
 

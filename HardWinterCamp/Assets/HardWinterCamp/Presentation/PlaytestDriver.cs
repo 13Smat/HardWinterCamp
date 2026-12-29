@@ -209,6 +209,23 @@ namespace HardWinterCamp.Presentation
                     {
                         throw new InvalidOperationException("No event is waiting.");
                     }
+                    if (_game.Sim.State.PendingEvent == EventKind.Story)
+                    {
+                        IReadOnlyList<StoryOptionDef> sopts = _game.Sim.AvailableStoryOptions();
+                        string picked = command.Argument1;
+                        int idx;
+                        if (int.TryParse(picked, out idx) && idx >= 1 && idx <= sopts.Count)
+                        {
+                            picked = sopts[idx - 1].Id;
+                        }
+                        _game.Sim.ChooseStory(picked);
+                        _game.AfterResolveForPlaytest();
+                        return false;
+                    }
+                    if (!command.Choice.HasValue)
+                    {
+                        throw new InvalidOperationException("Unknown choice: " + command.Argument1);
+                    }
                     bool available = false;
                     IReadOnlyList<EventChoice> choices = _game.Sim.AvailableChoices();
                     for (int i = 0; i < choices.Count; i++)
@@ -377,11 +394,23 @@ namespace HardWinterCamp.Presentation
             Field(sb, "ending", st.Ending.ToString(), true, 4);
             Field(sb, "outcome", st.OutcomeReason, true, 4);
             sb.Append("    \"choices\": [");
-            IReadOnlyList<EventChoice> choices = sim.AvailableChoices();
-            for (int i = 0; i < choices.Count; i++)
+            if (st.PendingEvent == EventKind.Story)
             {
-                if (i > 0) sb.Append(", ");
-                sb.Append('"').Append(choices[i].ToString()).Append('"');
+                IReadOnlyList<StoryOptionDef> sopts = sim.AvailableStoryOptions();
+                for (int i = 0; i < sopts.Count; i++)
+                {
+                    if (i > 0) sb.Append(", ");
+                    sb.Append('"').Append(Escape(sopts[i].Id)).Append('"');
+                }
+            }
+            else
+            {
+                IReadOnlyList<EventChoice> choices = sim.AvailableChoices();
+                for (int i = 0; i < choices.Count; i++)
+                {
+                    if (i > 0) sb.Append(", ");
+                    sb.Append('"').Append(choices[i].ToString()).Append('"');
+                }
             }
             sb.Append("],\n");
             sb.Append("    \"survivors\": [\n");

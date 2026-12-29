@@ -80,5 +80,19 @@ namespace HardWinterCamp.Tests
             Assert.True(loaded.State.PendingJournal);
             Assert.Equal(sim.State.Journal[1].Body, loaded.State.Journal[1].Body);
         }
+
+        [Fact]
+        public void Journal_never_prints_zero_wood_or_zero_food_when_gathering_only_one()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.Assign(1, Job.Wood);
+            sim.Assign(2, Job.Heat);
+            sim.Assign(3, Job.Rest);
+            sim.EndDay();
+            string body = sim.State.Journal[0].Body;
+            Assert.DoesNotContain("0 food", body);
+            Assert.DoesNotContain("0 wood", body);
+            Assert.Contains("wood", body);
+        }
     }
 }
