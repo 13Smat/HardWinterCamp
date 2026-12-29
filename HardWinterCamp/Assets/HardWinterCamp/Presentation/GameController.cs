@@ -11,12 +11,15 @@ namespace HardWinterCamp.Presentation
         enum ScreenId
         {
             Menu,
+            ColdOpen,
             Play
         }
 
         GameSim _sim;
         CampSceneView _scene;
+        ColdOpenView _coldOpenView;
         CampAudioEngine _audio;
+        int _coldOpenIndex;
         bool _settingsOpen;
         Telemetry _telemetry;
         PlayerProfile _profile;
@@ -60,9 +63,22 @@ namespace HardWinterCamp.Presentation
         void Update()
         {
             HandleDisplayKeys();
+            if (_screen == ScreenId.ColdOpen && !PlaytestLaunch.AutoEnabled)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape))
+                {
+                    PlayClick();
+                    SkipColdOpen();
+                }
+                else if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+                {
+                    PlayClick();
+                    AdvanceColdOpen();
+                }
+            }
             if (_audio != null)
             {
-                _audio.UpdateMix(_sim != null ? _sim.State : null, _screen == ScreenId.Menu, false, Time.unscaledDeltaTime);
+                _audio.UpdateMix(_sim != null ? _sim.State : null, _screen == ScreenId.Menu, _screen == ScreenId.ColdOpen, Time.unscaledDeltaTime);
             }
         }
 
@@ -134,6 +150,7 @@ namespace HardWinterCamp.Presentation
             _telemetry.StartSession();
             _pixel = MakeColor(Color.white);
             _scene = new CampSceneView(_pixel);
+            _coldOpenView = new ColdOpenView(_pixel);
             _audio = gameObject.GetComponent<CampAudioEngine>();
             if (_audio == null) _audio = gameObject.AddComponent<CampAudioEngine>();
             _audio.Initialize();
@@ -182,6 +199,10 @@ namespace HardWinterCamp.Presentation
             {
                 DrawMenu();
             }
+            else if (_screen == ScreenId.ColdOpen)
+            {
+                DrawColdOpen();
+            }
             else
             {
                 DrawPlay();
@@ -209,6 +230,100 @@ namespace HardWinterCamp.Presentation
         internal void SetSettingsOpen(bool open)
         {
             _settingsOpen = open;
+        }
+
+        internal void SetColdOpenCard(int index)
+        {
+            _coldOpenIndex = Mathf.Clamp(index, 0, ColdOpenCatalog.Count - 1);
+        }
+
+        internal void AdvanceColdOpen()
+        {
+            if (ColdOpenCatalog.IsLast(_coldOpenIndex))
+            {
+                SkipColdOpen();
+            }
+            else
+            {
+                _coldOpenIndex++;
+                if (_audio != null) _audio.PlayStoryChime();
+            }
+        }
+
+        internal void SkipColdOpen()
+        {
+            _screen = ScreenId.Play;
+            _lastModalKey = "";
+        }
+
+        void DrawColdOpen()
+        {
+            ColdOpenCard card = ColdOpenCatalog.Get(_coldOpenIndex);
+            float alpha = ModalAlpha("coldopen:" + _coldOpenIndex);
+            Color prevColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+
+            float w = Mathf.Min(780f, _vw - 64f);
+            float h = Mathf.Min(590f, _vh - 48f);
+            float x = (_vw - w) * 0.5f;
+            float y = (_vh - h) * 0.5f;
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+
+            int prevSize = GUI.skin.label.fontSize;
+            TextAnchor prevAlign = GUI.skin.label.alignment;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+
+            // Pixel illustration frame
+            float sceneW = w - 48f;
+            float sceneH = Mathf.Min(300f, h - 255f);
+            Rect sceneRect = new Rect(x + 24f, y + 22f, sceneW, sceneH);
+            Fill(new Rect(sceneRect.x - 2, sceneRect.y - 2, sceneRect.width + 4, sceneRect.height + 4), new Color(0.95f, 0.72f, 0.32f, 0.45f));
+            _coldOpenView.DrawScene(sceneRect, card.SceneKey, Time.unscaledTime);
+
+            float ty = sceneRect.yMax + 18f;
+            GUI.skin.label.alignment = TextAnchor.MiddleLeft;
+            GUI.skin.label.fontSize = 12;
+            DrawTinted(new Rect(x + 32f, ty, w - 160f, 20f), card.Kicker, new Color(0.95f, 0.72f, 0.32f));
+
+            GUI.skin.label.alignment = TextAnchor.MiddleRight;
+            DrawTinted(new Rect(x + w - 120f, ty, 88f, 20f), (_coldOpenIndex + 1) + " / " + ColdOpenCatalog.Count, new Color(0.68f, 0.74f, 0.82f));
+
+            GUI.skin.label.alignment = TextAnchor.MiddleLeft;
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 23;
+            DrawTinted(new Rect(x + 32f, ty + 22f, w - 64f, 32f), card.Title, new Color(0.97f, 0.95f, 0.90f));
+
+            GUI.skin.label.fontStyle = FontStyle.Normal;
+            GUI.skin.label.fontSize = 15;
+            DrawTinted(new Rect(x + 32f, ty + 58f, w - 64f, 108f), card.Body, new Color(0.86f, 0.90f, 0.95f));
+
+            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.alignment = prevAlign;
+            GUI.skin.label.fontStyle = prevStyle;
+
+            // Progress dots
+            float dotY = y + h - 40f;
+            float dotStartX = x + w * 0.5f - (ColdOpenCatalog.Count * 16f) * 0.5f;
+            for (int i = 0; i < ColdOpenCatalog.Count; i++)
+            {
+                Color dc = i == _coldOpenIndex ? new Color(0.95f, 0.72f, 0.32f) : new Color(0.32f, 0.38f, 0.48f);
+                Fill(new Rect(dotStartX + i * 16f, dotY, 8f, 8f), dc);
+            }
+
+            EnsureSelectedStyle();
+            if (GUI.Button(new Rect(x + 32f, y + h - 56f, 130f, 36f), "Skip intro"))
+            {
+                PlayClick();
+                SkipColdOpen();
+            }
+            string nextLabel = ColdOpenCatalog.IsLast(_coldOpenIndex) ? "Begin Day 1" : "Next";
+            if (GUI.Button(new Rect(x + w - 182f, y + h - 56f, 150f, 38f), nextLabel, _selectedJob))
+            {
+                PlayClick();
+                AdvanceColdOpen();
+            }
+
+            GUI.color = prevColor;
         }
 
         internal GameSim Sim
@@ -1235,7 +1350,7 @@ namespace HardWinterCamp.Presentation
             {
                 _lastModalKey = key;
                 _modalFadeStart = Time.unscaledTime;
-                if (_audio != null && (key.StartsWith("chapter:") || key.StartsWith("story:") || key.StartsWith("event:") || key.StartsWith("journal:") || key.StartsWith("end:")))
+                if (_audio != null && (key.StartsWith("chapter:") || key.StartsWith("story:") || key.StartsWith("event:") || key.StartsWith("journal:") || key.StartsWith("end:") || key == "coldopen:0"))
                 {
                     _audio.PlayStoryChime();
                 }
@@ -1650,10 +1765,10 @@ namespace HardWinterCamp.Presentation
 
         internal void StartNewRun()
         {
-            StartNewRun(null);
+            StartNewRun(null, true);
         }
 
-        internal void StartNewRun(int? seed)
+        internal void StartNewRun(int? seed, bool showColdOpen = false)
         {
             if (_telemetry.RunInProgress)
             {
@@ -1663,7 +1778,8 @@ namespace HardWinterCamp.Presentation
             _sim = GameSim.NewRun(runSeed, _profile.RunCount + 1);
             _telemetry.StartRun(_sim.State.Day);
             _profile.RunCount = _telemetry.RunCount;
-            _screen = ScreenId.Play;
+            _coldOpenIndex = 0;
+            _screen = showColdOpen ? ScreenId.ColdOpen : ScreenId.Play;
             _status = "";
             SaveNow();
             PersistProfile();

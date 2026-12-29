@@ -166,12 +166,31 @@ namespace HardWinterCamp.Presentation
                 case PlaytestVerb.Help:
                     return false;
                 case PlaytestVerb.New:
-                    _game.StartNewRun(command.Seed);
+                    _game.StartNewRun(command.Seed, false);
+                    return false;
+                case PlaytestVerb.Intro:
+                    {
+                        int cardIdx = 0;
+                        if (!string.IsNullOrEmpty(command.Argument1)) int.TryParse(command.Argument1, out cardIdx);
+                        _game.StartNewRun(command.Seed, true);
+                        _game.SetColdOpenCard(cardIdx);
+                    }
+                    return false;
+                case PlaytestVerb.Skip:
+                    if (_game.ScreenName == "ColdOpen")
+                    {
+                        _game.SkipColdOpen();
+                    }
                     return false;
                 case PlaytestVerb.Restart:
-                    _game.StartNewRun(command.Seed);
+                    _game.StartNewRun(command.Seed, false);
                     return false;
                 case PlaytestVerb.Next:
+                    if (_game.ScreenName == "ColdOpen")
+                    {
+                        _game.AdvanceColdOpen();
+                        return false;
+                    }
                     RequirePlay();
                     if (_game.Sim.State.PendingJournal)
                     {
