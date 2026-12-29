@@ -206,5 +206,58 @@ namespace HardWinterCamp.Tests
                 Assert.True(dy <= 24f, person.Name + " tag drifted vertically: dy=" + dy);
             }
         }
+
+        [Fact]
+        public void Fire_glow_radius_scales_smoothly_with_warmth()
+        {
+            Assert.Equal(0f, CampSceneLayout.FireGlowRadius(0));
+            Assert.True(CampSceneLayout.FireGlowRadius(25) < CampSceneLayout.FireGlowRadius(60));
+            Assert.True(CampSceneLayout.FireGlowRadius(60) < CampSceneLayout.FireGlowRadius(100));
+            Assert.True(CampSceneLayout.FireGlowAlpha(60, 0.9f) > CampSceneLayout.FireGlowAlpha(60, 0f));
+        }
+
+        [Fact]
+        public void Snowfall_density_rises_with_act_cold_and_storms()
+        {
+            GameState s = GameSim.NewRun(12, 1).State;
+            s.TodayStorm = false;
+            s.Warmth = 70;
+            int calm = CampSceneLayout.SnowFlakeCount(s);
+
+            s.Warmth = 30;
+            int cold = CampSceneLayout.SnowFlakeCount(s);
+
+            s.TodayStorm = true;
+            int storm = CampSceneLayout.SnowFlakeCount(s);
+
+            Assert.True(calm > 0);
+            Assert.True(cold > calm);
+            Assert.True(storm > cold);
+            Assert.True(CampSceneLayout.SnowWindDrift(s) > 25f);
+        }
+
+        [Fact]
+        public void Night_cycle_holds_night_during_journal_and_clears_for_morning()
+        {
+            float dusk, night;
+            CampSceneLayout.ComputeNightCycle(0.2f, 1.4f, true, out dusk, out night);
+            Assert.True(dusk > 0f);
+            Assert.True(night > 0f);
+
+            CampSceneLayout.ComputeNightCycle(1.2f, 1.4f, true, out dusk, out night);
+            Assert.Equal(0f, dusk);
+            Assert.True(night > 0.85f);
+
+            CampSceneLayout.ComputeNightCycle(2.0f, 1.4f, false, out dusk, out night);
+            Assert.Equal(0f, dusk);
+            Assert.Equal(0f, night);
+        }
+
+        [Fact]
+        public void Cold_breath_skips_sleeping_survivors()
+        {
+            Assert.False(CampSceneLayout.ShowColdBreath(20, true, 0.9f, MapPose.Sleep));
+            Assert.True(CampSceneLayout.ShowColdBreath(50, false, 0f, MapPose.Chop));
+        }
     }
 }

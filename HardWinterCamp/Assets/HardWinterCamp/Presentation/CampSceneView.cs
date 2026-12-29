@@ -93,7 +93,7 @@ namespace HardWinterCamp.Presentation
             return t;
         }
 
-        public void Draw(GameState state, float originX, float originY, float scale, float time, int hoverId, float dusk)
+        public void Draw(GameState state, float originX, float originY, float scale, float time, int hoverId, float duskWarmth, float nightAmount, bool transitioning)
         {
             Scale = scale;
             _anyWalking = false;
@@ -101,7 +101,7 @@ namespace HardWinterCamp.Presentation
             GUI.DrawTexture(new Rect(originX, originY, W * Scale, H * Scale), _ground);
 
             DrawStores(state, originX, originY);
-            DrawFire(state, originX, originY, time);
+            DrawFire(state, originX, originY, time, nightAmount);
             DrawFamilyCabinSmoke(state, originX, originY, time);
 
             MapPlacement placement = CampSceneLayout.Place(state);
@@ -145,12 +145,14 @@ namespace HardWinterCamp.Presentation
                 if (walking) _anyWalking = true;
             }
             drawn.Sort((a, b) => posY[a.Id].CompareTo(posY[b.Id]));
+            bool stormNow = state.TodayStorm || (state.Phase == DayPhase.AwaitingEvent && state.PendingEvent == EventKind.Storm);
             for (int i = 0; i < drawn.Count; i++)
             {
                 MapPerson p = drawn[i];
                 Color coat = Coats[p.ColorIndex % Coats.Length];
                 MapPose pose = moving[p.Id] ? MapPose.Idle : p.Pose;
-                DrawPerson(originX, originY, posX[p.Id], posY[p.Id], coat, pose, p.Sick, time, p.Id * 0.37f, moving[p.Id], p.IsChild);
+                bool showBreath = CampSceneLayout.ShowColdBreath(state.Warmth, stormNow, nightAmount, pose);
+                DrawPerson(originX, originY, posX[p.Id], posY[p.Id], coat, pose, p.Sick, time, p.Id * 0.37f, moving[p.Id], p.IsChild, showBreath);
             }
 
             // Small names stay visible above each person so nobody has to discover hover.
@@ -170,19 +172,21 @@ namespace HardWinterCamp.Presentation
                 DrawTag(new Rect(originX + 140 * Scale, originY + 159 * Scale, 40 * Scale, CampSceneLayout.LabelHeight * Scale), vname);
             }
 
-            if (state.TodayStorm || (state.Phase == DayPhase.AwaitingEvent && state.PendingEvent == EventKind.Storm))
-            {
-                DrawStorm(originX, originY, time);
-            }
+            DrawSnowfall(state, originX, originY, time, stormNow);
 
-            IsSettled = !_anyWalking && dusk <= 0.01f;
+            IsSettled = !_anyWalking && !transitioning;
 
-            if (dusk > 0.01f)
+            if (duskWarmth > 0.01f)
             {
                 Color prev = GUI.color;
-                GUI.color = new Color(0.05f, 0.07f, 0.20f, 0.55f * dusk);
+                GUI.color = new Color(0.68f, 0.30f, 0.14f, 0.24f * duskWarmth);
                 GUI.DrawTexture(new Rect(originX, originY, W * Scale, H * Scale), _pixel);
                 GUI.color = prev;
+            }
+
+            if (nightAmount > 0.01f)
+            {
+                DrawNightOverlay(state, originX, originY, time, nightAmount);
             }
         }
 
@@ -296,24 +300,29 @@ namespace HardWinterCamp.Presentation
             }
         }
 
-        void DrawFire(GameState state, float ox, float oy, float time)
+        void DrawFire(GameState state, float ox, float oy, float time, float nightAmount)
         {
             int bucket = CampSceneLayout.FireBucket(state.Warmth);
             float cx = 160;
             float cy = 106;
             float flicker = Mathf.Sin(time * 9f) * 0.5f + Mathf.Sin(time * 5.3f) * 0.5f;
-            float radius = 10 + bucket * 5 + flicker;
+            float baseRadius = CampSceneLayout.FireGlowRadius(state.Warmth);
+            float radius = baseRadius > 0f ? baseRadius + flicker * 1.4f : 0f;
+            float glowAlpha = CampSceneLayout.FireGlowAlpha(state.Warmth, nightAmount);
             Color glow = bucket == 0
-                ? new Color(0.45f, 0.60f, 0.85f, 0.22f)
-                : new Color(1f, 0.62f, 0.22f, 0.10f + bucket * 0.05f);
-            Color prev = GUI.color;
-            for (int ring = 3; ring >= 1; ring--)
+                ? new Color(0.45f, 0.62f, 0.88f, glowAlpha)
+                : new Color(1f, 0.60f, 0.20f, glowAlpha);
+            if (radius > 0.5f)
             {
-                float rr = radius * ring / 3f;
-                GUI.color = new Color(glow.r, glow.g, glow.b, glow.a * (4 - ring) * 0.6f);
-                GUI.DrawTexture(new Rect(ox + (cx - rr) * Scale, oy + (cy - rr * 0.7f) * Scale, rr * 2 * Scale, rr * 1.4f * Scale), _pixel);
+                Color prev = GUI.color;
+                for (int ring = 4; ring >= 1; ring--)
+                {
+                    float rr = radius * ring / 4f;
+                    GUI.color = new Color(glow.r, glow.g, glow.b, glow.a * (5 - ring) * 0.38f);
+                    GUI.DrawTexture(new Rect(ox + (cx - rr) * Scale, oy + (cy - rr * 0.72f) * Scale, rr * 2 * Scale, rr * 1.44f * Scale), _pixel);
+                }
+                GUI.color = prev;
             }
-            GUI.color = prev;
 
             // Logs
             RectAt(ox, oy, cx - 7, cy + 3, 14, 2, new Color(0.30f, 0.18f, 0.10f));
@@ -329,25 +338,115 @@ namespace HardWinterCamp.Presentation
             }
         }
 
-        void DrawStorm(float ox, float oy, float time)
+        void DrawSnowfall(GameState state, float ox, float oy, float time, bool storm)
         {
+            int count = CampSceneLayout.SnowFlakeCount(state);
+            float drift = CampSceneLayout.SnowWindDrift(state);
             Color prev = GUI.color;
-            GUI.color = new Color(0.70f, 0.78f, 0.92f, 0.22f);
-            GUI.DrawTexture(new Rect(ox, oy, W * Scale, H * Scale), _pixel);
-            for (int i = 0; i < 90; i++)
+            if (storm)
             {
-                float speed = 40f + (i % 5) * 12f;
-                float x = (i * 53 + time * 30f) % W;
+                GUI.color = new Color(0.70f, 0.78f, 0.92f, 0.22f);
+                GUI.DrawTexture(new Rect(ox, oy, W * Scale, H * Scale), _pixel);
+            }
+            for (int i = 0; i < count; i++)
+            {
+                float speed = (storm ? 42f : 14f) + (i % 5) * (storm ? 12f : 4f);
+                float sway = storm ? 0f : Mathf.Sin(time * 1.4f + i * 0.7f) * 3f;
+                float x = ((i * 53 + time * drift + sway) % W + W) % W;
                 float y = (i * 29 + time * speed) % H;
-                GUI.color = new Color(0.96f, 0.98f, 1f, 0.85f);
-                GUI.DrawTexture(new Rect(ox + x * Scale, oy + y * Scale, 2, 4), _pixel);
-                GUI.color = new Color(0.90f, 0.94f, 1f, 0.35f);
-                GUI.DrawTexture(new Rect(ox + (x + 2) * Scale, oy + (y - 2) * Scale, 6, 1), _pixel);
+                float alpha = storm ? 0.86f : (0.50f + (i % 3) * 0.14f);
+                GUI.color = new Color(0.96f, 0.98f, 1f, alpha);
+                float fw = storm ? 2f : (i % 3 == 0 ? 2f : 1.5f);
+                float fh = storm ? 4f : fw;
+                GUI.DrawTexture(new Rect(ox + x * Scale, oy + y * Scale, fw * (Scale * 0.55f), fh * (Scale * 0.55f)), _pixel);
+                if (storm)
+                {
+                    GUI.color = new Color(0.90f, 0.94f, 1f, 0.35f);
+                    GUI.DrawTexture(new Rect(ox + (x + 2) * Scale, oy + (y - 2) * Scale, 6, 1), _pixel);
+                }
             }
             GUI.color = prev;
         }
 
-        void DrawPerson(float ox, float oy, float x, float feetY, Color coat, MapPose pose, bool sick, float time, float phase, bool walking = false, bool isChild = false)
+        static readonly int[,] StarCoords =
+        {
+            { 10, 4 }, { 28, 12 }, { 46, 5 }, { 64, 9 }, { 86, 3 }, { 104, 14 },
+            { 120, 6 }, { 134, 17 }, { 178, 5 }, { 194, 13 }, { 212, 4 }, { 228, 10 },
+            { 246, 6 }, { 268, 3 }, { 286, 11 }, { 306, 5 }, { 18, 22 }, { 56, 20 },
+            { 96, 23 }, { 138, 24 }, { 186, 22 }, { 236, 23 }, { 294, 21 }, { 312, 16 }
+        };
+
+        void DrawNightOverlay(GameState state, float ox, float oy, float time, float nightAmount)
+        {
+            Color prev = GUI.color;
+            // Deep indigo night wash over the camp
+            GUI.color = new Color(0.03f, 0.05f, 0.16f, 0.62f * nightAmount);
+            GUI.DrawTexture(new Rect(ox, oy, W * Scale, H * Scale), _pixel);
+
+            // Twinkling stars along the ridge sky band
+            for (int i = 0; i < StarCoords.GetLength(0); i++)
+            {
+                float twinkle = 0.55f + 0.45f * Mathf.Sin(time * (1.8f + (i % 4) * 0.6f) + i * 1.7f);
+                float a = nightAmount * twinkle * 0.92f;
+                GUI.color = (i % 5 == 0) ? new Color(1f, 0.94f, 0.78f, a) : new Color(0.86f, 0.92f, 1f, a);
+                float sz = (i % 6 == 0) ? 1.6f : 1.1f;
+                GUI.DrawTexture(new Rect(ox + StarCoords[i, 0] * Scale, oy + StarCoords[i, 1] * Scale, sz * Scale, sz * Scale), _pixel);
+            }
+
+            // Glowing cabin windows punching through the night
+            if (state.Warmth > 0 && state.LivingCount() > 0)
+            {
+                float pulse = 0.88f + 0.12f * Mathf.Sin(time * 2.8f);
+                // Left cabin (Mercers)
+                if (state.LivingFamilyCount() > 0)
+                {
+                    DrawWindowGlow(ox, oy, 75, 168, nightAmount * pulse);
+                    DrawWindowGlow(ox, oy, 98, 168, nightAmount * pulse);
+                    // Porch lantern glow
+                    RectAt(ox, oy, 82, 169, 8, 6, new Color(1f, 0.76f, 0.28f, 0.26f * nightAmount * pulse));
+                    RectAt(ox, oy, 85, 171, 2, 2, new Color(1f, 0.92f, 0.56f, nightAmount));
+                }
+                // Right cabin (warm if joiners live there or hearth is steady)
+                if (state.LivingCount() > 3 || state.Warmth >= 30)
+                {
+                    float rightStrength = state.LivingCount() > 3 ? 1f : 0.55f;
+                    DrawWindowGlow(ox, oy, 211, 168, nightAmount * pulse * rightStrength);
+                    DrawWindowGlow(ox, oy, 234, 168, nightAmount * pulse * rightStrength);
+                }
+                // Lookout lantern
+                RectAt(ox, oy, 156, 11, 8, 6, new Color(1f, 0.78f, 0.30f, 0.24f * nightAmount));
+                RectAt(ox, oy, 159, 13, 2, 2, new Color(1f, 0.94f, 0.62f, nightAmount));
+            }
+
+            // Warm hearth glow punching through night darkness
+            float r = CampSceneLayout.FireGlowRadius(state.Warmth);
+            if (r > 1f)
+            {
+                float flicker = Mathf.Sin(time * 8f) * 1.2f;
+                float rr = r + flicker;
+                Color c = state.Warmth < Rules.ColdThreshold
+                    ? new Color(0.55f, 0.70f, 0.95f, 0.20f * nightAmount)
+                    : new Color(1f, 0.64f, 0.22f, 0.28f * nightAmount);
+                GUI.color = c;
+                GUI.DrawTexture(new Rect(ox + (160f - rr) * Scale, oy + (106f - rr * 0.7f) * Scale, rr * 2f * Scale, rr * 1.4f * Scale), _pixel);
+                GUI.color = new Color(1f, 0.82f, 0.40f, 0.22f * nightAmount);
+                GUI.DrawTexture(new Rect(ox + (160f - rr * 0.45f) * Scale, oy + (106f - rr * 0.32f) * Scale, rr * 0.9f * Scale, rr * 0.64f * Scale), _pixel);
+            }
+
+            GUI.color = prev;
+        }
+
+        void DrawWindowGlow(float ox, float oy, float wx, float wy, float strength)
+        {
+            // Soft amber spill around window and onto snow below
+            RectAt(ox, oy, wx - 4, wy - 3, 15, 13, new Color(1f, 0.68f, 0.20f, 0.24f * strength));
+            RectAt(ox, oy, wx - 2, wy + 7, 11, 7, new Color(1f, 0.74f, 0.28f, 0.18f * strength));
+            // Lit window panes
+            RectAt(ox, oy, wx, wy, 7, 6, new Color(1f, 0.88f, 0.48f, 0.92f * strength));
+            RectAt(ox, oy, wx + 3, wy, 1, 6, new Color(0.45f, 0.30f, 0.16f, 0.85f * strength));
+        }
+
+        void DrawPerson(float ox, float oy, float x, float feetY, Color coat, MapPose pose, bool sick, float time, float phase, bool walking = false, bool isChild = false, bool showBreath = false)
         {
             float ps = isChild ? PersonScale * 0.72f : PersonScale;
             float t = time * 4f + phase * 6f;
@@ -383,6 +482,19 @@ namespace HardWinterCamp.Presentation
             RectAt(ox, oy, x + ((x - 3) - x) * ps, feetY + ((top) - feetY) * ps, (6) * ps, (2) * ps, new Color(coat.r * 0.8f, coat.g * 0.8f, coat.b * 0.8f));
             RectAt(ox, oy, x + ((x - 2) - x) * ps, feetY + ((top + 3) - feetY) * ps, (1) * ps, (1) * ps, dark);
             RectAt(ox, oy, x + ((x + 1) - x) * ps, feetY + ((top + 3) - feetY) * ps, (1) * ps, (1) * ps, dark);
+            if (showBreath)
+            {
+                float bp = (time * 0.42f + phase * 1.9f) % 1f;
+                if (bp < 0.55f)
+                {
+                    float u = bp / 0.55f;
+                    float bx = x + (3.2f + u * 3.5f) * ps;
+                    float by = feetY + ((top + 2.5f - u * 4.0f) - feetY) * ps;
+                    float ba = (1f - u) * 0.58f;
+                    float bs = (1.3f + u * 1.2f) * ps;
+                    RectAt(ox, oy, bx, by, bs, bs * 0.8f, new Color(0.92f, 0.96f, 1f, ba));
+                }
+            }
 
             Color haft = new Color(0.50f, 0.34f, 0.18f);
             Color steel = new Color(0.80f, 0.82f, 0.86f);

@@ -355,6 +355,99 @@ namespace HardWinterCamp.Simulation
             y1 = b.Y + 0.5f;
         }
 
+
+        /// <summary>Continuous fire glow radius in scene pixels, responding smoothly to warmth.</summary>
+        public static float FireGlowRadius(int warmth)
+        {
+            if (warmth <= 0) return 0f;
+            float t = warmth >= 100 ? 1f : warmth / 100f;
+            return 8f + t * 28f;
+        }
+
+        /// <summary>Fire glow alpha boosted at night so the hearth illuminates the dark camp.</summary>
+        public static float FireGlowAlpha(int warmth, float nightAmount)
+        {
+            if (warmth <= 0) return 0f;
+            float t = warmth >= 100 ? 1f : warmth / 100f;
+            float baseAlpha = 0.11f + 0.22f * t;
+            float nightBoost = 1f + 0.65f * (nightAmount < 0f ? 0f : (nightAmount > 1f ? 1f : nightAmount));
+            float res = baseAlpha * nightBoost;
+            return res > 0.58f ? 0.58f : res;
+        }
+
+        /// <summary>Snowflake density tied to storm state, act escalation, and camp cold.</summary>
+        public static int SnowFlakeCount(GameState state)
+        {
+            if (state == null) return 12;
+            bool storm = state.TodayStorm ||
+                         (state.Phase == DayPhase.AwaitingEvent && state.PendingEvent == EventKind.Storm);
+            if (storm) return 105;
+            if (state.Act >= 3 || state.Warmth < 35) return 44;
+            if (state.Act >= 2 || state.Warmth < 55) return 24;
+            return 12;
+        }
+
+        public static float SnowWindDrift(GameState state)
+        {
+            if (state == null) return 5f;
+            bool storm = state.TodayStorm ||
+                         (state.Phase == DayPhase.AwaitingEvent && state.PendingEvent == EventKind.Storm);
+            if (storm) return 34f;
+            if (state.Act >= 3 || state.Warmth < 35) return 14f;
+            return 5f;
+        }
+
+        /// <summary>True when a survivor outdoors should puff visible cold breath.</summary>
+        public static bool ShowColdBreath(int warmth, bool storm, float nightAmount, MapPose pose)
+        {
+            if (pose == MapPose.Sleep) return false;
+            return warmth < 70 || storm || nightAmount > 0.25f;
+        }
+
+        /// <summary>
+        /// End-of-day transition curve: dusk amber wash -> deep night (with glowing windows and stars)
+        /// held while the Night Journal is open, then morning on dismissal.
+        /// </summary>
+        public static void ComputeNightCycle(float elapsed, float duration, bool holdingNight, out float duskWarmth, out float nightAmount)
+        {
+            if (holdingNight)
+            {
+                if (elapsed >= 0f && elapsed < duration * 0.45f)
+                {
+                    float u = elapsed / (duration * 0.45f);
+                    duskWarmth = (float)System.Math.Sin(u * System.Math.PI);
+                    nightAmount = u * 0.92f;
+                }
+                else
+                {
+                    duskWarmth = 0f;
+                    nightAmount = 0.92f;
+                }
+                return;
+            }
+
+            if (elapsed < 0f || elapsed >= duration || duration <= 0f)
+            {
+                duskWarmth = 0f;
+                nightAmount = 0f;
+                return;
+            }
+
+            float p = elapsed / duration;
+            if (p < 0.45f)
+            {
+                float u = p / 0.45f;
+                duskWarmth = (float)System.Math.Sin(u * System.Math.PI);
+                nightAmount = u * 0.85f;
+            }
+            else
+            {
+                float u = (p - 0.45f) / 0.55f;
+                duskWarmth = 0f;
+                nightAmount = (1f - u) * 0.85f;
+            }
+        }
+
         static string FirstName(string name)
         {
             if (string.IsNullOrEmpty(name)) return "";

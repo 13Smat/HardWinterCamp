@@ -542,8 +542,10 @@ namespace HardWinterCamp.Presentation
                 _jobTooltip = null;
             }
             DrawAssignments(state);
-            float dusk = DuskAmount();
-            _scene.Draw(state, _sceneX, _sceneY, _sceneScale, Time.unscaledTime, _hoverSurvivor, dusk);
+            float duskWarmth, nightAmount;
+            bool transitioning;
+            ComputeCampNight(state, out duskWarmth, out nightAmount, out transitioning);
+            _scene.Draw(state, _sceneX, _sceneY, _sceneScale, Time.unscaledTime, _hoverSurvivor, duskWarmth, nightAmount, transitioning);
 
             DrawBottomBar(state, modal, wasEnabled);
             GUI.enabled = wasEnabled;
@@ -586,7 +588,7 @@ namespace HardWinterCamp.Presentation
             }
             bool dayAdvanced = state.Day != _seenDay;
             bool ended = state.Phase != _seenPhase && (state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost || state.Phase == DayPhase.AwaitingEvent);
-            if (dayAdvanced || ended)
+            if (dayAdvanced || ended || (state.PendingJournal && _seenDay == state.Day && _duskStart < 0f))
             {
                 _duskStart = Time.unscaledTime;
             }
@@ -594,15 +596,19 @@ namespace HardWinterCamp.Presentation
             _seenPhase = state.Phase;
         }
 
-        float DuskAmount()
+        void ComputeCampNight(GameState state, out float duskWarmth, out float nightAmount, out bool transitioning)
         {
-            float t = (Time.unscaledTime - _duskStart) / DuskSeconds;
-            if (t < 0f || t > 1f)
+            bool holdingNight = state != null && state.PendingJournal && state.Phase == DayPhase.Planning;
+            float elapsed = Time.unscaledTime - _duskStart;
+            CampSceneLayout.ComputeNightCycle(elapsed, DuskSeconds, holdingNight, out duskWarmth, out nightAmount);
+            if (holdingNight)
             {
-                return 0f;
+                transitioning = elapsed >= 0f && elapsed < DuskSeconds * 0.45f;
             }
-            // Ease in and back out: a short dusk, then morning.
-            return CampUiLayout.DuskAmount(Time.unscaledTime - _duskStart, DuskSeconds);
+            else
+            {
+                transitioning = elapsed >= 0f && elapsed < DuskSeconds;
+            }
         }
 
         void Fill(Rect r, Color color)
