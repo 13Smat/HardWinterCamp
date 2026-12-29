@@ -224,6 +224,13 @@ namespace HardWinterCamp.Presentation
                     _game.SetStatus("Rations set to " + command.Rations.Value.ToString() + ".");
                     _game.SaveNow();
                     return false;
+                case PlaytestVerb.Pause:
+                    RequirePlay();
+                    _game.SetPauseOpen(command.Argument1 != "close");
+                    return false;
+                case PlaytestVerb.TextSize:
+                    _game.SetTextSize(command.TextSize.Value);
+                    return false;
                 case PlaytestVerb.EndDay:
                     RequirePlay();
                     int before = _game.Sim.State.Day;
@@ -430,6 +437,8 @@ namespace HardWinterCamp.Presentation
             sb.Append("    \"stormWarned\": ").Append(st.StormWarned ? "true" : "false").Append(",\n");
             Field(sb, "pendingEvent", st.PendingEvent.ToString(), true, 4);
             Field(sb, "pendingStoryId", st.PendingStoryId ?? "", true, 4);
+            sb.Append("    \"paused\": ").Append(_game.IsPauseOpen ? "true" : "false").Append(",\n");
+            Field(sb, "textSize", _game.TextSize.ToString(), true, 4);
             Field(sb, "rations", st.Rations.ToString(), true, 4);
             sb.Append("    \"meagerRationDays\": ").Append(st.MeagerRationDays).Append(",\n");
             Field(sb, "selectedExpedition", ExpeditionCatalog.EffectiveSite(st).ToString(), true, 4);

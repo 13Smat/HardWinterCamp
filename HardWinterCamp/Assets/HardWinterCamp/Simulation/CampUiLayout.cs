@@ -3,6 +3,12 @@ using System;
 namespace HardWinterCamp.Simulation
 {
     /// <summary>Screen rectangles and scale choices for the decluttered play screen. Pure math, no Unity.</summary>
+    public enum TextSizeMode
+    {
+        Normal = 0,
+        Large = 1
+    }
+
     public struct UiRect
     {
         public float X;
@@ -79,6 +85,17 @@ namespace HardWinterCamp.Simulation
 
         public const float ReferenceWidth = 1280f;
         public const float ReferenceHeight = 720f;
+
+        public static float TextScaleFor(TextSizeMode mode)
+        {
+            return mode == TextSizeMode.Large ? 1.16f : 1.0f;
+        }
+
+        public static int ScaleFont(int baseSize, TextSizeMode mode)
+        {
+            int scaled = (int)Math.Round(baseSize * TextScaleFor(mode));
+            return scaled < 10 ? 10 : scaled;
+        }
 
         /// <summary>Scale that keeps the UI the same relative size as the 1280x720 layout.</summary>
         public static float UiScale(float screenW, float screenH)

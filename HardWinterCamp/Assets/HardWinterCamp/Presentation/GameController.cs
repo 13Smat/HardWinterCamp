@@ -63,17 +63,45 @@ namespace HardWinterCamp.Presentation
         void Update()
         {
             HandleDisplayKeys();
-            if (_screen == ScreenId.ColdOpen && !PlaytestLaunch.AutoEnabled)
+            if (!PlaytestLaunch.AutoEnabled)
             {
-                if (Input.GetKeyDown(KeyCode.Escape))
+                if (_screen == ScreenId.ColdOpen)
                 {
-                    PlayClick();
-                    SkipColdOpen();
+                    if (Input.GetKeyDown(KeyCode.Escape))
+                    {
+                        PlayClick();
+                        SkipColdOpen();
+                    }
+                    else if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+                    {
+                        PlayClick();
+                        AdvanceColdOpen();
+                    }
                 }
-                else if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+                else if (_screen == ScreenId.Menu && _settingsOpen && Input.GetKeyDown(KeyCode.Escape))
                 {
                     PlayClick();
-                    AdvanceColdOpen();
+                    _settingsOpen = false;
+                }
+                else if (_screen == ScreenId.Play && Input.GetKeyDown(KeyCode.Escape))
+                {
+                    PlayClick();
+                    if (_settingsOpen)
+                    {
+                        _settingsOpen = false;
+                    }
+                    else if (_confirmRestart)
+                    {
+                        _confirmRestart = false;
+                    }
+                    else if (_logOpen)
+                    {
+                        _logOpen = false;
+                    }
+                    else if (_sim != null && _sim.State.Phase != DayPhase.Won && _sim.State.Phase != DayPhase.Lost)
+                    {
+                        _pauseOpen = !_pauseOpen;
+                    }
                 }
             }
             if (_audio != null)
@@ -155,6 +183,10 @@ namespace HardWinterCamp.Presentation
             if (_audio == null) _audio = gameObject.AddComponent<CampAudioEngine>();
             _audio.Initialize();
             ApplyStartupDisplay();
+            if (!PlaytestLaunch.AutoEnabled)
+            {
+                _textSize = PlayerPrefs.GetInt(TextSizePref, 0) == 1 ? TextSizeMode.Large : TextSizeMode.Normal;
+            }
         }
 
         void OnApplicationQuit()
@@ -191,9 +223,9 @@ namespace HardWinterCamp.Presentation
             _vh = Screen.height / _uiScale;
             Matrix4x4 previousMatrix = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(_uiScale, _uiScale, 1f));
-            GUI.skin.label.fontSize = 16;
-            GUI.skin.button.fontSize = 15;
-            GUI.skin.box.fontSize = 16;
+            GUI.skin.label.fontSize = Fs(16);
+            GUI.skin.button.fontSize = Fs(15);
+            GUI.skin.box.fontSize = Fs(16);
             DrawBackdrop();
             if (_screen == ScreenId.Menu)
             {
@@ -227,9 +259,37 @@ namespace HardWinterCamp.Presentation
             get { return _screen.ToString(); }
         }
 
+        const string TextSizePref = "hwc_text_size";
+        bool _pauseOpen;
+        TextSizeMode _textSize = TextSizeMode.Normal;
+
+        internal bool IsPauseOpen { get { return _pauseOpen; } }
+        internal TextSizeMode TextSize { get { return _textSize; } }
+
+        internal int Fs(int baseSize)
+        {
+            return CampUiLayout.ScaleFont(baseSize, _textSize);
+        }
+
         internal void SetSettingsOpen(bool open)
         {
             _settingsOpen = open;
+        }
+
+        internal void SetPauseOpen(bool open)
+        {
+            _pauseOpen = open;
+            if (!open) _settingsOpen = false;
+        }
+
+        internal void SetTextSize(TextSizeMode mode)
+        {
+            _textSize = mode;
+            if (!PlaytestLaunch.AutoEnabled)
+            {
+                PlayerPrefs.SetInt(TextSizePref, mode == TextSizeMode.Large ? 1 : 0);
+                PlayerPrefs.Save();
+            }
         }
 
         internal void SetColdOpenCard(int index)
@@ -512,7 +572,7 @@ namespace HardWinterCamp.Presentation
         {
             DrawModalBackdrop();
             float w = 500f;
-            float h = 420f;
+            float h = 486f;
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
             DrawOpaquePanel(new Rect(x, y, w, h), "");
@@ -564,17 +624,33 @@ namespace HardWinterCamp.Presentation
                 PlayClick();
                 SetFullscreen(!_fullscreen);
             }
-            GUI.skin.label.fontSize = 12;
+            GUI.skin.label.fontSize = Fs(12);
             DrawTinted(new Rect(x + 40f, ry + 40f, w - 80f, 18f), "Alt+Enter or F11 also switches fullscreen.", new Color(0.62f, 0.66f, 0.72f));
+
+            ry += 66f;
+            GUI.skin.label.fontSize = Fs(15);
+            DrawTinted(new Rect(x + 40f, ry + 4f, 140f, 26f), "Text size", new Color(0.90f, 0.92f, 0.95f));
+            EnsureSelectedStyle();
+            float tBtnW = (w - 80f - 148f - 8f) * 0.5f;
+            if (GUI.Button(new Rect(x + 188f, ry, tBtnW, 32f), "Normal", _textSize == TextSizeMode.Normal ? _selectedJob : GUI.skin.button))
+            {
+                PlayClick();
+                SetTextSize(TextSizeMode.Normal);
+            }
+            if (GUI.Button(new Rect(x + 188f + tBtnW + 8f, ry, tBtnW, 32f), "Large", _textSize == TextSizeMode.Large ? _selectedJob : GUI.skin.button))
+            {
+                PlayClick();
+                SetTextSize(TextSizeMode.Large);
+            }
 
             GUI.skin.label.fontSize = prevSize;
             GUI.skin.label.alignment = prevAlign;
             GUI.skin.label.fontStyle = prevStyle;
 
-            EnsureSelectedStyle();
             if (GUI.Button(new Rect(x + 40f, y + h - 54f, 150f, 36f), "Reset defaults"))
             {
                 if (_audio != null) _audio.ResetDefaults();
+                SetTextSize(TextSizeMode.Normal);
                 PlayClick();
             }
             if (GUI.Button(new Rect(x + w - 190f, y + h - 54f, 150f, 36f), "Done", _selectedJob))
@@ -650,7 +726,7 @@ namespace HardWinterCamp.Presentation
             TrackDusk(state);
             DrawTopBar(state);
 
-            bool modal = _confirmRestart || ((state.PendingJournal || state.PendingChapter > 0) && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
+            bool modal = _pauseOpen || _settingsOpen || _confirmRestart || ((state.PendingJournal || state.PendingChapter > 0) && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !modal;
             _hoverSurvivor = -1;
@@ -694,7 +770,70 @@ namespace HardWinterCamp.Presentation
             {
                 DrawRestartConfirmModal(state);
             }
+            if (_pauseOpen && !_settingsOpen)
+            {
+                DrawPauseModal(state);
+            }
+            if (_settingsOpen)
+            {
+                DrawSettingsModal();
+            }
             DrawTooltip();
+        }
+
+        void DrawPauseModal(GameState state)
+        {
+            DrawModalBackdrop();
+            float w = 420f;
+            float h = 344f;
+            float x = (_vw - w) * 0.5f;
+            float y = (_vh - h) * 0.5f;
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+            Fill(new Rect(x + 2, y + 2, w - 4, 4), new Color(0.95f, 0.72f, 0.32f));
+
+            int prevSize = GUI.skin.label.fontSize;
+            TextAnchor prevAlign = GUI.skin.label.alignment;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+
+            GUI.skin.label.alignment = TextAnchor.MiddleCenter;
+            GUI.skin.label.fontSize = Fs(12);
+            DrawTinted(new Rect(x + 24, y + 18, w - 48, 20), "PAUSED  •  ACT " + state.Act + " · DAY " + state.Day + "/" + Rules.WinterDays, new Color(0.95f, 0.72f, 0.32f));
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = Fs(24);
+            DrawTinted(new Rect(x + 24, y + 40, w - 48, 34), "Ironwood Pass", new Color(0.97f, 0.95f, 0.90f));
+            Fill(new Rect(x + 40, y + 84, w - 80, 1), new Color(1f, 1f, 1f, 0.12f));
+
+            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.alignment = prevAlign;
+            GUI.skin.label.fontStyle = prevStyle;
+
+            EnsureSelectedStyle();
+            float bx = x + 50f;
+            float bw = w - 100f;
+            float by = y + 104f;
+            if (GUI.Button(new Rect(bx, by, bw, 42f), "Resume", _selectedJob))
+            {
+                PlayClick();
+                _pauseOpen = false;
+            }
+            if (GUI.Button(new Rect(bx, by + 54f, bw, 40f), "Settings"))
+            {
+                PlayClick();
+                _settingsOpen = true;
+            }
+            if (GUI.Button(new Rect(bx, by + 106f, bw, 40f), "Journal"))
+            {
+                PlayClick();
+                _pauseOpen = false;
+                _logOpen = true;
+            }
+            if (GUI.Button(new Rect(bx, by + 158f, bw, 40f), "Save and quit to menu"))
+            {
+                PlayClick();
+                SaveNow();
+                _pauseOpen = false;
+                ReturnToMenu();
+            }
         }
 
         void TrackDusk(GameState state)
@@ -1062,7 +1201,7 @@ namespace HardWinterCamp.Presentation
                 string tip = TraitLabel(s.Trait) + " - " + TraitHint(s.Trait) + (string.IsNullOrEmpty(s.Backstory) ? "" : "\n" + s.Backstory) + "\nMorale: " + s.Morale + "/100";
                 Color prev = GUI.color;
                 GUI.color = s.Alive ? Color.white : new Color(0.55f, 0.56f, 0.60f);
-                GUI.skin.label.fontSize = 15;
+                GUI.skin.label.fontSize = Fs(14);
                 GUI.Label(ToRect(r.Name), new GUIContent(s.Name, tip));
                 GUI.skin.label.fontSize = size;
                 GUI.color = prev;
@@ -1735,8 +1874,8 @@ namespace HardWinterCamp.Presentation
 
             Fill(new Rect(x + 28, y + 88, w - 56, 1), new Color(1f, 1f, 1f, 0.12f));
 
-            GUI.skin.label.fontSize = 17;
-            DrawTinted(new Rect(x + 32, y + 104, w - 64, 148), entry.Body, new Color(0.92f, 0.93f, 0.95f));
+            GUI.skin.label.fontSize = Fs(17);
+            DrawTinted(new Rect(x + 32, y + 102, w - 64, 154), entry.Body, new Color(0.92f, 0.93f, 0.95f));
 
             Fill(new Rect(x + 28, y + 258, w - 56, 1), new Color(1f, 1f, 1f, 0.10f));
             GUI.skin.label.fontSize = 13;
@@ -1846,8 +1985,8 @@ namespace HardWinterCamp.Presentation
 
             Fill(new Rect(x + 28, y + 88, w - 56, 1), new Color(1f, 1f, 1f, 0.12f));
 
-            GUI.skin.label.fontSize = 16;
-            DrawTinted(new Rect(x + 32, y + 102, w - 64, 126), beat.ResolveBody(state), new Color(0.92f, 0.93f, 0.95f));
+            GUI.skin.label.fontSize = Fs(16);
+            DrawTinted(new Rect(x + 32, y + 98, w - 64, 134), beat.ResolveBody(state), new Color(0.92f, 0.93f, 0.95f));
             GUI.skin.label.fontSize = prevSize;
 
             float optStart = y + 236f;
@@ -1915,8 +2054,8 @@ namespace HardWinterCamp.Presentation
 
             Fill(new Rect(x + 28, y + 88, w - 56, 1), new Color(1f, 1f, 1f, 0.12f));
 
-            GUI.skin.label.fontSize = 16;
-            DrawTinted(new Rect(x + 32, y + 102, w - 64, 114), nar.Body, new Color(0.92f, 0.93f, 0.95f));
+            GUI.skin.label.fontSize = Fs(16);
+            DrawTinted(new Rect(x + 32, y + 98, w - 64, 122), nar.Body, new Color(0.92f, 0.93f, 0.95f));
             GUI.skin.label.fontSize = prevSize;
 
             float optStart = y + 224f;
@@ -1998,8 +2137,8 @@ namespace HardWinterCamp.Presentation
             Fill(new Rect(x + w * 0.25f, y + 112, w * 0.50f, 1), new Color(1f, 1f, 1f, 0.16f));
 
             GUI.skin.label.alignment = TextAnchor.UpperLeft;
-            GUI.skin.label.fontSize = 15;
-            DrawTinted(new Rect(x + 40, y + 120, w - 80, 108), ending.Epilogue, new Color(0.92f, 0.93f, 0.95f));
+            GUI.skin.label.fontSize = Fs(15);
+            DrawTinted(new Rect(x + 40, y + 118, w - 80, 112), ending.Epilogue, new Color(0.92f, 0.93f, 0.95f));
 
             float cursorY = y + 232f;
             if (arcs.Count > 0)
@@ -2009,11 +2148,12 @@ namespace HardWinterCamp.Presentation
                 GUI.skin.label.fontSize = 12;
                 DrawTinted(new Rect(x + 40, cursorY, w - 80, 18), "THE MERCERS AFTERWARD", accent);
                 cursorY += 20f;
-                GUI.skin.label.fontSize = 14;
+                GUI.skin.label.fontSize = Fs(14);
+                float arcRowH = _textSize == TextSizeMode.Large ? 48f : 42f;
                 for (int i = 0; i < arcs.Count; i++)
                 {
-                    DrawTinted(new Rect(x + 42, cursorY, w - 84, 42), arcs[i], new Color(0.89f, 0.91f, 0.94f));
-                    cursorY += 44f;
+                    DrawTinted(new Rect(x + 42, cursorY, w - 84, arcRowH), arcs[i], new Color(0.89f, 0.91f, 0.94f));
+                    cursorY += arcRowH + 2f;
                 }
                 cursorY += 4f;
             }

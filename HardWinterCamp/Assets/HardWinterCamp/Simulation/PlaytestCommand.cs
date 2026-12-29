@@ -21,6 +21,8 @@ namespace HardWinterCamp.Simulation
         Skip,
         Expedition,
         Rations,
+        Pause,
+        TextSize,
         Quit,
         Help
     }
@@ -35,6 +37,7 @@ namespace HardWinterCamp.Simulation
         public EventChoice? Choice;
         public ExpeditionSite? ExpeditionSite;
         public RationLevel? Rations;
+        public TextSizeMode? TextSize;
     }
 
     /// <summary>
@@ -183,6 +186,28 @@ namespace HardWinterCamp.Simulation
                         return false;
                     }
                     parsed.Argument1 = rArg;
+                    break;
+                case "pause":
+                    parsed.Verb = PlaytestVerb.Pause;
+                    parsed.Argument1 = parts.Length >= 2 ? parts[1].ToLowerInvariant() : "open";
+                    break;
+                case "textsize":
+                case "font":
+                    parsed.Verb = PlaytestVerb.TextSize;
+                    if (parts.Length != 2)
+                    {
+                        error = "Usage: textsize <normal|large>";
+                        return false;
+                    }
+                    string tArg = parts[1].ToLowerInvariant();
+                    if (tArg == "normal") parsed.TextSize = TextSizeMode.Normal;
+                    else if (tArg == "large") parsed.TextSize = TextSizeMode.Large;
+                    else
+                    {
+                        error = "Unknown text size '" + parts[1] + "'. Use normal or large.";
+                        return false;
+                    }
+                    parsed.Argument1 = tArg;
                     break;
                 case "repeat":
                     parsed.Verb = PlaytestVerb.Repeat;
