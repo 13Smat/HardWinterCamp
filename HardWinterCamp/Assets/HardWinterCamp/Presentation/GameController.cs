@@ -2502,7 +2502,7 @@ namespace HardWinterCamp.Presentation
             string note = "";
             if (f.ScoutCount > 0)
             {
-                note = "Scouts may find 0-2 food or wood each.";
+                note = "Scouts may find supplies on expedition.";
             }
             if (f.HungryPossible)
             {
