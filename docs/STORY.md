@@ -61,12 +61,12 @@ Storm, Sickness, and Strangers events use `StoryCatalog.DescribeRandomEvent` to 
 - **David & Clara's Arc (Tension → Resolved or Strained):** Tracked from Day 6 (*Two Ways to Hold a Roof*) through Day 19 (*Before the Plow*), paying off in "The Mercers Afterward" on the epilogue screen (and never referencing fallen characters).
 
 ## Balance & Pacing
-Winter escalates across acts (hearth wood need rises from 2 to 3 in Act 2+; nightly warmth loss rises from 7 to 15 in Act 2 and 21 in Act 3, alongside Act 2–3 ridge cold snaps and chill risk).
+Winter escalates across acts (hearth wood need rises from 2 to 3 in Act 2+, plus +1 wood/night when heating both cabins for 4+ survivors and +2 in Act 3 for 5+; nightly warmth loss rises from 7 to 13 in Act 2 and 19 in Act 3, alongside Act 2–3 ridge cold snaps and chill risk).
 Run `tools/HardWinterCamp.Balance` (200 seeds per strategy) to verify win rates and ending distributions:
-- Sensible play (smart expeditions + emergency short rations): ~85.5% wins (Open Door + Empty Chair).
-- Family-first play: ~45.5% wins (Home Together + Empty Chair).
-- Hardliner play: ~46.5% wins (Hard Bargain + Empty Chair).
-- Careless play: 0% wins (Lost to the Pass).
+- Sensible play (smart expeditions + emergency short rations): **73.0%** wins (Open Door 83, Empty Chair 63, Camp Lost 54).
+- Family-first play: **75.5%** wins (Home Together 80, Empty Chair 71, Camp Lost 49).
+- Hardliner play: **82.5%** wins (Hard Bargain 90, Empty Chair 75, Camp Lost 35).
+- Careless play: **0.0%** wins (Camp Lost 200).
 
 ## Cold Open
 New stories open with a skippable 4-card pixel-illustrated sequence (`ColdOpenCatalog.cs` / `ColdOpenView.cs`) showing the storm closing in on Ironwood Pass, the truck throwing a rod two miles below the summit, the family's walk up the logging spur by lantern light, and their arrival at the abandoned camp. `Continue` skips straight back into the camp.

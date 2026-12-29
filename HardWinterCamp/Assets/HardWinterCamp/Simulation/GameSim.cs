@@ -858,7 +858,7 @@ namespace HardWinterCamp.Simulation
                 AddLog("Meager rations tonight—everyone turns in hungry, and Milo feels it hardest.");
             }
 
-            int nightWood = Rules.NightWoodNeedForDay(State.Day);
+            int nightWood = Rules.NightWoodNeedFor(State.Day, eaters);
             int fedLoss = Rules.FedWarmthLossForDay(State.Day);
             bool hearthFed = State.Wood >= nightWood;
             if (hearthFed)
@@ -878,9 +878,9 @@ namespace HardWinterCamp.Simulation
                 warmth -= 10;
             }
 
-            if (State.Day >= 5 && storm == StormMode.None && rng.Chance(State.Day >= 14 ? 50 : 32))
+            if (State.Day >= 5 && storm == StormMode.None && rng.Chance(State.Day >= 14 ? 50 : 36))
             {
-                warmth -= State.Day >= 14 ? 12 : 8;
+                warmth -= State.Day >= 14 ? 11 : 8;
                 AddLog("A bitter north wind sweeps Ironwood Pass.");
             }
             State.Warmth = Clamp(warmth, 0, 100);

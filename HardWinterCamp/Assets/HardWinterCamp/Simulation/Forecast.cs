@@ -146,7 +146,7 @@ namespace HardWinterCamp.Simulation
             forecast.FoodMax = foodAfterMax - fedMax;
             forecast.HungryPossible = foodAfterMin < foodNeed;
 
-            int nightWood = Rules.NightWoodNeedForDay(state.Day);
+            int nightWood = Rules.NightWoodNeedFor(state.Day, eaters);
             int fedLoss = Rules.FedWarmthLossForDay(state.Day);
             bool hearthFedMin = woodAfterMin >= nightWood;
             bool hearthFedMax = woodAfterMax >= nightWood;

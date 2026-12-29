@@ -464,5 +464,29 @@ namespace HardWinterCamp.Tests
         Assert.Contains("Day 2.", sim.State.Log);
     }
 
+
+        [Fact]
+        public void Larger_camp_needs_more_hearth_wood_and_forecast_matches()
+        {
+            Assert.Equal(2, Rules.NightWoodNeedFor(1, 3));
+            Assert.Equal(3, Rules.NightWoodNeedFor(1, 4));
+            Assert.Equal(3, Rules.NightWoodNeedFor(7, 3));
+            Assert.Equal(4, Rules.NightWoodNeedFor(7, 4));
+            Assert.Equal(5, Rules.NightWoodNeedFor(14, 5));
+
+            var sim = GameSim.NewRun(7, 1);
+            sim.State.Day = 7;
+            sim.State.Wood = 3;
+            for (int i = 0; i < sim.State.Survivors.Count; i++) sim.Assign(sim.State.Survivors[i].Id, Job.Rest);
+            NightForecast f3 = sim.ForecastTonight();
+            Assert.False(f3.HearthShortPossible);
+
+            sim.State.Survivors.Add(new Survivor
+            {
+                Id = 99, Name = "Elias Vance", Trait = Trait.Pathfinder, Alive = true, Health = 100, Morale = 70, Job = Job.Rest
+            });
+            NightForecast f4 = sim.ForecastTonight();
+            Assert.True(f4.HearthShortPossible);
+        }
     }
 }
