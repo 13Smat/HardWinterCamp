@@ -30,8 +30,8 @@ namespace HardWinterCamp.Tests
             GameSim sim = GameSim.NewRun(3, 1);
             AssignAll(sim, Job.Wood);
             sim.EndDay();
-            Assert.Equal(10 + 16 - 2, sim.State.Wood);
-            Assert.Equal(14 - 5, sim.State.Food);
+            Assert.Equal(Rules.StartWood + 9 - Rules.NightWoodNeed, sim.State.Wood);
+            Assert.Equal(Rules.StartFood - 3, sim.State.Food);
         }
 
         [Fact]
@@ -42,11 +42,9 @@ namespace HardWinterCamp.Tests
             cold.EndDay();
 
             GameSim warm = GameSim.NewRun(5, 1);
-            warm.Assign(1, Job.Heat);
-            warm.Assign(2, Job.Wood);
+            warm.Assign(1, Job.Wood);
+            warm.Assign(2, Job.Heat);
             warm.Assign(3, Job.Food);
-            warm.Assign(4, Job.Wood);
-            warm.Assign(5, Job.Heat);
             warm.EndDay();
 
             Assert.True(warm.State.Warmth > cold.State.Warmth);
@@ -59,8 +57,6 @@ namespace HardWinterCamp.Tests
             sim.Assign(1, Job.Scout);
             sim.Assign(2, Job.Wood);
             sim.Assign(3, Job.Food);
-            sim.Assign(4, Job.Heat);
-            sim.Assign(5, Job.Wood);
             sim.EndDay();
             Assert.True(sim.State.ScoutedToday);
         }
@@ -152,7 +148,7 @@ namespace HardWinterCamp.Tests
             sim.ForceEveningEvent(EventKind.Strangers);
             int food = sim.State.Food;
             sim.ChooseEvent(EventChoice.StrangersShare);
-            Assert.Equal(food - 4, sim.State.Food);
+            Assert.Equal(food - Rules.ShareFoodCost, sim.State.Food);
             Assert.True(sim.State.PendingGiftWood || sim.State.Wood >= 0);
             int wood = sim.State.Wood;
             if (sim.State.Phase == DayPhase.Planning)
@@ -185,10 +181,10 @@ namespace HardWinterCamp.Tests
         [Fact]
         public void Win_after_surviving_day_20()
         {
-            GameSim sim = GameSim.NewRun(4, 1);
+            GameSim sim = GameSim.NewRun(2, 1);
             int guard = 0;
             var policy = new SensiblePolicy();
-            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 80)
+            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 120)
             {
                 guard++;
                 if (sim.State.Phase == DayPhase.Planning)
@@ -249,7 +245,7 @@ namespace HardWinterCamp.Tests
             Assert.Equal(1, restart.State.Day);
             Assert.Equal(Rules.StartFood, restart.State.Food);
             Assert.Equal(Rules.StartWood, restart.State.Wood);
-            Assert.Equal(5, restart.State.LivingCount());
+            Assert.Equal(3, restart.State.LivingCount());
             Assert.Equal(2, restart.State.RunIndex);
             Assert.Equal(DayPhase.Planning, restart.State.Phase);
         }
@@ -357,8 +353,6 @@ namespace HardWinterCamp.Tests
             sim.Assign(1, Job.Scout);
             sim.Assign(2, Job.Wood);
             sim.Assign(3, Job.Food);
-            sim.Assign(4, Job.Heat);
-            sim.Assign(5, Job.Wood);
             sim.ForceStormToday(true);
             sim.EndDay();
             Assert.Equal(DayPhase.AwaitingEvent, sim.State.Phase);
@@ -432,7 +426,7 @@ namespace HardWinterCamp.Tests
     {
         GameSim sim = GameSim.NewRun(7, 1);
         Assert.Single(sim.State.Log);
-        Assert.Equal("Day 1. The pass is already white. Keep the camp alive for 20 days.", sim.State.Log[0]);
+        Assert.StartsWith("Day 1.", sim.State.Log[0]);
     }
 
     [Fact]

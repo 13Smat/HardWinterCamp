@@ -21,6 +21,7 @@ namespace HardWinterCamp.Simulation
             uint rng = seed == 0 ? 1u : unchecked((uint)seed);
             var state = new GameState
             {
+                Version = 2,
                 Seed = seed,
                 RngState = rng,
                 RunIndex = runIndex,
@@ -29,17 +30,19 @@ namespace HardWinterCamp.Simulation
                 Food = Rules.StartFood,
                 Wood = Rules.StartWood,
                 Warmth = Rules.StartWarmth,
+                FamilyBond = Rules.StartFamilyBond,
                 SickSurvivorId = -1,
                 OutcomeReason = ""
             };
-            state.Survivors.Add(Make(1, "Mara Venn", Trait.Steady));
-            state.Survivors.Add(Make(2, "Bren Holt", Trait.Woodwise));
-            state.Survivors.Add(Make(3, "Sila Ren", Trait.Forager));
-            state.Survivors.Add(Make(4, "Rook Adel", Trait.Pathfinder));
-            state.Survivors.Add(Make(5, "Nell Quill", Trait.Hearthwise));
+            state.Survivors.Add(Make(1, "David Mercer", Trait.Woodwise, 38, false, true,
+                "Former county timber cruiser. Knows deadfall and axes."));
+            state.Survivors.Add(Make(2, "Clara Mercer", Trait.Hearthwise, 36, false, true,
+                "Former clinic nurse. Keeps the hearth and tends the sick."));
+            state.Survivors.Add(Make(3, "Milo Mercer", Trait.Child, 11, true, true,
+                "Eleven years old. Quick hands for berries and kindling, but tires fast."));
             var sim = new GameSim(state);
             sim.BeginMorning();
-            sim.AddLog("Day 1. The pass is already white. Keep the camp alive for 20 days.");
+            sim.AddLog("Day 1. Ironwood Pass closed behind the truck. Hold the camp for 20 days.");
             return sim;
         }
 
@@ -59,6 +62,10 @@ namespace HardWinterCamp.Simulation
             {
                 survivor.Job = Job.Rest;
                 return;
+            }
+            if (survivor.IsChild && job == Job.Scout)
+            {
+                throw new InvalidOperationException("A child cannot scout the ridge alone.");
             }
             survivor.Job = job;
         }
@@ -185,10 +192,6 @@ namespace HardWinterCamp.Simulation
             throw new InvalidOperationException("Only sickness or strangers can be forced after work.");
         }
 
-
-        /// <summary>
-        /// True on day 2 or later while planning, once at least one living survivor has a remembered job.
-        /// </summary>
         public bool CanRepeatYesterday()
         {
             if (State.Phase != DayPhase.Planning || State.Day < 2)
@@ -206,10 +209,6 @@ namespace HardWinterCamp.Simulation
             return false;
         }
 
-        /// <summary>
-        /// Copies yesterday's jobs onto living survivors. Anyone who is sick, must rest,
-        /// or was forced to rest yesterday is set to Rest. Dead survivors are skipped.
-        /// </summary>
         public void RepeatYesterday()
         {
             RequirePhase(DayPhase.Planning);
@@ -229,7 +228,7 @@ namespace HardWinterCamp.Simulation
                     s.Job = Job.Rest;
                     continue;
                 }
-                if (s.PreviousJob != Job.Unassigned)
+                if (s.PreviousJob != Job.Unassigned && !(s.IsChild && s.PreviousJob == Job.Scout))
                 {
                     s.Job = s.PreviousJob;
                 }
@@ -264,10 +263,15 @@ namespace HardWinterCamp.Simulation
             if (choice == EventChoice.StormShelter)
             {
                 mode = StormMode.Shelter;
+                ShiftAllMorale(2);
             }
             else if (choice == EventChoice.StormScoutOnly)
             {
                 mode = StormMode.ScoutOnly;
+            }
+            else
+            {
+                ShiftAllMorale(-3);
             }
 
             State.PendingEvent = EventKind.None;
@@ -287,22 +291,32 @@ namespace HardWinterCamp.Simulation
                 if (sick != null && sick.Alive)
                 {
                     sick.ForcedRestTomorrow = true;
+                    sick.Morale = Clamp(sick.Morale + 4, 0, 100);
                     AddLog(sick.Name + " stays in bed tomorrow.");
                 }
+                State.FamilyBond = Clamp(State.FamilyBond + 2, 0, 100);
                 State.SickForcedRestTonight = true;
             }
             else if (choice == EventChoice.SickKeepWorking)
             {
                 AddLog("The sick keep working. The illness may spread.");
-                if (Rng().Chance(40))
+                if (sick != null && sick.Alive)
+                {
+                    sick.Morale = Clamp(sick.Morale - 6, 0, 100);
+                }
+                State.FamilyBond = Clamp(State.FamilyBond - 3, 0, 100);
+                SeededRng rng = Rng();
+                if (rng.Chance(40))
                 {
                     Survivor other = FirstHealthyOther(State.SickSurvivorId);
                     if (other != null)
                     {
                         other.Sick = true;
+                        other.Morale = Clamp(other.Morale - 6, 0, 100);
                         AddLog(other.Name + " falls ill too.");
                     }
                 }
+                State.RngState = rng.State;
             }
             else if (choice == EventChoice.SickExtraRations)
             {
@@ -315,8 +329,10 @@ namespace HardWinterCamp.Simulation
                 {
                     sick.Sick = false;
                     sick.Health = Clamp(sick.Health + 10, 0, 100);
+                    sick.Morale = Clamp(sick.Morale + 8, 0, 100);
                     AddLog(sick.Name + " eats extra rations and recovers.");
                 }
+                State.FamilyBond = Clamp(State.FamilyBond + 3, 0, 100);
             }
             else
             {
@@ -343,13 +359,18 @@ namespace HardWinterCamp.Simulation
                 State.Food -= Rules.ShareFoodCost;
                 State.Warmth = Clamp(State.Warmth + 6, 0, 100);
                 State.PendingGiftWood = true;
-                AddLog("You share 4 food. The travelers promise wood in the morning.");
+                ShiftAllMorale(4);
+                State.FamilyBond = Clamp(State.FamilyBond + 3, 0, 100);
+                AddLog("You share " + Rules.ShareFoodCost + " food. The travelers promise wood in the morning.");
             }
             else if (choice == EventChoice.StrangersTurnAway)
             {
                 State.Warmth = Clamp(State.Warmth - 4, 0, 100);
+                ShiftAllMorale(-4);
+                State.FamilyBond = Clamp(State.FamilyBond - 2, 0, 100);
                 AddLog("You turn the travelers away.");
-                if (!State.ScoutedToday && Rng().Chance(30))
+                SeededRng rng = Rng();
+                if (!State.ScoutedToday && rng.Chance(30))
                 {
                     int stolen = Math.Min(3, State.Food);
                     State.Food -= stolen;
@@ -358,6 +379,7 @@ namespace HardWinterCamp.Simulation
                         AddLog("Overnight they steal " + stolen + " food.");
                     }
                 }
+                State.RngState = rng.State;
             }
             else if (choice == EventChoice.StrangersTakeIn)
             {
@@ -366,9 +388,11 @@ namespace HardWinterCamp.Simulation
                     throw new InvalidOperationException("The camp cannot take anyone in.");
                 }
                 int id = NextSurvivorId();
-                var newcomer = Make(id, "Traveler", Trait.Newcomer);
+                var newcomer = Make(id, "Traveler", Trait.Newcomer, 32, false, false,
+                    "A drifter from the high road, grateful for a roof.");
                 newcomer.Job = Job.Unassigned;
                 State.Survivors.Add(newcomer);
+                ShiftAllMorale(3);
                 AddLog("A traveler joins the camp. They will eat tonight and work tomorrow.");
                 if (State.Food > 0)
                 {
@@ -429,28 +453,34 @@ namespace HardWinterCamp.Simulation
                 {
                     yieldDiv *= 2;
                 }
+                int moralePenalty = s.Morale <= Rules.LowMoraleThreshold ? 1 : 0;
 
                 if (job == Job.Wood)
                 {
-                    int gain = Rules.WoodYield + (s.Trait == Trait.Woodwise ? 1 : 0);
+                    int baseYield = s.IsChild ? Rules.ChildWoodYield : Rules.WoodYield;
+                    int gain = baseYield + (s.Trait == Trait.Woodwise ? 1 : 0);
                     if (State.ScoutedToday)
                     {
                         gain += 1;
                     }
+                    gain = Math.Max(1, gain - moralePenalty);
                     woodGain += gain / yieldDiv;
                 }
                 else if (job == Job.Food)
                 {
-                    int gain = Rules.FoodYield + (s.Trait == Trait.Forager ? 1 : 0);
+                    int baseYield = s.IsChild ? Rules.ChildFoodYield : Rules.FoodYield;
+                    int gain = baseYield + (s.Trait == Trait.Forager ? 1 : 0);
                     if (State.ScoutedToday)
                     {
                         gain += 1;
                     }
+                    gain = Math.Max(1, gain - moralePenalty);
                     foodGain += gain / yieldDiv;
                 }
                 else if (job == Job.Heat)
                 {
-                    int gain = s.Sick ? Rules.HeatGain / 2 : Rules.HeatGain;
+                    int baseHeat = s.IsChild ? Rules.ChildHeatGain : Rules.HeatGain;
+                    int gain = s.Sick ? baseHeat / 2 : baseHeat;
                     if (s.Trait == Trait.Hearthwise)
                     {
                         gain += 4;
@@ -493,17 +523,42 @@ namespace HardWinterCamp.Simulation
                 }
                 else if (job == Job.Rest)
                 {
-                    s.Health = Clamp(s.Health + Rules.RestHeal, 0, 100);
+                    int heal = s.IsChild ? Rules.ChildRestHeal : Rules.RestHeal;
+                    s.Health = Clamp(s.Health + heal, 0, 100);
+                    s.Morale = Clamp(s.Morale + 4, 0, 100);
+                    s.ConsecutiveWorkDays = 0;
+                }
+
+                if (job != Job.Rest)
+                {
+                    s.ConsecutiveWorkDays += 1;
+                    if (s.IsChild)
+                    {
+                        if (job == Job.Wood)
+                        {
+                            s.Health = Clamp(s.Health - Rules.ChildHeavyWorkDamage, 0, 100);
+                            s.Morale = Clamp(s.Morale - 5, 0, 100);
+                            AddLog(s.Name + " strains hauling heavy logs.");
+                        }
+                        else if (s.ConsecutiveWorkDays >= 3)
+                        {
+                            s.Health = Clamp(s.Health - Rules.ChildOverworkDamage, 0, 100);
+                            s.Morale = Clamp(s.Morale - 3, 0, 100);
+                            AddLog(s.Name + " is worn down and needs a rest day.");
+                        }
+                    }
                 }
 
                 if (storm == StormMode.WorkThrough && outdoor && rng.Chance(35))
                 {
                     s.Health = Clamp(s.Health - 15, 0, 100);
+                    s.Morale = Clamp(s.Morale - 6, 0, 100);
                     AddLog(s.Name + " is hurt in the storm.");
                 }
                 if (storm == StormMode.ScoutOnly && job == Job.Scout && rng.Chance(25))
                 {
                     s.Health = Clamp(s.Health - 12, 0, 100);
+                    s.Morale = Clamp(s.Morale - 5, 0, 100);
                     AddLog(s.Name + " is hurt scouting the storm.");
                 }
             }
@@ -564,12 +619,18 @@ namespace HardWinterCamp.Simulation
             if (State.Warmth <= 0)
             {
                 DamageAll(Rules.FreezeDamage);
+                ShiftAllMorale(-8);
                 AddLog("The camp freezes.");
             }
             else if (State.Warmth < Rules.ColdThreshold)
             {
                 DamageAll(Rules.ColdDamage);
+                ShiftAllMorale(-4);
                 AddLog("The cold bites through the walls.");
+            }
+            else if (unfed == 0 && State.Warmth >= 55)
+            {
+                ShiftAllMorale(2);
             }
 
             ApplySicknessNight(rng);
@@ -631,6 +692,7 @@ namespace HardWinterCamp.Simulation
             }
 
             target.Sick = true;
+            target.Morale = Clamp(target.Morale - 6, 0, 100);
             State.SickSurvivorId = target.Id;
             State.Phase = DayPhase.AwaitingEvent;
             State.PendingEvent = EventKind.Sickness;
@@ -665,6 +727,10 @@ namespace HardWinterCamp.Simulation
 
         void BeginMorning()
         {
+            if (State.Day > 1)
+            {
+                AddLog("Day " + State.Day + ".");
+            }
             if (State.PendingGiftWood)
             {
                 State.Wood += 2;
@@ -675,7 +741,6 @@ namespace HardWinterCamp.Simulation
             for (int i = 0; i < State.Survivors.Count; i++)
             {
                 Survivor s = State.Survivors[i];
-                // Remember yesterday's assignment before the morning clears it.
                 if (s.Alive && s.Job != Job.Unassigned)
                 {
                     s.PreviousJob = s.Job;
@@ -699,29 +764,32 @@ namespace HardWinterCamp.Simulation
             }
 
             SeededRng rng = Rng();
-            bool storm = false;
-            if (State.Day >= 3)
-            {
-                storm = rng.Chance(22);
-            }
+            bool storm = State.Day >= 3 && rng.Chance(22);
+            State.RngState = rng.State;
             State.TodayStorm = storm;
             State.StormWarned = storm && State.ScoutedToday;
-            State.RngState = rng.State;
-            State.SickForcedRestTonight = false;
-
             if (State.StormWarned)
             {
-                AddLog("Day " + State.Day + ". Scouts say a storm is coming.");
+                AddLog("Scouts warn of a storm coming today.");
             }
-            else if (State.Day != 1)
+        }
+
+        bool HasHealthyCaretaker()
+        {
+            for (int i = 0; i < State.Survivors.Count; i++)
             {
-                // Day 1 gets the opening line from NewRun instead of a bare "Day 1.".
-                AddLog("Day " + State.Day + ".");
+                Survivor s = State.Survivors[i];
+                if (s.Alive && !s.Sick && s.Trait == Trait.Hearthwise)
+                {
+                    return true;
+                }
             }
+            return false;
         }
 
         void ApplySicknessNight(SeededRng rng)
         {
+            bool nurseBonus = HasHealthyCaretaker();
             for (int i = 0; i < State.Survivors.Count; i++)
             {
                 Survivor s = State.Survivors[i];
@@ -731,57 +799,18 @@ namespace HardWinterCamp.Simulation
                 }
                 bool rested = s.Job == Job.Rest || State.SickForcedRestTonight;
                 s.Health = Clamp(s.Health - (rested ? Rules.SickRestDamage : Rules.SickWorkDamage), 0, 100);
-                int recover = rested ? 50 : 15;
-                if (State.SickForcedRestTonight && s.Id == State.SickSurvivorId)
+                if (rested)
                 {
-                    recover = 80;
-                }
-                if (rng.Chance(recover))
-                {
-                    s.Sick = false;
-                    AddLog(s.Name + " recovers.");
-                }
-            }
-        }
-
-        bool CheckEnd()
-        {
-            KillTheDead();
-            if (State.LivingCount() <= 0)
-            {
-                State.Phase = DayPhase.Lost;
-                State.PendingEvent = EventKind.None;
-                State.OutcomeReason = "The last survivor died on day " + State.Day + ".";
-                AddLog(State.OutcomeReason);
-                return true;
-            }
-            return false;
-        }
-
-        void KillTheDead()
-        {
-            for (int i = 0; i < State.Survivors.Count; i++)
-            {
-                Survivor s = State.Survivors[i];
-                if (s.Alive && s.Health <= 0)
-                {
-                    s.Alive = false;
-                    s.Health = 0;
-                    s.Job = Job.Unassigned;
-                    AddLog(s.Name + " dies.");
+                    int chance = 50 + (nurseBonus ? 15 : 0) + (s.Morale >= Rules.HighMoraleThreshold ? 15 : 0);
+                    if (rng.Chance(chance))
+                    {
+                        s.Sick = false;
+                        s.Morale = Clamp(s.Morale + 6, 0, 100);
+                        AddLog(s.Name + " recovers overnight.");
+                    }
                 }
             }
-        }
-
-        void DamageAll(int amount)
-        {
-            for (int i = 0; i < State.Survivors.Count; i++)
-            {
-                if (State.Survivors[i].Alive)
-                {
-                    State.Survivors[i].Health = Clamp(State.Survivors[i].Health - amount, 0, 100);
-                }
-            }
+            State.SickForcedRestTonight = false;
         }
 
         void DamageUnfed(int unfed)
@@ -795,8 +824,62 @@ namespace HardWinterCamp.Simulation
                     continue;
                 }
                 s.Health = Clamp(s.Health - Rules.StarveDamage, 0, 100);
+                s.Morale = Clamp(s.Morale - 10, 0, 100);
                 left--;
             }
+        }
+
+        void DamageAll(int amount)
+        {
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                Survivor s = State.Survivors[i];
+                if (s.Alive)
+                {
+                    s.Health = Clamp(s.Health - amount, 0, 100);
+                }
+            }
+        }
+
+        void ShiftAllMorale(int delta)
+        {
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                Survivor s = State.Survivors[i];
+                if (s.Alive)
+                {
+                    s.Morale = Clamp(s.Morale + delta, 0, 100);
+                }
+            }
+        }
+
+        void KillTheDead()
+        {
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                Survivor s = State.Survivors[i];
+                if (s.Alive && s.Health <= 0)
+                {
+                    s.Alive = false;
+                    s.Health = 0;
+                    s.Job = Job.Unassigned;
+                    AddLog(s.Name + " dies in the night.");
+                    ShiftAllMorale(s.IsFamily ? -22 : -14);
+                }
+            }
+        }
+
+        bool CheckEnd()
+        {
+            if (State.LivingCount() <= 0)
+            {
+                State.Phase = DayPhase.Lost;
+                State.PendingEvent = EventKind.None;
+                State.OutcomeReason = "The last survivor died on day " + State.Day + ".";
+                AddLog(State.OutcomeReason);
+                return true;
+            }
+            return false;
         }
 
         Survivor FirstHealthy()
@@ -860,14 +943,20 @@ namespace HardWinterCamp.Simulation
             }
         }
 
-        static Survivor Make(int id, string name, Trait trait)
+        static Survivor Make(int id, string name, Trait trait, int age, bool isChild, bool isFamily, string backstory)
         {
             return new Survivor
             {
                 Id = id,
                 Name = name,
                 Trait = trait,
+                Age = age,
+                IsChild = isChild,
+                IsFamily = isFamily,
+                Backstory = backstory,
                 Health = 100,
+                Morale = Rules.StartMorale,
+                ConsecutiveWorkDays = 0,
                 Sick = false,
                 Alive = true,
                 Job = Job.Unassigned

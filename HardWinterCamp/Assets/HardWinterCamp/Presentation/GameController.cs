@@ -680,7 +680,7 @@ namespace HardWinterCamp.Presentation
                 }
                 Fill(ToRect(r.Swatch), coat);
 
-                string tip = TraitLabel(s.Trait) + " - " + TraitHint(s.Trait);
+                string tip = TraitLabel(s.Trait) + " - " + TraitHint(s.Trait) + (string.IsNullOrEmpty(s.Backstory) ? "" : "\n" + s.Backstory) + "\nMorale: " + s.Morale + "/100";
                 Color prev = GUI.color;
                 GUI.color = s.Alive ? Color.white : new Color(0.55f, 0.56f, 0.60f);
                 GUI.skin.label.fontSize = 15;
@@ -1412,7 +1412,8 @@ namespace HardWinterCamp.Presentation
                 case Trait.Woodwise: return "+1 wood when gathering wood";
                 case Trait.Forager: return "+1 food when gathering food";
                 case Trait.Pathfinder: return "Scout finds supplies 55%, others 35%";
-                case Trait.Hearthwise: return "+4 warmth when tending the fire";
+                case Trait.Hearthwise: return "+4 warmth tending fire, helps sick recover";
+                case Trait.Child: return "Light yields, tires faster, cannot scout alone";
                 case Trait.Newcomer: return "No job bonus";
                 default: return "No job bonus";
             }

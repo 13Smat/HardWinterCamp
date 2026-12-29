@@ -135,7 +135,10 @@ namespace HardWinterCamp.Simulation
 
         public static bool Enabled(Survivor s, Job job)
         {
-            return s.Alive && (!s.ForcedRestToday || job == Job.Rest);
+            if (!s.Alive) return false;
+            if (s.ForcedRestToday && job != Job.Rest) return false;
+            if (s.IsChild && job == Job.Scout) return false;
+            return true;
         }
 
         public static JobButtonState State(Survivor s, Job job, bool hovered)
@@ -152,9 +155,12 @@ namespace HardWinterCamp.Simulation
             if (s.Trait == Trait.Woodwise && job == Job.Wood) hint = "Woodwise: +1 wood when gathering wood";
             else if (s.Trait == Trait.Forager && job == Job.Food) hint = "Forager: +1 food when gathering food";
             else if (s.Trait == Trait.Pathfinder && job == Job.Scout) hint = "Pathfinder: scout finds supplies 55%, others 35%";
-            else if (s.Trait == Trait.Hearthwise && job == Job.Heat) hint = "Hearthwise: +4 warmth when tending the fire";
+            else if (s.Trait == Trait.Hearthwise && job == Job.Heat) hint = "Hearthwise: +4 warmth tending fire, helps sick recover";
             if (hint != null) tip += " - " + hint;
-            if (s.ForcedRestToday && job != Job.Rest) tip += "\n" + s.Name + " must rest today";
+            if (s.IsChild && job == Job.Scout) tip += "\nToo dangerous for a child alone";
+            else if (s.ForcedRestToday && job != Job.Rest) tip += "\n" + s.Name + " must rest today";
+            else if (s.IsChild && job == Job.Wood) tip += "\nHeavy labor tires " + s.Name + " (-5 health)";
+            else if (s.IsChild && s.ConsecutiveWorkDays >= 2 && job != Job.Rest) tip += "\n" + s.Name + " is tired and needs rest soon";
             else if (s.Sick && job == Job.Rest) tip += "\n" + s.Name + " is sick";
             return tip;
         }

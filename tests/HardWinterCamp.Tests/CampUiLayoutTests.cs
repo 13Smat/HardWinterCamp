@@ -113,7 +113,7 @@ namespace HardWinterCamp.Tests
         static GameSim Six()
         {
             GameSim sim = GameSim.NewRun(7, 1);
-            sim.State.Survivors.Add(new Survivor { Id = 6, Name = "Traveler", Trait = Trait.Newcomer, Health = 100, Alive = true, Job = Job.Unassigned });
+            for (int id = sim.State.Survivors.Count + 1; id <= 6; id++) sim.State.Survivors.Add(new Survivor { Id = id, Name = "Traveler" + id, Trait = Trait.Newcomer, Health = 100, Alive = true, Job = Job.Unassigned });
             return sim;
         }
 
@@ -167,11 +167,9 @@ namespace HardWinterCamp.Tests
             GameSim sim = GameSim.NewRun(7, 1);
             sim.Assign(1, Job.Wood);
             sim.Assign(2, Job.Food);
-            sim.Assign(3, Job.Heat);
-            sim.Assign(4, Job.Scout);
-            sim.Assign(5, Job.Rest);
+            sim.Assign(3, Job.Rest);
             MapPlacement p = CampSceneLayout.Place(sim.State);
-            MapPerson nell = p.People.Find(person => person.Name == "Nell");
+            MapPerson nell = p.People.Find(person => person.Name == "Milo");
             Assert.Equal(MapPose.Sleep, nell.Pose);
             Assert.True(nell.LabelY >= nell.Y + 1f, "sleeping Nell's name is not below her");
         }

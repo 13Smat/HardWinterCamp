@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -15,38 +16,38 @@ namespace HardWinterCamp.Simulation
             WriteUInt(sb, "rngState", state.RngState, false);
             WriteInt(sb, "runIndex", state.RunIndex, false);
             WriteInt(sb, "day", state.Day, false);
-            WriteString(sb, "phase", state.Phase.ToString(), false);
+            WriteInt(sb, "phase", (int)state.Phase, false);
             WriteInt(sb, "food", state.Food, false);
             WriteInt(sb, "wood", state.Wood, false);
             WriteInt(sb, "warmth", state.Warmth, false);
+            WriteInt(sb, "familyBond", state.FamilyBond, false);
             WriteBool(sb, "todayStorm", state.TodayStorm, false);
             WriteBool(sb, "stormWarned", state.StormWarned, false);
             WriteBool(sb, "scoutedToday", state.ScoutedToday, false);
             WriteBool(sb, "pendingGiftWood", state.PendingGiftWood, false);
             WriteBool(sb, "sickForcedRestTonight", state.SickForcedRestTonight, false);
             WriteInt(sb, "sickSurvivorId", state.SickSurvivorId, false);
-            WriteString(sb, "pendingEvent", state.PendingEvent.ToString(), false);
+            WriteInt(sb, "pendingEvent", (int)state.PendingEvent, false);
             WriteBool(sb, "dayResolved", state.DayResolved, false);
             WriteString(sb, "outcomeReason", state.OutcomeReason ?? "", false);
+
             sb.Append(",\"survivors\":[");
             for (int i = 0; i < state.Survivors.Count; i++)
             {
-                if (i > 0)
-                {
-                    sb.Append(',');
-                }
+                if (i > 0) sb.Append(',');
                 WriteSurvivor(sb, state.Survivors[i]);
             }
-            sb.Append("],\"log\":[");
+            sb.Append(']');
+
+            sb.Append(",\"log\":[");
             for (int i = 0; i < state.Log.Count; i++)
             {
-                if (i > 0)
-                {
-                    sb.Append(',');
-                }
-                sb.Append('"').Append(Escape(state.Log[i])).Append('"');
+                if (i > 0) sb.Append(',');
+                sb.Append('"').Append(Escape(state.Log[i] ?? "")).Append('"');
             }
-            sb.Append("]}");
+            sb.Append(']');
+
+            sb.Append('}');
             return sb.ToString();
         }
 
@@ -72,9 +73,9 @@ namespace HardWinterCamp.Simulation
                 ReadField(reader, state, key);
             }
             reader.Expect('}');
-            if (state.Survivors.Count == 0)
+            if (state.Version < 1 || state.Version > 2)
             {
-                throw new InvalidOperationException("Save data has no survivors.");
+                throw new InvalidOperationException("Unsupported save version.");
             }
             return state;
         }
@@ -88,17 +89,18 @@ namespace HardWinterCamp.Simulation
                 case "rngState": state.RngState = reader.ReadUInt(); break;
                 case "runIndex": state.RunIndex = reader.ReadInt(); break;
                 case "day": state.Day = reader.ReadInt(); break;
-                case "phase": state.Phase = (DayPhase)Enum.Parse(typeof(DayPhase), reader.ReadString()); break;
+                case "phase": state.Phase = (DayPhase)reader.ReadInt(); break;
                 case "food": state.Food = reader.ReadInt(); break;
                 case "wood": state.Wood = reader.ReadInt(); break;
                 case "warmth": state.Warmth = reader.ReadInt(); break;
+                case "familyBond": state.FamilyBond = reader.ReadInt(); break;
                 case "todayStorm": state.TodayStorm = reader.ReadBool(); break;
                 case "stormWarned": state.StormWarned = reader.ReadBool(); break;
                 case "scoutedToday": state.ScoutedToday = reader.ReadBool(); break;
                 case "pendingGiftWood": state.PendingGiftWood = reader.ReadBool(); break;
                 case "sickForcedRestTonight": state.SickForcedRestTonight = reader.ReadBool(); break;
                 case "sickSurvivorId": state.SickSurvivorId = reader.ReadInt(); break;
-                case "pendingEvent": state.PendingEvent = (EventKind)Enum.Parse(typeof(EventKind), reader.ReadString()); break;
+                case "pendingEvent": state.PendingEvent = (EventKind)reader.ReadInt(); break;
                 case "dayResolved": state.DayResolved = reader.ReadBool(); break;
                 case "outcomeReason": state.OutcomeReason = reader.ReadString(); break;
                 case "survivors": ReadSurvivors(reader, state); break;
@@ -125,7 +127,11 @@ namespace HardWinterCamp.Simulation
 
         static Survivor ReadSurvivor(Reader reader)
         {
-            var s = new Survivor();
+            var s = new Survivor
+            {
+                Morale = Rules.StartMorale,
+                Backstory = ""
+            };
             reader.Expect('{');
             bool first = true;
             while (!reader.Peek('}'))
@@ -141,17 +147,20 @@ namespace HardWinterCamp.Simulation
                 {
                     case "id": s.Id = reader.ReadInt(); break;
                     case "name": s.Name = reader.ReadString(); break;
-                    case "trait": s.Trait = (Trait)Enum.Parse(typeof(Trait), reader.ReadString()); break;
+                    case "trait": s.Trait = (Trait)reader.ReadInt(); break;
+                    case "age": s.Age = reader.ReadInt(); break;
+                    case "isChild": s.IsChild = reader.ReadBool(); break;
+                    case "isFamily": s.IsFamily = reader.ReadBool(); break;
+                    case "backstory": s.Backstory = reader.ReadString(); break;
                     case "health": s.Health = reader.ReadInt(); break;
+                    case "morale": s.Morale = reader.ReadInt(); break;
+                    case "consecutiveWorkDays": s.ConsecutiveWorkDays = reader.ReadInt(); break;
                     case "sick": s.Sick = reader.ReadBool(); break;
                     case "alive": s.Alive = reader.ReadBool(); break;
-                    case "job": s.Job = (Job)Enum.Parse(typeof(Job), reader.ReadString()); break;
+                    case "job": s.Job = (Job)reader.ReadInt(); break;
                     case "forcedRestTomorrow": s.ForcedRestTomorrow = reader.ReadBool(); break;
                     case "forcedRestToday": s.ForcedRestToday = reader.ReadBool(); break;
-                    case "previousJob":
-                        try { s.PreviousJob = (Job)Enum.Parse(typeof(Job), reader.ReadString()); }
-                        catch (ArgumentException) { s.PreviousJob = Job.Unassigned; }
-                        break;
+                    case "previousJob": s.PreviousJob = (Job)reader.ReadInt(); break;
                     default: reader.SkipValue(); break;
                 }
             }
@@ -180,14 +189,20 @@ namespace HardWinterCamp.Simulation
             sb.Append('{');
             WriteInt(sb, "id", s.Id, true);
             WriteString(sb, "name", s.Name ?? "", false);
-            WriteString(sb, "trait", s.Trait.ToString(), false);
+            WriteInt(sb, "trait", (int)s.Trait, false);
+            WriteInt(sb, "age", s.Age, false);
+            WriteBool(sb, "isChild", s.IsChild, false);
+            WriteBool(sb, "isFamily", s.IsFamily, false);
+            WriteString(sb, "backstory", s.Backstory ?? "", false);
             WriteInt(sb, "health", s.Health, false);
+            WriteInt(sb, "morale", s.Morale, false);
+            WriteInt(sb, "consecutiveWorkDays", s.ConsecutiveWorkDays, false);
             WriteBool(sb, "sick", s.Sick, false);
             WriteBool(sb, "alive", s.Alive, false);
-            WriteString(sb, "job", s.Job.ToString(), false);
+            WriteInt(sb, "job", (int)s.Job, false);
             WriteBool(sb, "forcedRestTomorrow", s.ForcedRestTomorrow, false);
             WriteBool(sb, "forcedRestToday", s.ForcedRestToday, false);
-            WriteString(sb, "previousJob", s.PreviousJob.ToString(), false);
+            WriteInt(sb, "previousJob", (int)s.PreviousJob, false);
             sb.Append('}');
         }
 
@@ -217,7 +232,7 @@ namespace HardWinterCamp.Simulation
 
         static string Escape(string value)
         {
-            return value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
+            return value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "");
         }
 
         sealed class Reader
@@ -235,7 +250,7 @@ namespace HardWinterCamp.Simulation
                 SkipWs();
                 if (_i >= _json.Length || _json[_i] != c)
                 {
-                    throw new InvalidOperationException("Save data is not valid.");
+                    throw new InvalidOperationException("Corrupt save data.");
                 }
                 _i++;
             }
@@ -248,7 +263,6 @@ namespace HardWinterCamp.Simulation
 
             public string ReadString()
             {
-                SkipWs();
                 Expect('"');
                 var sb = new StringBuilder();
                 while (_i < _json.Length)
@@ -258,19 +272,22 @@ namespace HardWinterCamp.Simulation
                     {
                         return sb.ToString();
                     }
-                    if (c == '\\' && _i < _json.Length)
+                    if (c == '\\')
                     {
-                        char n = _json[_i++];
-                        if (n == 'n') sb.Append('\n');
-                        else if (n == 'r') sb.Append('\r');
-                        else sb.Append(n);
+                        if (_i >= _json.Length)
+                        {
+                            throw new InvalidOperationException("Corrupt save string.");
+                        }
+                        char esc = _json[_i++];
+                        if (esc == 'n') sb.Append('\n');
+                        else sb.Append(esc);
                     }
                     else
                     {
                         sb.Append(c);
                     }
                 }
-                throw new InvalidOperationException("Save data is not valid.");
+                throw new InvalidOperationException("Unterminated save string.");
             }
 
             public int ReadInt()
@@ -288,13 +305,13 @@ namespace HardWinterCamp.Simulation
                 SkipWs();
                 if (Match("true")) return true;
                 if (Match("false")) return false;
-                throw new InvalidOperationException("Save data is not valid.");
+                throw new InvalidOperationException("Expected boolean.");
             }
 
             public void SkipValue()
             {
                 SkipWs();
-                if (_i >= _json.Length) throw new InvalidOperationException("Save data is not valid.");
+                if (_i >= _json.Length) throw new InvalidOperationException("Unexpected end.");
                 char c = _json[_i];
                 if (c == '"') { ReadString(); return; }
                 if (c == '{')
@@ -325,7 +342,7 @@ namespace HardWinterCamp.Simulation
                     Expect(']');
                     return;
                 }
-                if (c == 't' || c == 'f') { ReadBool(); return; }
+                if (Match("true") || Match("false") || Match("null")) return;
                 ReadNumber();
             }
 
@@ -333,23 +350,30 @@ namespace HardWinterCamp.Simulation
             {
                 SkipWs();
                 int start = _i;
-                if (_i < _json.Length && _json[_i] == '-') _i++;
-                while (_i < _json.Length && char.IsDigit(_json[_i])) _i++;
-                if (start == _i) throw new InvalidOperationException("Save data is not valid.");
+                while (_i < _json.Length && (char.IsDigit(_json[_i]) || _json[_i] == '-'))
+                {
+                    _i++;
+                }
+                if (_i == start) throw new InvalidOperationException("Expected number.");
                 return _json.Substring(start, _i - start);
             }
 
             bool Match(string text)
             {
-                if (_i + text.Length > _json.Length) return false;
-                if (string.CompareOrdinal(_json, _i, text, 0, text.Length) != 0) return false;
-                _i += text.Length;
-                return true;
+                if (_i + text.Length <= _json.Length && string.CompareOrdinal(_json, _i, text, 0, text.Length) == 0)
+                {
+                    _i += text.Length;
+                    return true;
+                }
+                return false;
             }
 
             void SkipWs()
             {
-                while (_i < _json.Length && char.IsWhiteSpace(_json[_i])) _i++;
+                while (_i < _json.Length && char.IsWhiteSpace(_json[_i]))
+                {
+                    _i++;
+                }
             }
         }
     }

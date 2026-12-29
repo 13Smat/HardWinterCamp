@@ -143,7 +143,7 @@ namespace HardWinterCamp.Presentation
                 MapPerson p = drawn[i];
                 Color coat = Coats[p.ColorIndex % Coats.Length];
                 MapPose pose = moving[p.Id] ? MapPose.Idle : p.Pose;
-                DrawPerson(originX, originY, posX[p.Id], posY[p.Id], coat, pose, p.Sick, time, p.Id * 0.37f, moving[p.Id]);
+                DrawPerson(originX, originY, posX[p.Id], posY[p.Id], coat, pose, p.Sick, time, p.Id * 0.37f, moving[p.Id], p.IsChild);
             }
 
             // Small names stay visible above each person so nobody has to discover hover.
@@ -315,8 +315,9 @@ namespace HardWinterCamp.Presentation
             GUI.color = prev;
         }
 
-        void DrawPerson(float ox, float oy, float x, float feetY, Color coat, MapPose pose, bool sick, float time, float phase, bool walking = false)
+        void DrawPerson(float ox, float oy, float x, float feetY, Color coat, MapPose pose, bool sick, float time, float phase, bool walking = false, bool isChild = false)
         {
+            float ps = isChild ? PersonScale * 0.72f : PersonScale;
             float t = time * 4f + phase * 6f;
             float bob = 0f;
             if (pose == MapPose.Idle) bob = Mathf.Sin(time * 2f + phase) > 0.3f ? -1 : 0;
@@ -329,27 +330,27 @@ namespace HardWinterCamp.Presentation
             if (pose == MapPose.Sleep)
             {
                 // Lying beside the cabin door, wrapped in a blanket.
-                RectAt(ox, oy, x + ((x - 8) - x) * PersonScale, feetY + ((feetY - 5) - feetY) * PersonScale, (16) * PersonScale, (5) * PersonScale, coat);
-                RectAt(ox, oy, x + ((x - 12) - x) * PersonScale, feetY + ((feetY - 6) - feetY) * PersonScale, (5) * PersonScale, (5) * PersonScale, skin);
-                RectAt(ox, oy, x + ((x - 12) - x) * PersonScale, feetY + ((feetY - 7) - feetY) * PersonScale, (5) * PersonScale, (2) * PersonScale, dark);
-                RectAt(ox, oy, x + ((x - 6) - x) * PersonScale, feetY + ((feetY - 6) - feetY) * PersonScale, (13) * PersonScale, (2) * PersonScale, new Color(Mathf.Min(1f, coat.r + 0.15f), Mathf.Min(1f, coat.g + 0.15f), Mathf.Min(1f, coat.b + 0.15f)));
+                RectAt(ox, oy, x + ((x - 8) - x) * ps, feetY + ((feetY - 5) - feetY) * ps, (16) * ps, (5) * ps, coat);
+                RectAt(ox, oy, x + ((x - 12) - x) * ps, feetY + ((feetY - 6) - feetY) * ps, (5) * ps, (5) * ps, skin);
+                RectAt(ox, oy, x + ((x - 12) - x) * ps, feetY + ((feetY - 7) - feetY) * ps, (5) * ps, (2) * ps, dark);
+                RectAt(ox, oy, x + ((x - 6) - x) * ps, feetY + ((feetY - 6) - feetY) * ps, (13) * ps, (2) * ps, new Color(Mathf.Min(1f, coat.r + 0.15f), Mathf.Min(1f, coat.g + 0.15f), Mathf.Min(1f, coat.b + 0.15f)));
                 return;
             }
 
             // Shadow
-            RectAt(ox, oy, x + ((x - 4) - x) * PersonScale, feetY + ((feetY - 1) - feetY) * PersonScale, (8) * PersonScale, (1) * PersonScale, new Color(0.45f, 0.50f, 0.58f, 0.7f));
+            RectAt(ox, oy, x + ((x - 4) - x) * ps, feetY + ((feetY - 1) - feetY) * ps, (8) * ps, (1) * ps, new Color(0.45f, 0.50f, 0.58f, 0.7f));
             // Legs
             float step = (pose == MapPose.Scout || walking) ? (Mathf.Sin(t * 1.5f) > 0 ? 1 : 0) : 0;
-            RectAt(ox, oy, x + ((x - 3) - x) * PersonScale, feetY + ((top + 11) - feetY) * PersonScale, (2) * PersonScale, (4 - step) * PersonScale, pants);
-            RectAt(ox, oy, x + ((x + 1) - x) * PersonScale, feetY + ((top + 11) - feetY) * PersonScale, (2) * PersonScale, (4 - (1 - step)) * PersonScale, pants);
+            RectAt(ox, oy, x + ((x - 3) - x) * ps, feetY + ((top + 11) - feetY) * ps, (2) * ps, (4 - step) * ps, pants);
+            RectAt(ox, oy, x + ((x + 1) - x) * ps, feetY + ((top + 11) - feetY) * ps, (2) * ps, (4 - (1 - step)) * ps, pants);
             // Body
-            RectAt(ox, oy, x + ((x - 4) - x) * PersonScale, feetY + ((top + 5) - feetY) * PersonScale, (8) * PersonScale, (6) * PersonScale, coat);
-            RectAt(ox, oy, x + ((x - 4) - x) * PersonScale, feetY + ((top + 9) - feetY) * PersonScale, (8) * PersonScale, (1) * PersonScale, new Color(coat.r * 0.7f, coat.g * 0.7f, coat.b * 0.7f));
+            RectAt(ox, oy, x + ((x - 4) - x) * ps, feetY + ((top + 5) - feetY) * ps, (8) * ps, (6) * ps, coat);
+            RectAt(ox, oy, x + ((x - 4) - x) * ps, feetY + ((top + 9) - feetY) * ps, (8) * ps, (1) * ps, new Color(coat.r * 0.7f, coat.g * 0.7f, coat.b * 0.7f));
             // Head and hood
-            RectAt(ox, oy, x + ((x - 3) - x) * PersonScale, feetY + ((top + 1) - feetY) * PersonScale, (6) * PersonScale, (4) * PersonScale, skin);
-            RectAt(ox, oy, x + ((x - 3) - x) * PersonScale, feetY + ((top) - feetY) * PersonScale, (6) * PersonScale, (2) * PersonScale, new Color(coat.r * 0.8f, coat.g * 0.8f, coat.b * 0.8f));
-            RectAt(ox, oy, x + ((x - 2) - x) * PersonScale, feetY + ((top + 3) - feetY) * PersonScale, (1) * PersonScale, (1) * PersonScale, dark);
-            RectAt(ox, oy, x + ((x + 1) - x) * PersonScale, feetY + ((top + 3) - feetY) * PersonScale, (1) * PersonScale, (1) * PersonScale, dark);
+            RectAt(ox, oy, x + ((x - 3) - x) * ps, feetY + ((top + 1) - feetY) * ps, (6) * ps, (4) * ps, skin);
+            RectAt(ox, oy, x + ((x - 3) - x) * ps, feetY + ((top) - feetY) * ps, (6) * ps, (2) * ps, new Color(coat.r * 0.8f, coat.g * 0.8f, coat.b * 0.8f));
+            RectAt(ox, oy, x + ((x - 2) - x) * ps, feetY + ((top + 3) - feetY) * ps, (1) * ps, (1) * ps, dark);
+            RectAt(ox, oy, x + ((x + 1) - x) * ps, feetY + ((top + 3) - feetY) * ps, (1) * ps, (1) * ps, dark);
 
             Color haft = new Color(0.50f, 0.34f, 0.18f);
             Color steel = new Color(0.80f, 0.82f, 0.86f);
@@ -360,44 +361,44 @@ namespace HardWinterCamp.Presentation
                     bool down = Mathf.Sin(t) > 0f;
                     if (down)
                     {
-                        RectAt(ox, oy, x + ((x + 4) - x) * PersonScale, feetY + ((top + 6) - feetY) * PersonScale, (6) * PersonScale, (1) * PersonScale, haft);
-                        RectAt(ox, oy, x + ((x + 9) - x) * PersonScale, feetY + ((top + 5) - feetY) * PersonScale, (2) * PersonScale, (3) * PersonScale, steel);
+                        RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top + 6) - feetY) * ps, (6) * ps, (1) * ps, haft);
+                        RectAt(ox, oy, x + ((x + 9) - x) * ps, feetY + ((top + 5) - feetY) * ps, (2) * ps, (3) * ps, steel);
                     }
                     else
                     {
-                        RectAt(ox, oy, x + ((x + 4) - x) * PersonScale, feetY + ((top + 1) - feetY) * PersonScale, (1) * PersonScale, (6) * PersonScale, haft);
-                        RectAt(ox, oy, x + ((x + 3) - x) * PersonScale, feetY + ((top - 1) - feetY) * PersonScale, (3) * PersonScale, (2) * PersonScale, steel);
+                        RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top + 1) - feetY) * ps, (1) * ps, (6) * ps, haft);
+                        RectAt(ox, oy, x + ((x + 3) - x) * ps, feetY + ((top - 1) - feetY) * ps, (3) * ps, (2) * ps, steel);
                     }
                     break;
                 }
                 case MapPose.Forage:
                 {
                     bool bend = Mathf.Sin(t * 0.8f) > 0f;
-                    RectAt(ox, oy, x + ((x + 4) - x) * PersonScale, feetY + ((top + (bend ? 9 : 6)) - feetY) * PersonScale, (3) * PersonScale, (1) * PersonScale, skin);
-                    RectAt(ox, oy, x + ((x + 6) - x) * PersonScale, feetY + ((top + (bend ? 9 : 6)) - feetY) * PersonScale, (2) * PersonScale, (2) * PersonScale, new Color(0.62f, 0.46f, 0.26f));
+                    RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top + (bend ? 9 : 6)) - feetY) * ps, (3) * ps, (1) * ps, skin);
+                    RectAt(ox, oy, x + ((x + 6) - x) * ps, feetY + ((top + (bend ? 9 : 6)) - feetY) * ps, (2) * ps, (2) * ps, new Color(0.62f, 0.46f, 0.26f));
                     break;
                 }
                 case MapPose.Tend:
                 {
                     float poke = Mathf.Sin(t) > 0f ? 1 : 0;
-                    RectAt(ox, oy, x + ((x + 4) - x) * PersonScale, feetY + ((top + 6 + poke) - feetY) * PersonScale, (7) * PersonScale, (1) * PersonScale, haft);
+                    RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top + 6 + poke) - feetY) * ps, (7) * ps, (1) * ps, haft);
                     break;
                 }
                 case MapPose.Scout:
                 {
-                    RectAt(ox, oy, x + ((x + 4) - x) * PersonScale, feetY + ((top + 3) - feetY) * PersonScale, (1) * PersonScale, (9) * PersonScale, haft);
+                    RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top + 3) - feetY) * ps, (1) * ps, (9) * ps, haft);
                     break;
                 }
                 case MapPose.SickTent:
                 {
-                    RectAt(ox, oy, x + ((x - 4) - x) * PersonScale, feetY + ((top + 5) - feetY) * PersonScale, (8) * PersonScale, (2) * PersonScale, new Color(0.90f, 0.88f, 0.82f));
+                    RectAt(ox, oy, x + ((x - 4) - x) * ps, feetY + ((top + 5) - feetY) * ps, (8) * ps, (2) * ps, new Color(0.90f, 0.88f, 0.82f));
                     break;
                 }
             }
             if (sick)
             {
-                RectAt(ox, oy, x + ((x + 4) - x) * PersonScale, feetY + ((top - 3) - feetY) * PersonScale, (1) * PersonScale, (3) * PersonScale, new Color(0.95f, 0.35f, 0.30f));
-                RectAt(ox, oy, x + ((x + 3) - x) * PersonScale, feetY + ((top - 2) - feetY) * PersonScale, (3) * PersonScale, (1) * PersonScale, new Color(0.95f, 0.35f, 0.30f));
+                RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top - 3) - feetY) * ps, (1) * ps, (3) * ps, new Color(0.95f, 0.35f, 0.30f));
+                RectAt(ox, oy, x + ((x + 3) - x) * ps, feetY + ((top - 2) - feetY) * ps, (3) * ps, (1) * ps, new Color(0.95f, 0.35f, 0.30f));
             }
         }
 

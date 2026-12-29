@@ -23,6 +23,7 @@ namespace HardWinterCamp.Simulation
         public float Y;
         public MapPose Pose;
         public bool Sick;
+        public bool IsChild;
         public float LabelX;
         public float LabelY;
         public float LabelW;
@@ -99,7 +100,8 @@ namespace HardWinterCamp.Simulation
                     X = slots[slot, 0],
                     Y = slots[slot, 1],
                     Pose = pose,
-                    Sick = s.Sick
+                    Sick = s.Sick,
+                    IsChild = s.IsChild
                 };
                 person.LabelW = first.Length * 5f + 6f;
                 person.LabelX = person.X - person.LabelW * 0.5f;

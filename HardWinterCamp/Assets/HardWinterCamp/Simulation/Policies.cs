@@ -15,97 +15,127 @@ namespace HardWinterCamp.Simulation
 
         public void Assign(GameSim sim)
         {
-            GameState state = sim.State;
-            var living = Living(state);
-            int foodNeed = living.Count * 3;
-            int heatNeed = state.Warmth < 50 ? 2 : 1;
-            if (state.TodayStorm && state.StormWarned)
+            GameState st = sim.State;
+            var workers = new List<Survivor>();
+            for (int i = 0; i < st.Survivors.Count; i++)
             {
-                heatNeed = 2;
-            }
-
-            int assignedHeat = 0;
-            for (int i = 0; i < living.Count; i++)
-            {
-                Survivor s = living[i];
-                if (s.ForcedRestToday || s.Sick || s.Health < 45)
+                Survivor s = st.Survivors[i];
+                if (!s.Alive) continue;
+                if (s.ForcedRestToday || s.Sick || s.Health < 55 || (s.IsChild && s.ConsecutiveWorkDays >= 2))
                 {
                     sim.Assign(s.Id, Job.Rest);
-                    continue;
                 }
-                if (assignedHeat < heatNeed)
+                else
                 {
-                    sim.Assign(s.Id, Job.Heat);
-                    assignedHeat++;
-                    continue;
+                    workers.Add(s);
                 }
-                if (state.Food < foodNeed)
+            }
+
+            int eaters = st.LivingCount();
+            bool needHeat = st.Warmth < 58 && st.Wood >= 3;
+            bool needWood = st.Wood < 6;
+            bool needFood = st.Food < eaters * 2 + 2;
+
+            // Assign specialists first.
+            if (needHeat)
+            {
+                Survivor stoker = TakeBest(workers, Trait.Hearthwise, allowChild: true);
+                if (stoker != null) sim.Assign(stoker.Id, Job.Heat);
+            }
+            if (needWood || st.Wood < 9)
+            {
+                Survivor chopper = TakeBest(workers, Trait.Woodwise, allowChild: false);
+                if (chopper != null) sim.Assign(chopper.Id, Job.Wood);
+            }
+            if (needFood)
+            {
+                Survivor forager = TakeBest(workers, Trait.Forager, allowChild: true);
+                if (forager != null) sim.Assign(forager.Id, Job.Food);
+            }
+
+            // Remaining workers balance food, wood, heat, and occasional scouting (adults only).
+            for (int i = 0; i < workers.Count; i++)
+            {
+                Survivor s = workers[i];
+                if (s.IsChild)
+                {
+                    if (st.Warmth < 64 && st.Wood >= 4) sim.Assign(s.Id, Job.Heat);
+                    else sim.Assign(s.Id, Job.Food);
+                }
+                else if (st.Food < eaters * 2 + 1)
                 {
                     sim.Assign(s.Id, Job.Food);
-                    continue;
                 }
-                if (state.Wood < 10)
+                else if (st.Wood < 7)
                 {
                     sim.Assign(s.Id, Job.Wood);
-                    continue;
                 }
-                if (!state.ScoutedToday && i == living.Count - 1)
+                else if (!st.ScoutedToday && st.Day < Rules.WinterDays && st.Food >= eaters + 3 && st.Wood >= 5)
                 {
                     sim.Assign(s.Id, Job.Scout);
-                    continue;
                 }
-                sim.Assign(s.Id, state.Food < state.Wood ? Job.Food : Job.Wood);
+                else if (st.Warmth < 70 && st.Wood >= 4)
+                {
+                    sim.Assign(s.Id, Job.Heat);
+                }
+                else
+                {
+                    sim.Assign(s.Id, Job.Food);
+                }
             }
+        }
+
+        static Survivor TakeBest(List<Survivor> pool, Trait preferred, bool allowChild)
+        {
+            for (int i = 0; i < pool.Count; i++)
+            {
+                if (pool[i].Trait == preferred && (allowChild || !pool[i].IsChild))
+                {
+                    Survivor s = pool[i];
+                    pool.RemoveAt(i);
+                    return s;
+                }
+            }
+            for (int i = 0; i < pool.Count; i++)
+            {
+                if (allowChild || !pool[i].IsChild)
+                {
+                    Survivor s = pool[i];
+                    pool.RemoveAt(i);
+                    return s;
+                }
+            }
+            return null;
         }
 
         public EventChoice Choose(GameSim sim)
         {
+            GameState st = sim.State;
             IReadOnlyList<EventChoice> choices = sim.AvailableChoices();
-            GameState state = sim.State;
-            if (state.PendingEvent == EventKind.Storm)
+            if (st.PendingEvent == EventKind.Storm)
             {
-                if (state.Wood >= 6)
-                {
-                    return EventChoice.StormShelter;
-                }
-                return EventChoice.StormScoutOnly;
+                return st.Wood >= 5 ? EventChoice.StormShelter : EventChoice.StormScoutOnly;
             }
-            if (state.PendingEvent == EventKind.Sickness)
+            if (st.PendingEvent == EventKind.Sickness)
             {
-                if (Contains(choices, EventChoice.SickExtraRations) && state.Food >= 10)
+                if (Has(choices, EventChoice.SickExtraRations) && st.Food >= st.LivingCount() + 5)
                 {
                     return EventChoice.SickExtraRations;
                 }
                 return EventChoice.SickBedRest;
             }
-            if (Contains(choices, EventChoice.StrangersShare) && state.Food >= 10)
+            if (Has(choices, EventChoice.StrangersShare) && st.Food >= st.LivingCount() + 5)
             {
                 return EventChoice.StrangersShare;
             }
             return EventChoice.StrangersTurnAway;
         }
 
-        static List<Survivor> Living(GameState state)
+        static bool Has(IReadOnlyList<EventChoice> list, EventChoice choice)
         {
-            var list = new List<Survivor>();
-            for (int i = 0; i < state.Survivors.Count; i++)
+            for (int i = 0; i < list.Count; i++)
             {
-                if (state.Survivors[i].Alive)
-                {
-                    list.Add(state.Survivors[i]);
-                }
-            }
-            return list;
-        }
-
-        static bool Contains(IReadOnlyList<EventChoice> choices, EventChoice choice)
-        {
-            for (int i = 0; i < choices.Count; i++)
-            {
-                if (choices[i] == choice)
-                {
-                    return true;
-                }
+                if (list[i] == choice) return true;
             }
             return false;
         }
@@ -155,7 +185,7 @@ namespace HardWinterCamp.Simulation
         {
             GameSim sim = GameSim.NewRun(seed, 1);
             int guard = 0;
-            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 80)
+            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 120)
             {
                 guard++;
                 if (sim.State.Phase == DayPhase.Planning)

@@ -32,9 +32,9 @@ namespace HardWinterCamp.Tests
             GameSim sim = GameSim.NewRun(11, 1);
             NightForecast before = sim.ForecastTonight();
             Assert.False(before.Ready);
-            Assert.Equal(5, before.UnassignedCount);
+            Assert.Equal(3, before.UnassignedCount);
             sim.Assign(1, Job.Wood);
-            Assert.Equal(4, sim.ForecastTonight().UnassignedCount);
+            Assert.Equal(2, sim.ForecastTonight().UnassignedCount);
         }
 
         [Fact]
@@ -42,11 +42,11 @@ namespace HardWinterCamp.Tests
         {
             Job[][] plans =
             {
-                new[] { Job.Wood, Job.Wood, Job.Food, Job.Heat, Job.Rest },
-                new[] { Job.Food, Job.Food, Job.Food, Job.Wood, Job.Heat },
-                new[] { Job.Heat, Job.Heat, Job.Heat, Job.Heat, Job.Heat },
-                new[] { Job.Rest, Job.Rest, Job.Rest, Job.Rest, Job.Rest },
-                new[] { Job.Wood, Job.Food, Job.Heat, Job.Rest, Job.Wood }
+                new[] { Job.Wood, Job.Food, Job.Rest },
+                new[] { Job.Food, Job.Wood, Job.Heat },
+                new[] { Job.Heat, Job.Heat, Job.Heat },
+                new[] { Job.Rest, Job.Rest, Job.Rest },
+                new[] { Job.Wood, Job.Food, Job.Heat }
             };
 
             for (int p = 0; p < plans.Length; p++)
@@ -77,8 +77,6 @@ namespace HardWinterCamp.Tests
                 sim.Assign(1, Job.Scout);
                 sim.Assign(2, Job.Scout);
                 sim.Assign(3, Job.Food);
-                sim.Assign(4, Job.Wood);
-                sim.Assign(5, Job.Heat);
                 NightForecast f = sim.ForecastTonight();
                 Assert.True(f.Ready);
                 Assert.Equal(2, f.ScoutCount);
@@ -146,8 +144,6 @@ namespace HardWinterCamp.Tests
             sim.Assign(1, Job.Wood);
             sim.Assign(2, Job.Food);
             sim.Assign(3, Job.Heat);
-            sim.Assign(4, Job.Scout);
-            sim.Assign(5, Job.Rest);
             FinishDay(sim);
             Assert.Equal(2, sim.State.Day);
             Assert.True(sim.CanRepeatYesterday());
@@ -156,14 +152,12 @@ namespace HardWinterCamp.Tests
                 Assert.Equal(Job.Unassigned, sim.State.Survivors[i].Job);
             }
 
-            sim.State.Survivors[2].Sick = true;
-            sim.State.Survivors[4].Alive = false;
+            sim.State.Survivors[1].Sick = true;
+            sim.State.Survivors[2].Alive = false;
             sim.RepeatYesterday();
             Assert.Equal(Job.Wood, sim.State.Find(1).Job);
-            Assert.Equal(Job.Food, sim.State.Find(2).Job);
-            Assert.Equal(Job.Rest, sim.State.Find(3).Job);
-            Assert.Equal(Job.Scout, sim.State.Find(4).Job);
-            Assert.Equal(Job.Unassigned, sim.State.Find(5).Job);
+            Assert.Equal(Job.Rest, sim.State.Find(2).Job);
+            Assert.Equal(Job.Unassigned, sim.State.Find(3).Job);
         }
 
         [Fact]
@@ -187,14 +181,12 @@ namespace HardWinterCamp.Tests
             sim.Assign(1, Job.Heat);
             sim.Assign(2, Job.Food);
             sim.Assign(3, Job.Food);
-            sim.Assign(4, Job.Scout);
-            sim.Assign(5, Job.Wood);
             FinishDay(sim);
             GameSim loaded = GameSim.Load(sim.Save());
             Assert.True(loaded.CanRepeatYesterday());
             loaded.RepeatYesterday();
             Assert.Equal(Job.Heat, loaded.State.Find(1).Job);
-            Assert.Equal(Job.Scout, loaded.State.Find(4).Job);
+            Assert.Equal(Job.Food, loaded.State.Find(2).Job);
         }
 
         [Fact]

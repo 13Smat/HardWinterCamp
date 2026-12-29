@@ -49,23 +49,34 @@ namespace HardWinterCamp.Simulation
         Forager = 2,
         Pathfinder = 3,
         Hearthwise = 4,
-        Newcomer = 5
+        Newcomer = 5,
+        Child = 6
     }
 
     public static class Rules
     {
         public const int WinterDays = 20;
-        public const int StartFood = 14;
-        public const int StartWood = 10;
-        public const int StartWarmth = 62;
+        public const int StartFood = 13;
+        public const int StartWood = 11;
+        public const int StartWarmth = 66;
+        public const int StartMorale = 70;
+        public const int StartFamilyBond = 65;
         public const int MaxSurvivors = 6;
         public const int WoodYield = 3;
-        public const int FoodYield = 2;
-        public const int HeatGain = 10;
+        public const int FoodYield = 3;
+        public const int HeatGain = 12;
+        public const int ChildWoodYield = 2;
+        public const int ChildFoodYield = 2;
+        public const int ChildHeatGain = 9;
+        public const int ChildRestHeal = 16;
+        public const int ChildHeavyWorkDamage = 5;
+        public const int ChildOverworkDamage = 3;
+        public const int LowMoraleThreshold = 25;
+        public const int HighMoraleThreshold = 80;
         public const int HeatWoodCost = 1;
         public const int NightWoodNeed = 2;
-        public const int FedWarmthLoss = 8;
-        public const int UnfedWarmthLoss = 22;
+        public const int FedWarmthLoss = 6;
+        public const int UnfedWarmthLoss = 20;
         public const int ColdThreshold = 35;
         public const int ColdDamage = 8;
         public const int FreezeDamage = 18;
@@ -73,9 +84,9 @@ namespace HardWinterCamp.Simulation
         public const int RestHeal = 12;
         public const int SickWorkDamage = 6;
         public const int SickRestDamage = 2;
-        public const int ShareFoodCost = 4;
+        public const int ShareFoodCost = 3;
         public const int ExtraRationCost = 3;
-        public const int TakeInFoodNeed = 6;
+        public const int TakeInFoodNeed = 5;
         public const int StormShelterWood = 3;
     }
 
@@ -84,7 +95,13 @@ namespace HardWinterCamp.Simulation
         public int Id;
         public string Name;
         public Trait Trait;
+        public int Age;
+        public bool IsChild;
+        public bool IsFamily;
+        public string Backstory;
         public int Health;
+        public int Morale;
+        public int ConsecutiveWorkDays;
         public bool Sick;
         public bool Alive;
         public Job Job;
@@ -99,7 +116,13 @@ namespace HardWinterCamp.Simulation
                 Id = Id,
                 Name = Name,
                 Trait = Trait,
+                Age = Age,
+                IsChild = IsChild,
+                IsFamily = IsFamily,
+                Backstory = Backstory,
                 Health = Health,
+                Morale = Morale,
+                ConsecutiveWorkDays = ConsecutiveWorkDays,
                 Sick = Sick,
                 Alive = Alive,
                 Job = Job,
@@ -112,7 +135,7 @@ namespace HardWinterCamp.Simulation
 
     public sealed class GameState
     {
-        public int Version = 1;
+        public int Version = 2;
         public int Seed;
         public uint RngState;
         public int RunIndex;
@@ -121,6 +144,7 @@ namespace HardWinterCamp.Simulation
         public int Food;
         public int Wood;
         public int Warmth;
+        public int FamilyBond = Rules.StartFamilyBond;
         public bool TodayStorm;
         public bool StormWarned;
         public bool ScoutedToday;
@@ -146,6 +170,7 @@ namespace HardWinterCamp.Simulation
                 Food = Food,
                 Wood = Wood,
                 Warmth = Warmth,
+                FamilyBond = FamilyBond,
                 TodayStorm = TodayStorm,
                 StormWarned = StormWarned,
                 ScoutedToday = ScoutedToday,
@@ -175,6 +200,34 @@ namespace HardWinterCamp.Simulation
                 }
             }
             return n;
+        }
+
+        public int LivingFamilyCount()
+        {
+            int n = 0;
+            for (int i = 0; i < Survivors.Count; i++)
+            {
+                if (Survivors[i].Alive && Survivors[i].IsFamily)
+                {
+                    n++;
+                }
+            }
+            return n;
+        }
+
+        public int AverageMorale()
+        {
+            int sum = 0;
+            int count = 0;
+            for (int i = 0; i < Survivors.Count; i++)
+            {
+                if (Survivors[i].Alive)
+                {
+                    sum += Survivors[i].Morale;
+                    count++;
+                }
+            }
+            return count == 0 ? 0 : sum / count;
         }
 
         public Survivor Find(int id)

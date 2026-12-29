@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System;
 
 namespace HardWinterCamp.Simulation
 {
@@ -66,7 +66,6 @@ namespace HardWinterCamp.Simulation
             int heatWood = 0;
             int scouts = 0;
 
-            // Same order and rules as GameSim.ResolveWorkAndNight with no storm.
             for (int i = 0; i < state.Survivors.Count; i++)
             {
                 Survivor s = state.Survivors[i];
@@ -80,28 +79,34 @@ namespace HardWinterCamp.Simulation
                 {
                     yieldDiv = 2;
                 }
+                int moralePenalty = s.Morale <= Rules.LowMoraleThreshold ? 1 : 0;
 
                 if (s.Job == Job.Wood)
                 {
-                    int gain = Rules.WoodYield + (s.Trait == Trait.Woodwise ? 1 : 0);
+                    int baseYield = s.IsChild ? Rules.ChildWoodYield : Rules.WoodYield;
+                    int gain = baseYield + (s.Trait == Trait.Woodwise ? 1 : 0);
                     if (state.ScoutedToday)
                     {
                         gain += 1;
                     }
+                    gain = Math.Max(1, gain - moralePenalty);
                     woodGain += gain / yieldDiv;
                 }
                 else if (s.Job == Job.Food)
                 {
-                    int gain = Rules.FoodYield + (s.Trait == Trait.Forager ? 1 : 0);
+                    int baseYield = s.IsChild ? Rules.ChildFoodYield : Rules.FoodYield;
+                    int gain = baseYield + (s.Trait == Trait.Forager ? 1 : 0);
                     if (state.ScoutedToday)
                     {
                         gain += 1;
                     }
+                    gain = Math.Max(1, gain - moralePenalty);
                     foodGain += gain / yieldDiv;
                 }
                 else if (s.Job == Job.Heat)
                 {
-                    int gain = s.Sick ? Rules.HeatGain / 2 : Rules.HeatGain;
+                    int baseHeat = s.IsChild ? Rules.ChildHeatGain : Rules.HeatGain;
+                    int gain = s.Sick ? baseHeat / 2 : baseHeat;
                     if (s.Trait == Trait.Hearthwise)
                     {
                         gain += 4;
@@ -130,20 +135,17 @@ namespace HardWinterCamp.Simulation
             int woodAfterMax = woodAfterMin + 2 * scouts;
 
             int eaters = forecast.Eaters;
-            int fedMin = System.Math.Min(foodAfterMin, eaters);
-            int fedMax = System.Math.Min(foodAfterMax, eaters);
+            int fedMin = Math.Min(foodAfterMin, eaters);
+            int fedMax = Math.Min(foodAfterMax, eaters);
             forecast.MealsEaten = fedMin;
             forecast.FoodMin = foodAfterMin - fedMin;
             forecast.FoodMax = foodAfterMax - fedMax;
             forecast.HungryPossible = foodAfterMin < eaters;
 
-            // Worst case for wood and warmth assumes scouts find no wood.
-            int woodBeforeNightMin = woodAfterMin;
-            int woodBeforeNightMax = woodAfterMax;
-            bool hearthFedMin = woodBeforeNightMin >= Rules.NightWoodNeed;
-            bool hearthFedMax = woodBeforeNightMax >= Rules.NightWoodNeed;
-            forecast.WoodMin = hearthFedMin ? woodBeforeNightMin - Rules.NightWoodNeed : 0;
-            forecast.WoodMax = hearthFedMax ? woodBeforeNightMax - Rules.NightWoodNeed : 0;
+            bool hearthFedMin = woodAfterMin >= Rules.NightWoodNeed;
+            bool hearthFedMax = woodAfterMax >= Rules.NightWoodNeed;
+            forecast.WoodMin = hearthFedMin ? woodAfterMin - Rules.NightWoodNeed : 0;
+            forecast.WoodMax = hearthFedMax ? woodAfterMax - Rules.NightWoodNeed : 0;
             forecast.HearthShortPossible = !hearthFedMin;
 
             int warmthLow = state.Warmth + heatGain - (hearthFedMin ? Rules.FedWarmthLoss : Rules.UnfedWarmthLoss);

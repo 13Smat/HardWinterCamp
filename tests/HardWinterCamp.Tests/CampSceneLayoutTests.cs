@@ -33,7 +33,7 @@ namespace HardWinterCamp.Tests
         {
             GameSim sim = GameSim.NewRun(7, 1);
             MapPlacement p = CampSceneLayout.Place(sim.State);
-            Assert.Equal(5, p.People.Count);
+            Assert.Equal(3, p.People.Count);
             foreach (MapPerson person in p.People)
             {
                 Assert.Equal(MapPose.Idle, person.Pose);
@@ -48,22 +48,18 @@ namespace HardWinterCamp.Tests
             sim.Assign(1, Job.Wood);
             sim.Assign(2, Job.Food);
             sim.Assign(3, Job.Heat);
-            sim.Assign(4, Job.Scout);
-            sim.Assign(5, Job.Rest);
             MapPlacement p = CampSceneLayout.Place(sim.State);
             Assert.Equal(MapPose.Chop, p.People[0].Pose);
             Assert.Equal(MapPose.Forage, p.People[1].Pose);
             Assert.Equal(MapPose.Tend, p.People[2].Pose);
-            Assert.Equal(MapPose.Scout, p.People[3].Pose);
-            Assert.Equal(MapPose.Sleep, p.People[4].Pose);
-            AssertNoOverlap(p);
+                                    AssertNoOverlap(p);
         }
 
         [Fact]
         public void Crowded_fire_keeps_people_and_labels_apart()
         {
             GameSim sim = GameSim.NewRun(7, 1);
-            for (int i = 1; i <= 5; i++) sim.Assign(i, Job.Heat);
+            for (int i = 0; i < sim.State.Survivors.Count; i++) sim.Assign(sim.State.Survivors[i].Id, Job.Heat);
             AssertNoOverlap(CampSceneLayout.Place(sim.State));
         }
 
@@ -89,18 +85,18 @@ namespace HardWinterCamp.Tests
         public void Dead_survivors_become_graves()
         {
             GameSim sim = GameSim.NewRun(7, 1);
-            sim.State.Find(5).Alive = false;
+            sim.State.Find(3).Alive = false;
             MapPlacement p = CampSceneLayout.Place(sim.State);
-            Assert.Equal(4, p.People.Count);
+            Assert.Equal(2, p.People.Count);
             Assert.Single(p.Graves);
-            Assert.Equal("Nell", p.Graves[0].Name);
+            Assert.Equal("Milo", p.Graves[0].Name);
         }
 
         [Fact]
         public void Sixth_survivor_gets_a_spot()
         {
             GameSim sim = GameSim.NewRun(7, 1);
-            sim.State.Survivors.Add(new Survivor { Id = 6, Name = "Traveler", Trait = Trait.Newcomer, Health = 100, Alive = true, Job = Job.Unassigned });
+            for (int id = sim.State.Survivors.Count + 1; id <= 6; id++) sim.State.Survivors.Add(new Survivor { Id = id, Name = "Traveler" + id, Trait = Trait.Newcomer, Health = 100, Alive = true, Job = Job.Unassigned });
             MapPlacement p = CampSceneLayout.Place(sim.State);
             Assert.Equal(6, p.People.Count);
             AssertNoOverlap(p);
@@ -145,7 +141,7 @@ namespace HardWinterCamp.Tests
         public void Crowded_fire_names_do_not_cover_anyone()
         {
             GameSim sim = GameSim.NewRun(7, 1);
-            for (int i = 1; i <= 5; i++) sim.Assign(i, Job.Heat);
+            for (int i = 0; i < sim.State.Survivors.Count; i++) sim.Assign(sim.State.Survivors[i].Id, Job.Heat);
             MapPlacement p = CampSceneLayout.Place(sim.State);
             AssertLabelsClearOfBodies(p);
             AssertNoOverlap(p);
@@ -158,8 +154,6 @@ namespace HardWinterCamp.Tests
             sim.Assign(1, Job.Wood);
             sim.Assign(2, Job.Food);
             sim.Assign(3, Job.Heat);
-            sim.Assign(4, Job.Scout);
-            sim.Assign(5, Job.Rest);
             AssertLabelsClearOfBodies(CampSceneLayout.Place(sim.State));
         }
 
@@ -171,7 +165,7 @@ namespace HardWinterCamp.Tests
             sim.State.Find(1).Job = Job.Rest;
             sim.State.Find(1).ForcedRestToday = true;
             MapPlacement p = CampSceneLayout.Place(sim.State);
-            MapPerson mara = p.People.Find(x => x.Name == "Mara");
+            MapPerson mara = p.People.Find(x => x.Name == "David");
             Assert.Equal(MapPose.SickTent, mara.Pose);
             // Gate opening is x 140..180, y >= 190. Tent is x 140..180, y 156..172.
             bool inGate = mara.X > 140f && mara.X < 180f && mara.Y >= 186f;
