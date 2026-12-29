@@ -36,7 +36,16 @@ namespace HardWinterCamp.Simulation
     {
         public float PanelX;
         public float PanelW;
-        public int SceneScale;
+        public float SceneScale;
+        public float UiScale;
+        public float VirtualW;
+        public float VirtualH;
+        public float RowTop;
+        public float RowHeight;
+        public float ContentTop;
+        public float ContentBottom;
+        public float AvailW;
+        public float AvailH;
         public float SceneX;
         public float SceneY;
         public float SceneW;
@@ -68,25 +77,57 @@ namespace HardWinterCamp.Simulation
         public const float JobButtonHeight = 32f;
         public const float JobButtonGap = 4f;
 
+        public const float ReferenceWidth = 1280f;
+        public const float ReferenceHeight = 720f;
+
+        /// <summary>Scale that keeps the UI the same relative size as the 1280x720 layout.</summary>
+        public static float UiScale(float screenW, float screenH)
+        {
+            float scale = Math.Min(screenW / ReferenceWidth, screenH / ReferenceHeight);
+            if (scale < 0.5f) scale = 0.5f;
+            if (scale <= 0f) scale = 1f;
+            return scale;
+        }
+
         public static PlayLayout Compute(float screenW, float screenH)
         {
             var l = new PlayLayout();
-            l.PanelW = Clamp(screenW * 0.34f, 420f, 480f);
-            l.PanelX = screenW - Margin - l.PanelW;
-            l.BottomBarY = screenH - 46f;
+            l.UiScale = UiScale(screenW, screenH);
+            l.VirtualW = screenW / l.UiScale;
+            l.VirtualH = screenH / l.UiScale;
+            l.PanelW = Clamp(l.VirtualW * 0.34f, 420f, 480f);
+            l.PanelX = l.VirtualW - Margin - l.PanelW;
+            l.BottomBarY = l.VirtualH - 46f;
             l.LogStripY = l.BottomBarY - 8f;
-            float contentTop = TopBarBottom;
-            float contentBottom = l.BottomBarY - LogStripHeight;
-            float availW = l.PanelX - Margin - Margin;
-            float availH = contentBottom - contentTop;
-            int scale = (int)Math.Floor(Math.Min(availW / CampSceneLayout.SceneWidth, availH / CampSceneLayout.SceneHeight));
-            if (scale < 1) scale = 1;
-            if (scale > 4) scale = 4;
-            l.SceneScale = scale;
-            l.SceneW = CampSceneLayout.SceneWidth * scale;
-            l.SceneH = CampSceneLayout.SceneHeight * scale;
-            l.SceneX = Margin + Math.Max(0f, (availW - l.SceneW) * 0.5f);
-            l.SceneY = contentTop + Math.Max(0f, (availH - l.SceneH) * 0.5f);
+            l.ContentTop = TopBarBottom;
+            l.ContentBottom = l.BottomBarY - LogStripHeight;
+            l.AvailW = l.PanelX - Margin - Margin;
+            l.AvailH = l.ContentBottom - l.ContentTop;
+
+            // Fill the available area. Whole-number scales are preferred only when
+            // they stay within a few percent of the fitted size; otherwise use the
+            // fitted scale so the camp does not sit in large empty margins.
+            float fit = Math.Min(l.AvailW / CampSceneLayout.SceneWidth, l.AvailH / CampSceneLayout.SceneHeight);
+            if (fit < 0.5f) fit = 0.5f;
+            float chosen = fit;
+            int whole = (int)Math.Floor(fit + 0.001f);
+            if (whole >= 1 && whole / fit >= 0.94f)
+            {
+                chosen = whole;
+            }
+            l.SceneScale = chosen;
+            l.SceneW = CampSceneLayout.SceneWidth * l.SceneScale;
+            l.SceneH = CampSceneLayout.SceneHeight * l.SceneScale;
+            l.SceneX = Margin + Math.Max(0f, (l.AvailW - l.SceneW) * 0.5f);
+            l.SceneY = l.ContentTop + Math.Max(0f, (l.AvailH - l.SceneH) * 0.5f);
+
+            l.RowHeight = RowHeight;
+            l.RowTop = l.ContentTop + 34f;
+            float rowsBottom = l.RowTop + 6f * l.RowHeight;
+            if (rowsBottom > l.ContentBottom)
+            {
+                l.RowHeight = Math.Max(32f, (l.ContentBottom - l.RowTop) / 6f);
+            }
             return l;
         }
 
@@ -94,9 +135,10 @@ namespace HardWinterCamp.Simulation
         public static AssignmentRow Row(PlayLayout l, int index)
         {
             float x = l.PanelX;
-            float top = Math.Max(64f, l.SceneY) + 34f + index * RowHeight;
+            float rowH = l.RowHeight > 0f ? l.RowHeight : RowHeight;
+            float top = (l.RowTop > 0f ? l.RowTop : l.ContentTop + 34f) + index * rowH;
             var r = new AssignmentRow();
-            r.Row = new UiRect(x - 4f, top - 5f, l.PanelW + 4f, RowHeight - 2f);
+            r.Row = new UiRect(x - 4f, top - 5f, l.PanelW + 4f, rowH - 2f);
             r.Swatch = new UiRect(x, top + 6f, 10f, 16f);
             r.Status = new UiRect(x + l.PanelW - StatusWidth, top + 3f, StatusWidth, 22f);
             // Squarer buttons for the job icons; the space saved goes to the name.
@@ -105,9 +147,10 @@ namespace HardWinterCamp.Simulation
             float buttonsW = buttonW * 5f + 4f * JobButtonGap;
             float buttonsX = (float)Math.Floor(x + l.PanelW - StatusWidth - JobButtonGap - buttonsW);
             r.Name = new UiRect(x + 16f, top, buttonsX - x - 20f, 28f);
+            float buttonH = Math.Min(JobButtonHeight, rowH - 6f);
             for (int j = 0; j < 5; j++)
             {
-                r.Jobs[j] = new UiRect(buttonsX + (buttonW + JobButtonGap) * j, top - 2f, buttonW, JobButtonHeight);
+                r.Jobs[j] = new UiRect(buttonsX + (buttonW + JobButtonGap) * j, top - 2f, buttonW, buttonH);
             }
             return r;
         }
@@ -149,6 +192,23 @@ namespace HardWinterCamp.Simulation
             float halfW = (pose == MapPose.Sleep ? 13f : 8f) * personScale;
             float top = feetY - (pose == MapPose.Sleep ? 8f : 17f) * personScale;
             return sceneX >= feetX - halfW && sceneX <= feetX + halfW && sceneY >= top && sceneY <= feetY + 2f;
+        }
+
+        /// <summary>Fraction of the limiting available dimension covered by the scene.</summary>
+        public static float SceneLimitingFill(PlayLayout l)
+        {
+            if (l.AvailW <= 0f || l.AvailH <= 0f) return 0f;
+            float fillW = l.SceneW / l.AvailW;
+            float fillH = l.SceneH / l.AvailH;
+            return Math.Max(fillW, fillH);
+        }
+
+        /// <summary>Scene area divided by the area available beside the assignments.</summary>
+        public static float SceneAreaUse(PlayLayout l)
+        {
+            float avail = l.AvailW * l.AvailH;
+            if (avail <= 0f) return 0f;
+            return (l.SceneW * l.SceneH) / avail;
         }
 
         static float Clamp(float v, float min, float max)

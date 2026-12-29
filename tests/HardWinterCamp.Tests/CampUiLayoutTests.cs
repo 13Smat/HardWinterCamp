@@ -12,7 +12,7 @@ namespace HardWinterCamp.Tests
         public void Scene_uses_whole_scale_and_stays_left_of_the_assignments(int w, int h)
         {
             PlayLayout l = CampUiLayout.Compute(w, h);
-            Assert.InRange(l.SceneScale, 1, 4);
+            Assert.InRange(l.SceneScale, 0.5f, 12f);
             Assert.True(l.SceneX >= CampUiLayout.Margin - 0.01f);
             Assert.True(l.SceneX + l.SceneW <= l.PanelX - CampUiLayout.Margin + 0.01f, "scene runs into the assignments");
             Assert.True(l.SceneY >= CampUiLayout.TopBarBottom - 0.01f);
@@ -21,10 +21,14 @@ namespace HardWinterCamp.Tests
         }
 
         [Fact]
-        public void Scale_is_two_at_720p_and_larger_at_1080p()
+        public void Scene_fills_the_limiting_side_at_720p_and_1080p()
         {
-            Assert.Equal(2, CampUiLayout.Compute(1280, 720).SceneScale);
-            Assert.True(CampUiLayout.Compute(1920, 1080).SceneScale >= 3);
+            PlayLayout small = CampUiLayout.Compute(1280, 720);
+            PlayLayout large = CampUiLayout.Compute(1920, 1080);
+            Assert.True(CampUiLayout.SceneLimitingFill(small) >= 0.94f);
+            Assert.True(CampUiLayout.SceneLimitingFill(large) >= 0.94f);
+            Assert.Equal(1f, small.UiScale, 3);
+            Assert.Equal(1.5f, large.UiScale, 3);
         }
 
         [Theory]
@@ -170,6 +174,52 @@ namespace HardWinterCamp.Tests
             MapPerson nell = p.People.Find(person => person.Name == "Nell");
             Assert.Equal(MapPose.Sleep, nell.Pose);
             Assert.True(nell.LabelY >= nell.Y + 1f, "sleeping Nell's name is not below her");
+        }
+        [Theory]
+        [InlineData(1280, 720)]
+        [InlineData(1366, 768)]
+        [InlineData(1600, 900)]
+        [InlineData(1920, 1080)]
+        [InlineData(2560, 1440)]
+        [InlineData(3840, 2160)]
+        [InlineData(3440, 1440)]
+        [InlineData(1920, 1200)]
+        [InlineData(1024, 640)]
+        public void Responsive_layout_stays_on_screen_and_fills_the_camp(int w, int h)
+        {
+            PlayLayout l = CampUiLayout.Compute(w, h);
+            Assert.True(l.UiScale > 0f);
+            Assert.InRange(l.VirtualW, 1200f, 4000f);
+            Assert.True(l.SceneX >= CampUiLayout.Margin - 0.5f);
+            Assert.True(l.SceneY >= l.ContentTop - 0.5f);
+            Assert.True(l.SceneX + l.SceneW <= l.PanelX - CampUiLayout.Margin + 0.5f, "scene overlaps assignments");
+            Assert.True(l.SceneY + l.SceneH <= l.ContentBottom + 0.5f, "scene overlaps the bottom bar");
+            Assert.True(l.PanelX + l.PanelW <= l.VirtualW - CampUiLayout.Margin + 0.5f);
+            Assert.True(l.PanelW >= 400f && l.PanelW <= 480f);
+            Assert.True(CampUiLayout.SceneLimitingFill(l) >= 0.94f, "scene leaves a large margin on its limiting side");
+            Assert.True(CampUiLayout.SceneAreaUse(l) >= 0.55f, "scene uses too little of the available area");
+
+            AssignmentRow previous = null;
+            for (int i = 0; i < 6; i++)
+            {
+                AssignmentRow r = CampUiLayout.Row(l, i);
+                Assert.True(CampUiLayout.RowFits(l, r), "row " + i + " does not fit at " + w + "x" + h);
+                Assert.True(r.Row.Y >= l.ContentTop - 8f);
+                Assert.True(r.Row.Bottom <= l.ContentBottom + 0.5f, "row " + i + " reaches the bottom bar");
+                Assert.True(r.Jobs[0].H >= 24f);
+                if (previous != null) Assert.False(previous.Row.Overlaps(r.Row));
+                previous = r;
+            }
+        }
+
+        [Fact]
+        public void Ui_scale_grows_with_resolution_and_stays_near_one_at_720p()
+        {
+            Assert.Equal(1f, CampUiLayout.UiScale(1280, 720), 3);
+            Assert.Equal(2f, CampUiLayout.UiScale(2560, 1440), 3);
+            Assert.Equal(3f, CampUiLayout.UiScale(3840, 2160), 3);
+            Assert.Equal(2f, CampUiLayout.UiScale(3440, 1440), 3);
+            Assert.True(CampUiLayout.UiScale(1024, 640) < 1f);
         }
     }
 }
