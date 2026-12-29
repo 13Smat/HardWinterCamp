@@ -252,6 +252,14 @@ namespace HardWinterCamp.Presentation
                     {
                         _game.ReturnToMenu();
                     }
+                    _game.SetSettingsOpen(false);
+                    return false;
+                case PlaytestVerb.Settings:
+                    if (_game.ScreenName != "Menu")
+                    {
+                        _game.ReturnToMenu();
+                    }
+                    _game.SetSettingsOpen(command.Argument1 != "close");
                     return false;
                 case PlaytestVerb.Continue:
                     if (!_game.SaveExists)

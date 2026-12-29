@@ -16,6 +16,8 @@ namespace HardWinterCamp.Presentation
 
         GameSim _sim;
         CampSceneView _scene;
+        CampAudioEngine _audio;
+        bool _settingsOpen;
         Telemetry _telemetry;
         PlayerProfile _profile;
         ScreenId _screen = ScreenId.Menu;
@@ -58,6 +60,10 @@ namespace HardWinterCamp.Presentation
         void Update()
         {
             HandleDisplayKeys();
+            if (_audio != null)
+            {
+                _audio.UpdateMix(_sim != null ? _sim.State : null, _screen == ScreenId.Menu, false, Time.unscaledDeltaTime);
+            }
         }
 
         void HandleDisplayKeys()
@@ -128,6 +134,9 @@ namespace HardWinterCamp.Presentation
             _telemetry.StartSession();
             _pixel = MakeColor(Color.white);
             _scene = new CampSceneView(_pixel);
+            _audio = gameObject.GetComponent<CampAudioEngine>();
+            if (_audio == null) _audio = gameObject.AddComponent<CampAudioEngine>();
+            _audio.Initialize();
             ApplyStartupDisplay();
         }
 
@@ -195,6 +204,11 @@ namespace HardWinterCamp.Presentation
         internal string ScreenName
         {
             get { return _screen.ToString(); }
+        }
+
+        internal void SetSettingsOpen(bool open)
+        {
+            _settingsOpen = open;
         }
 
         internal GameSim Sim
@@ -324,43 +338,153 @@ namespace HardWinterCamp.Presentation
                 cy += 88f;
             }
 
+            bool menuWasEnabled = GUI.enabled;
+            GUI.enabled = menuWasEnabled && !_settingsOpen;
             EnsureSelectedStyle();
             if (GUI.Button(new Rect(x + 64, cy, w - 128, 44), "New winter", _selectedJob))
             {
+                PlayClick();
                 StartNewRun();
             }
-            GUI.enabled = File.Exists(_savePath);
+            GUI.enabled = menuWasEnabled && !_settingsOpen && File.Exists(_savePath);
             if (GUI.Button(new Rect(x + 64, cy + 54, w - 128, 40), "Continue"))
             {
+                PlayClick();
                 ContinueRun();
             }
-            GUI.enabled = true;
-            if (GUI.Button(new Rect(x + 64, cy + 104, w - 128, 38), "Restart and clear save"))
+            GUI.enabled = menuWasEnabled && !_settingsOpen;
+            if (GUI.Button(new Rect(x + 64, cy + 104, w - 128, 38), "Settings"))
             {
+                PlayClick();
+                _settingsOpen = true;
+            }
+            if (GUI.Button(new Rect(x + 64, cy + 150, w - 128, 36), "Restart and clear save"))
+            {
+                PlayClick();
                 ClearSave();
                 StartNewRun();
             }
-            bool tracking = GUI.Toggle(new Rect(x + 64, cy + 158, w - 128, 24), _profile.TrackingEnabled, " Share anonymous play data on this computer");
+            bool tracking = GUI.Toggle(new Rect(x + 64, cy + 198, w - 128, 24), _profile.TrackingEnabled, " Share anonymous play data on this computer");
             if (tracking != _profile.TrackingEnabled)
             {
+                PlayClick();
                 _profile.TrackingEnabled = tracking;
                 _telemetry.SetEnabled(tracking);
                 PersistProfile();
             }
             GUI.skin.label.fontSize = 12;
-            DrawTinted(new Rect(x + 64, cy + 184, w - 128, 20), "Tracking stays on this machine. Nothing is uploaded.", new Color(0.62f, 0.66f, 0.72f));
+            DrawTinted(new Rect(x + 64, cy + 224, w - 128, 20), "Tracking stays on this machine. Nothing is uploaded.", new Color(0.62f, 0.66f, 0.72f));
             GUI.skin.label.fontSize = prevSize;
-            if (GUI.Button(new Rect(x + 64, cy + 214, w - 128, 36), _fullscreen ? "Fullscreen: On" : "Fullscreen: Off"))
+            if (!string.IsNullOrEmpty(_status))
             {
+                GUI.Label(new Rect(x + 64, cy + 252, w - 128, 28), _status);
+            }
+            GUI.enabled = menuWasEnabled;
+            GUI.skin.label.fontSize = prevSize;
+
+            if (_settingsOpen)
+            {
+                DrawSettingsModal();
+            }
+        }
+
+        void PlayClick()
+        {
+            if (_audio != null) _audio.PlayClick();
+        }
+
+        void DrawSettingsModal()
+        {
+            DrawModalBackdrop();
+            float w = 500f;
+            float h = 420f;
+            float x = (_vw - w) * 0.5f;
+            float y = (_vh - h) * 0.5f;
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+
+            int prevSize = GUI.skin.label.fontSize;
+            TextAnchor prevAlign = GUI.skin.label.alignment;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+
+            GUI.skin.label.alignment = TextAnchor.MiddleCenter;
+            GUI.skin.label.fontSize = 12;
+            DrawTinted(new Rect(x + 24, y + 18, w - 48, 20), "AUDIO & DISPLAY", new Color(0.95f, 0.72f, 0.32f));
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 24;
+            DrawTinted(new Rect(x + 24, y + 38, w - 48, 32), "Settings", new Color(0.97f, 0.95f, 0.90f));
+            Fill(new Rect(x + 40, y + 78, w - 80, 1), new Color(1f, 1f, 1f, 0.12f));
+
+            GUI.skin.label.alignment = TextAnchor.MiddleLeft;
+            GUI.skin.label.fontStyle = FontStyle.Normal;
+            GUI.skin.label.fontSize = 15;
+
+            AudioSettingsState s = _audio != null ? _audio.Settings : new AudioSettingsState();
+            bool changed = false;
+
+            float ry = y + 96f;
+            changed |= DrawVolumeSlider(x + 40f, ry, w - 80f, "Master volume", ref s.MasterVolume);
+            ry += 48f;
+            changed |= DrawVolumeSlider(x + 40f, ry, w - 80f, "Music", ref s.MusicVolume);
+            ry += 48f;
+            changed |= DrawVolumeSlider(x + 40f, ry, w - 80f, "Ambience & SFX", ref s.SfxVolume);
+            ry += 52f;
+
+            bool muted = GUI.Toggle(new Rect(x + 40f, ry, w - 80f, 26f), s.Muted, " Mute all sound");
+            if (muted != s.Muted)
+            {
+                s.Muted = muted;
+                changed = true;
+            }
+            if (changed && _audio != null)
+            {
+                _audio.SaveSettings();
+            }
+
+            ry += 38f;
+            Fill(new Rect(x + 40, ry, w - 80, 1), new Color(1f, 1f, 1f, 0.10f));
+            ry += 14f;
+
+            if (GUI.Button(new Rect(x + 40f, ry, w - 80f, 36f), _fullscreen ? "Display: Fullscreen" : "Display: Windowed (1280x720)"))
+            {
+                PlayClick();
                 SetFullscreen(!_fullscreen);
             }
             GUI.skin.label.fontSize = 12;
-            DrawTinted(new Rect(x + 64, cy + 256, w - 128, 20), "Alt+Enter or F11 switches fullscreen.", new Color(0.62f, 0.66f, 0.72f));
-            if (!string.IsNullOrEmpty(_status))
-            {
-                GUI.Label(new Rect(x + 64, cy + 280, w - 128, 28), _status);
-            }
+            DrawTinted(new Rect(x + 40f, ry + 40f, w - 80f, 18f), "Alt+Enter or F11 also switches fullscreen.", new Color(0.62f, 0.66f, 0.72f));
+
             GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.alignment = prevAlign;
+            GUI.skin.label.fontStyle = prevStyle;
+
+            EnsureSelectedStyle();
+            if (GUI.Button(new Rect(x + 40f, y + h - 54f, 150f, 36f), "Reset defaults"))
+            {
+                if (_audio != null) _audio.ResetDefaults();
+                PlayClick();
+            }
+            if (GUI.Button(new Rect(x + w - 190f, y + h - 54f, 150f, 36f), "Done", _selectedJob))
+            {
+                PlayClick();
+                _settingsOpen = false;
+            }
+        }
+
+        bool DrawVolumeSlider(float x, float y, float w, string label, ref float value)
+        {
+            DrawTinted(new Rect(x, y, 160f, 24f), label, new Color(0.90f, 0.92f, 0.95f));
+            int pct = Mathf.RoundToInt(value * 100f);
+            TextAnchor prev = GUI.skin.label.alignment;
+            GUI.skin.label.alignment = TextAnchor.MiddleRight;
+            DrawTinted(new Rect(x + w - 56f, y, 56f, 24f), pct + "%", new Color(0.95f, 0.78f, 0.46f));
+            GUI.skin.label.alignment = prev;
+
+            float next = GUI.HorizontalSlider(new Rect(x, y + 26f, w, 16f), value, 0f, 1f);
+            if (Mathf.Abs(next - value) > 0.005f)
+            {
+                value = next;
+                return true;
+            }
+            return false;
         }
 
         // Layout, recomputed every frame from the window size (1280x720 and up).
@@ -565,11 +689,13 @@ namespace HardWinterCamp.Presentation
             GUI.enabled = wasEnabled;
             if (GUI.Button(new Rect(16, by, 96, 34), "Save"))
             {
+                PlayClick();
                 SaveNow();
                 _status = "Saved.";
             }
             if (GUI.Button(new Rect(120, by, 96, 34), "Menu"))
             {
+                PlayClick();
                 ReturnToMenu();
             }
             if (GUI.Button(new Rect(224, by, 96, 34), "Restart"))
@@ -591,6 +717,7 @@ namespace HardWinterCamp.Presentation
             GUI.skin.label.fontSize = size;
             if (GUI.Button(new Rect(logRight - 86f, by, 86, 34), _logOpen ? "Close" : "Journal"))
             {
+                PlayClick();
                 _logOpen = !_logOpen;
             }
             if (_logOpen)
@@ -882,6 +1009,7 @@ namespace HardWinterCamp.Presentation
             GUI.enabled = previousEnabled;
             if (clicked && enabled)
             {
+                PlayClick();
                 _sim.Assign(s.Id, job);
                 _status = "";
                 SaveNow();
@@ -1101,6 +1229,10 @@ namespace HardWinterCamp.Presentation
             {
                 _lastModalKey = key;
                 _modalFadeStart = Time.unscaledTime;
+                if (_audio != null && (key.StartsWith("chapter:") || key.StartsWith("story:") || key.StartsWith("event:") || key.StartsWith("journal:") || key.StartsWith("end:")))
+                {
+                    _audio.PlayStoryChime();
+                }
             }
             return Mathf.Clamp01((Time.unscaledTime - _modalFadeStart) / 0.28f);
         }
