@@ -775,11 +775,13 @@ namespace HardWinterCamp.Simulation
                 DamageUnfed(unfed);
             }
 
-            bool hearthFed = State.Wood >= Rules.NightWoodNeed;
+            int nightWood = Rules.NightWoodNeedForDay(State.Day);
+            int fedLoss = Rules.FedWarmthLossForDay(State.Day);
+            bool hearthFed = State.Wood >= nightWood;
             if (hearthFed)
             {
-                State.Wood -= Rules.NightWoodNeed;
-                warmth -= Rules.FedWarmthLoss;
+                State.Wood -= nightWood;
+                warmth -= fedLoss;
             }
             else
             {
@@ -793,7 +795,25 @@ namespace HardWinterCamp.Simulation
                 warmth -= 10;
             }
 
+            if (State.Day >= 5 && storm == StormMode.None && rng.Chance(State.Day >= 14 ? 50 : 32))
+            {
+                warmth -= State.Day >= 14 ? 12 : 8;
+                AddLog("A bitter north wind sweeps Ironwood Pass.");
+            }
             State.Warmth = Clamp(warmth, 0, 100);
+            if (State.Day >= 6 && State.Warmth < 48 && rng.Chance(State.Warmth < 30 ? 45 : 25))
+            {
+                for (int i = 0; i < State.Survivors.Count; i++)
+                {
+                    Survivor s = State.Survivors[i];
+                    if (s.Alive && !s.Sick && s.Job != Job.Rest)
+                    {
+                        s.Sick = true;
+                        AddLog(s.Name + " catches a deep chill in the frost.");
+                        break;
+                    }
+                }
+            }
             if (State.Warmth <= 0)
             {
                 if (_todayCtx != null) _todayCtx.Froze = true;

@@ -587,14 +587,17 @@ namespace HardWinterCamp.Simulation
                     ? new[]
                     {
                         "The smokehouse shelf is looking awful empty, so I didn't ask for seconds.",
-                        "Mom counted the tins twice before closing the pantry latch."
+                        "Mom counted the tins twice before closing the pantry latch.",
+                        "My stomach growled after the lantern went out, so I chewed on a dry pine needle."
                     }
                     : new[]
                     {
                         "The pantry shelves are showing bare boards; tomorrow has to go to foraging.",
-                        "We are scraping the bottom of the crate now—one thin day away from real hunger."
+                        "We are scraping the bottom of the crate now—one thin day away from real hunger.",
+                        "Every spoonful in the pot is getting counted twice before anyone sits down."
                     };
-                return PickUnused(hungry, pick, used);
+                string picked = TryPickUnused(hungry, pick, used);
+                if (picked != null) return picked;
             }
 
             if (state.Warmth < 42 || ctx.ColdNight)
@@ -603,14 +606,17 @@ namespace HardWinterCamp.Simulation
                     ? new[]
                     {
                         "I pulled my wool hat down over my ears under the quilt and blew warm air into my sleeves.",
-                        "The cabin never really got warm tonight, even right beside the stove bricks."
+                        "The cabin never really got warm tonight, even right beside the stove bricks.",
+                        "I could still see my breath in the bunkroom after Mom banked the coals."
                     }
                     : new[]
                     {
                         "The chill never quite left the corners tonight; we'll need more dry wood before dusk tomorrow.",
-                        "You can feel the ridge cold pressing through the chinking whenever the coals dip."
+                        "You can feel the ridge cold pressing through the chinking whenever the coals dip.",
+                        "Frost crept an inch farther across the floorboards before midnight."
                     };
-                return PickUnused(chilly, pick, used);
+                string picked = TryPickUnused(chilly, pick, used);
+                if (picked != null) return picked;
             }
 
             if (hasNora && (ctx.Day % 4 == 1))

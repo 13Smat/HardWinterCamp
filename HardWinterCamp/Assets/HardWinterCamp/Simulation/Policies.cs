@@ -209,15 +209,89 @@ namespace HardWinterCamp.Simulation
         }
     }
 
+    public sealed class HardlinerPolicy : IPlayPolicy
+    {
+        readonly SensiblePolicy _base = new SensiblePolicy();
+        public string Name { get { return "hardliner"; } }
+        public void Assign(GameSim sim) { _base.Assign(sim); }
+        public EventChoice Choose(GameSim sim)
+        {
+            if (sim.State.PendingEvent == EventKind.Strangers) return EventChoice.StrangersTurnAway;
+            return _base.Choose(sim);
+        }
+        public string ChooseStory(GameSim sim)
+        {
+            IReadOnlyList<StoryOptionDef> opts = sim.AvailableStoryOptions();
+            string[] preferred =
+            {
+                "strip_radio", "tell_milo_sleep", "elias_refused", "push_harder",
+                "skip_birthday", "milo_crawl", "come_down_early", "conserve_signal",
+                "patch_with_bunks", "nora_refused", "scold_milo", "debt_ration",
+                "turn_in_early", "padlock_larder", "final_burn"
+            };
+            for (int p = 0; p < preferred.Length; p++)
+            {
+                for (int i = 0; i < opts.Count; i++)
+                {
+                    if (opts[i].Id == preferred[p]) return opts[i].Id;
+                }
+            }
+            return opts.Count > 0 ? opts[opts.Count - 1].Id : "";
+        }
+    }
+
+    public sealed class FamilyFirstPolicy : IPlayPolicy
+    {
+        readonly SensiblePolicy _base = new SensiblePolicy();
+        public string Name { get { return "family"; } }
+        public void Assign(GameSim sim) { _base.Assign(sim); }
+        public EventChoice Choose(GameSim sim) { return _base.Choose(sim); }
+        public string ChooseStory(GameSim sim)
+        {
+            IReadOnlyList<StoryOptionDef> opts = sim.AvailableStoryOptions();
+            string[] preferred =
+            {
+                "milo_radio", "teach_milo_watch", "elias_helped", "split_burden",
+                "save_peaches_note", "pry_floor", "blaze_own_trail", "ridge_crate",
+                "rebuild_flue", "nora_trade", "praise_milo", "debt_haul",
+                "apologize_openly", "milo_keeps_key", "final_burn"
+            };
+            for (int p = 0; p < preferred.Length; p++)
+            {
+                for (int i = 0; i < opts.Count; i++)
+                {
+                    if (opts[i].Id == preferred[p]) return opts[i].Id;
+                }
+            }
+            return _base.ChooseStory(sim);
+        }
+    }
+
+    public sealed class RunSummary
+    {
+        public DayPhase Phase;
+        public EndingId Ending;
+        public int Day;
+        public int Living;
+        public int FamilyBond;
+    }
+
     public static class PolicyRunner
     {
         public static DayPhase Play(int seed, IPlayPolicy policy)
+        {
+            return PlayDetail(seed, policy).Phase;
+        }
+
+        public static RunSummary PlayDetail(int seed, IPlayPolicy policy)
         {
             GameSim sim = GameSim.NewRun(seed, 1);
             int guard = 0;
             while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 120)
             {
                 guard++;
+                if (sim.State.PendingJournal) sim.DismissJournal();
+                if (sim.State.PendingChapter > 0) sim.DismissChapter();
                 if (sim.State.Phase == DayPhase.Planning)
                 {
                     policy.Assign(sim);
@@ -235,7 +309,15 @@ namespace HardWinterCamp.Simulation
                     }
                 }
             }
-            return sim.State.Phase;
+            EndingId ending = sim.State.Ending != EndingId.None ? sim.State.Ending : StoryCatalog.EvaluateEnding(sim.State);
+            return new RunSummary
+            {
+                Phase = sim.State.Phase,
+                Ending = ending,
+                Day = sim.State.Day,
+                Living = sim.State.LivingCount(),
+                FamilyBond = sim.State.FamilyBond
+            };
         }
     }
 }

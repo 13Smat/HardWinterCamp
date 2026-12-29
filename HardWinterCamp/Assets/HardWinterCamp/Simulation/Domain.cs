@@ -57,18 +57,31 @@ namespace HardWinterCamp.Simulation
     public static class Rules
     {
         public const int WinterDays = 20;
-        public const int StartFood = 13;
-        public const int StartWood = 11;
-        public const int StartWarmth = 66;
+        public const int StartFood = 11;
+        public const int StartWood = 10;
+        public const int StartWarmth = 60;
         public const int StartMorale = 70;
         public const int StartFamilyBond = 65;
         public const int MaxSurvivors = 6;
         public const int WoodYield = 3;
         public const int FoodYield = 3;
-        public const int HeatGain = 12;
+        public const int HeatGain = 11;
         public const int ChildWoodYield = 2;
         public const int ChildFoodYield = 2;
-        public const int ChildHeatGain = 9;
+        public const int ChildHeatGain = 8;
+
+        public static int NightWoodNeedForDay(int day)
+        {
+            if (day >= 7) return 3;
+            return NightWoodNeed;
+        }
+
+        public static int FedWarmthLossForDay(int day)
+        {
+            if (day >= 14) return 19;
+            if (day >= 7) return 14;
+            return FedWarmthLoss;
+        }
         public const int ChildRestHeal = 16;
         public const int ChildHeavyWorkDamage = 5;
         public const int ChildOverworkDamage = 3;
@@ -77,14 +90,14 @@ namespace HardWinterCamp.Simulation
         public const int HeatWoodCost = 1;
         public const int NightWoodNeed = 2;
         public const int FedWarmthLoss = 7;
-        public const int UnfedWarmthLoss = 20;
-        public const int ColdThreshold = 35;
-        public const int ColdDamage = 8;
-        public const int FreezeDamage = 18;
-        public const int StarveDamage = 18;
+        public const int UnfedWarmthLoss = 24;
+        public const int ColdThreshold = 40;
+        public const int ColdDamage = 12;
+        public const int FreezeDamage = 24;
+        public const int StarveDamage = 20;
         public const int RestHeal = 12;
-        public const int SickWorkDamage = 6;
-        public const int SickRestDamage = 2;
+        public const int SickWorkDamage = 10;
+        public const int SickRestDamage = 4;
         public const int ShareFoodCost = 3;
         public const int ExtraRationCost = 3;
         public const int TakeInFoodNeed = 5;

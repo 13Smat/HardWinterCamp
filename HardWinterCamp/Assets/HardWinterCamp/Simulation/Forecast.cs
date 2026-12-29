@@ -142,14 +142,16 @@ namespace HardWinterCamp.Simulation
             forecast.FoodMax = foodAfterMax - fedMax;
             forecast.HungryPossible = foodAfterMin < eaters;
 
-            bool hearthFedMin = woodAfterMin >= Rules.NightWoodNeed;
-            bool hearthFedMax = woodAfterMax >= Rules.NightWoodNeed;
-            forecast.WoodMin = hearthFedMin ? woodAfterMin - Rules.NightWoodNeed : 0;
-            forecast.WoodMax = hearthFedMax ? woodAfterMax - Rules.NightWoodNeed : 0;
+            int nightWood = Rules.NightWoodNeedForDay(state.Day);
+            int fedLoss = Rules.FedWarmthLossForDay(state.Day);
+            bool hearthFedMin = woodAfterMin >= nightWood;
+            bool hearthFedMax = woodAfterMax >= nightWood;
+            forecast.WoodMin = hearthFedMin ? woodAfterMin - nightWood : 0;
+            forecast.WoodMax = hearthFedMax ? woodAfterMax - nightWood : 0;
             forecast.HearthShortPossible = !hearthFedMin;
 
-            int warmthLow = state.Warmth + heatGain - (hearthFedMin ? Rules.FedWarmthLoss : Rules.UnfedWarmthLoss);
-            int warmthHigh = state.Warmth + heatGain - (hearthFedMax ? Rules.FedWarmthLoss : Rules.UnfedWarmthLoss);
+            int warmthLow = state.Warmth + heatGain - (hearthFedMin ? fedLoss : Rules.UnfedWarmthLoss);
+            int warmthHigh = state.Warmth + heatGain - (hearthFedMax ? fedLoss : Rules.UnfedWarmthLoss);
             forecast.WarmthMin = Clamp(warmthLow);
             forecast.WarmthMax = Clamp(warmthHigh);
             forecast.ColdPossible = forecast.WarmthMin < Rules.ColdThreshold;
