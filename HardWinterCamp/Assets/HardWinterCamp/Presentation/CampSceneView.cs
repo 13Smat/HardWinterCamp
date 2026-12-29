@@ -18,6 +18,7 @@ namespace HardWinterCamp.Presentation
 
         readonly Texture2D _pixel;
         Texture2D _ground;
+        Texture2D _radialGlow;
         readonly Dictionary<string, Texture2D> _sprites = new Dictionary<string, Texture2D>();
 
         static readonly Color[] Coats =
@@ -286,7 +287,8 @@ namespace HardWinterCamp.Presentation
             if (state.Warmth > 0 && state.LivingFamilyCount() > 0)
             {
                 float pulse = 0.78f + 0.18f * Mathf.Sin(time * 3.2f);
-                RectAt(ox, oy, 85, 171, 2, 2, new Color(1f, 0.80f, 0.32f, pulse));
+                DrawRadialGlow(ox, oy, 86f, 172f, 7f, 6f, new Color(1f, 0.74f, 0.28f, 0.26f * pulse));
+                RectAt(ox, oy, 85, 171, 2, 2, new Color(1f, 0.86f, 0.42f, pulse));
                 // Gentle chimney smoke puffs rising from (102, 148)
                 for (int i = 0; i < 3; i++)
                 {
@@ -314,14 +316,12 @@ namespace HardWinterCamp.Presentation
                 : new Color(1f, 0.60f, 0.20f, glowAlpha);
             if (radius > 0.5f)
             {
-                Color prev = GUI.color;
-                for (int ring = 4; ring >= 1; ring--)
-                {
-                    float rr = radius * ring / 4f;
-                    GUI.color = new Color(glow.r, glow.g, glow.b, glow.a * (5 - ring) * 0.38f);
-                    GUI.DrawTexture(new Rect(ox + (cx - rr) * Scale, oy + (cy - rr * 0.72f) * Scale, rr * 2 * Scale, rr * 1.44f * Scale), _pixel);
-                }
-                GUI.color = prev;
+                float outerR = radius * 1.35f;
+                DrawRadialGlow(ox, oy, cx, cy, outerR, outerR * 0.76f, new Color(glow.r, glow.g, glow.b, Mathf.Min(0.85f, glow.a * 1.5f)));
+                Color core = bucket == 0
+                    ? new Color(0.65f, 0.80f, 1f, Mathf.Min(0.70f, glow.a * 1.2f))
+                    : new Color(1f, 0.84f, 0.42f, Mathf.Min(0.75f, glow.a * 1.3f));
+                DrawRadialGlow(ox, oy, cx, cy, radius * 0.58f, radius * 0.46f, core);
             }
 
             // Logs
@@ -376,24 +376,62 @@ namespace HardWinterCamp.Presentation
             { 96, 23 }, { 138, 24 }, { 186, 22 }, { 236, 23 }, { 294, 21 }, { 312, 16 }
         };
 
+        void EnsureRadialGlow()
+        {
+            if (_radialGlow != null) return;
+            const int sz = 64;
+            var t = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+            t.filterMode = FilterMode.Bilinear;
+            t.wrapMode = TextureWrapMode.Clamp;
+            float half = (sz - 1) * 0.5f;
+            for (int y = 0; y < sz; y++)
+            {
+                for (int x = 0; x < sz; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = d >= 1f ? 0f : Mathf.Pow(1f - d, 2.2f);
+                    t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            t.Apply();
+            _radialGlow = t;
+        }
+
+        void DrawRadialGlow(float ox, float oy, float cx, float cy, float rx, float ry, Color c)
+        {
+            if (c.a <= 0.004f || rx <= 0.1f || ry <= 0.1f) return;
+            EnsureRadialGlow();
+            Color prev = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(
+                new Rect(ox + (cx - rx) * Scale, oy + (cy - ry) * Scale, rx * 2f * Scale, ry * 2f * Scale),
+                _radialGlow);
+            GUI.color = prev;
+        }
+
         void DrawNightOverlay(GameState state, float ox, float oy, float time, float nightAmount)
         {
             Color prev = GUI.color;
-            // Deep indigo night wash over the camp
-            GUI.color = new Color(0.03f, 0.05f, 0.16f, 0.62f * nightAmount);
+            // Deep, moody midnight-indigo wash so firelight and lanterns stand out
+            GUI.color = new Color(0.02f, 0.04f, 0.12f, 0.80f * nightAmount);
             GUI.DrawTexture(new Rect(ox, oy, W * Scale, H * Scale), _pixel);
+            // Deeper sky band above the ridge for stars
+            GUI.color = new Color(0.01f, 0.02f, 0.08f, 0.35f * nightAmount);
+            GUI.DrawTexture(new Rect(ox, oy, W * Scale, 30f * Scale), _pixel);
 
             // Twinkling stars along the ridge sky band
             for (int i = 0; i < StarCoords.GetLength(0); i++)
             {
                 float twinkle = 0.55f + 0.45f * Mathf.Sin(time * (1.8f + (i % 4) * 0.6f) + i * 1.7f);
-                float a = nightAmount * twinkle * 0.92f;
+                float a = nightAmount * twinkle * 0.95f;
                 GUI.color = (i % 5 == 0) ? new Color(1f, 0.94f, 0.78f, a) : new Color(0.86f, 0.92f, 1f, a);
-                float sz = (i % 6 == 0) ? 1.6f : 1.1f;
+                float sz = (i % 6 == 0) ? 1.5f : 1.0f;
                 GUI.DrawTexture(new Rect(ox + StarCoords[i, 0] * Scale, oy + StarCoords[i, 1] * Scale, sz * Scale, sz * Scale), _pixel);
             }
 
-            // Glowing cabin windows punching through the night
+            // Glowing cabin windows & lanterns punching softly through the winter night
             if (state.Warmth > 0 && state.LivingCount() > 0)
             {
                 float pulse = 0.88f + 0.12f * Mathf.Sin(time * 2.8f);
@@ -402,35 +440,49 @@ namespace HardWinterCamp.Presentation
                 {
                     DrawWindowGlow(ox, oy, 75, 168, nightAmount * pulse);
                     DrawWindowGlow(ox, oy, 98, 168, nightAmount * pulse);
-                    // Porch lantern glow
-                    RectAt(ox, oy, 82, 169, 8, 6, new Color(1f, 0.76f, 0.28f, 0.26f * nightAmount * pulse));
-                    RectAt(ox, oy, 85, 171, 2, 2, new Color(1f, 0.92f, 0.56f, nightAmount));
+                    // Porch lantern soft radial halo
+                    DrawRadialGlow(ox, oy, 86f, 172f, 14f, 11f, new Color(1f, 0.72f, 0.24f, 0.46f * nightAmount * pulse));
+                    RectAt(ox, oy, 85, 171, 2, 2, new Color(1f, 0.95f, 0.66f, nightAmount));
                 }
                 // Right cabin (warm if joiners live there or hearth is steady)
                 if (state.LivingCount() > 3 || state.Warmth >= 30)
                 {
-                    float rightStrength = state.LivingCount() > 3 ? 1f : 0.55f;
+                    float rightStrength = state.LivingCount() > 3 ? 1f : 0.60f;
                     DrawWindowGlow(ox, oy, 211, 168, nightAmount * pulse * rightStrength);
                     DrawWindowGlow(ox, oy, 234, 168, nightAmount * pulse * rightStrength);
                 }
-                // Lookout lantern
-                RectAt(ox, oy, 156, 11, 8, 6, new Color(1f, 0.78f, 0.30f, 0.24f * nightAmount));
-                RectAt(ox, oy, 159, 13, 2, 2, new Color(1f, 0.94f, 0.62f, nightAmount));
+                // Lookout lantern soft radial halo
+                DrawRadialGlow(ox, oy, 160f, 14f, 16f, 12f, new Color(1f, 0.76f, 0.28f, 0.44f * nightAmount * pulse));
+                RectAt(ox, oy, 159, 13, 2, 2, new Color(1f, 0.96f, 0.68f, nightAmount));
+
+                // Subtle warm lamp inside sick tent if anyone is sick
+                bool anySick = false;
+                for (int i = 0; i < state.Survivors.Count; i++)
+                {
+                    if (state.Survivors[i].Alive && state.Survivors[i].Sick) { anySick = true; break; }
+                }
+                if (anySick)
+                {
+                    DrawRadialGlow(ox, oy, 160f, 168f, 14f, 10f, new Color(1f, 0.78f, 0.44f, 0.34f * nightAmount * pulse));
+                }
             }
 
-            // Warm hearth glow punching through night darkness
+            // Warm radial hearth glow punching through night darkness
             float r = CampSceneLayout.FireGlowRadius(state.Warmth);
             if (r > 1f)
             {
-                float flicker = Mathf.Sin(time * 8f) * 1.2f;
-                float rr = r + flicker;
-                Color c = state.Warmth < Rules.ColdThreshold
-                    ? new Color(0.55f, 0.70f, 0.95f, 0.20f * nightAmount)
-                    : new Color(1f, 0.64f, 0.22f, 0.28f * nightAmount);
-                GUI.color = c;
-                GUI.DrawTexture(new Rect(ox + (160f - rr) * Scale, oy + (106f - rr * 0.7f) * Scale, rr * 2f * Scale, rr * 1.4f * Scale), _pixel);
-                GUI.color = new Color(1f, 0.82f, 0.40f, 0.22f * nightAmount);
-                GUI.DrawTexture(new Rect(ox + (160f - rr * 0.45f) * Scale, oy + (106f - rr * 0.32f) * Scale, rr * 0.9f * Scale, rr * 0.64f * Scale), _pixel);
+                float flicker = Mathf.Sin(time * 8f) * 1.4f + Mathf.Sin(time * 4.7f) * 0.8f;
+                float rr = (r + flicker) * 1.55f;
+                Color outer = state.Warmth < Rules.ColdThreshold
+                    ? new Color(0.50f, 0.68f, 0.95f, 0.42f * nightAmount)
+                    : new Color(1f, 0.56f, 0.16f, 0.62f * nightAmount);
+                Color mid = state.Warmth < Rules.ColdThreshold
+                    ? new Color(0.70f, 0.84f, 1f, 0.35f * nightAmount)
+                    : new Color(1f, 0.78f, 0.32f, 0.52f * nightAmount);
+                Color core = new Color(1f, 0.94f, 0.68f, 0.44f * nightAmount);
+                DrawRadialGlow(ox, oy, 160f, 106f, rr, rr * 0.78f, outer);
+                DrawRadialGlow(ox, oy, 160f, 106f, rr * 0.52f, rr * 0.42f, mid);
+                DrawRadialGlow(ox, oy, 160f, 105f, rr * 0.22f, rr * 0.18f, core);
             }
 
             GUI.color = prev;
@@ -438,12 +490,12 @@ namespace HardWinterCamp.Presentation
 
         void DrawWindowGlow(float ox, float oy, float wx, float wy, float strength)
         {
-            // Soft amber spill around window and onto snow below
-            RectAt(ox, oy, wx - 4, wy - 3, 15, 13, new Color(1f, 0.68f, 0.20f, 0.24f * strength));
-            RectAt(ox, oy, wx - 2, wy + 7, 11, 7, new Color(1f, 0.74f, 0.28f, 0.18f * strength));
+            // Soft amber radial spill around window and onto the snow below
+            DrawRadialGlow(ox, oy, wx + 3.5f, wy + 4.5f, 16f, 13f, new Color(1f, 0.64f, 0.18f, 0.48f * strength));
+            DrawRadialGlow(ox, oy, wx + 3.5f, wy + 9.5f, 10f, 6f, new Color(1f, 0.78f, 0.34f, 0.34f * strength));
             // Lit window panes
-            RectAt(ox, oy, wx, wy, 7, 6, new Color(1f, 0.88f, 0.48f, 0.92f * strength));
-            RectAt(ox, oy, wx + 3, wy, 1, 6, new Color(0.45f, 0.30f, 0.16f, 0.85f * strength));
+            RectAt(ox, oy, wx, wy, 7, 6, new Color(1f, 0.90f, 0.52f, 0.95f * strength));
+            RectAt(ox, oy, wx + 3, wy, 1, 6, new Color(0.42f, 0.26f, 0.14f, 0.85f * strength));
         }
 
         void DrawPerson(float ox, float oy, float x, float feetY, Color coat, MapPose pose, bool sick, float time, float phase, bool walking = false, bool isChild = false, bool showBreath = false)
@@ -579,17 +631,16 @@ namespace HardWinterCamp.Presentation
                 }
             }
 
-            // Paths from the gate to the fire and out to the work areas.
-            Path(160, 196, 160, 112);
-            Path(160, 112, 48, 112);
-            Path(160, 112, 274, 112);
-            Path(160, 100, 160, 60);
+            // Layered snow-capped Ironwood Pass peaks along the horizon
+            PaintMountainRange();
 
-            // Ridge rocks
-            Rock(20, 8, 26, 14);
-            Rock(262, 6, 30, 16);
-            Rock(70, 14, 18, 10);
-            Rock(226, 16, 16, 9);
+            // Subtle snowdrifts and soft packed-snow trails (instead of stark grey bars)
+            PaintSnowdrifts();
+            Path(160, 194, 160, 114);
+            Path(154, 110, 52, 110);
+            Path(166, 110, 270, 110);
+            Path(160, 98, 160, 58);
+            PaintHearthRing(160, 108);
 
             // Pines on the left, berry bushes on the right.
             Pine(8, 40);
@@ -656,15 +707,121 @@ namespace HardWinterCamp.Presentation
                     Set(xx, yy, c);
         }
 
+        void PaintMountainRange()
+        {
+            // Winter sky band at top
+            for (int y = 0; y < 32; y++)
+            {
+                float t = y / 31f;
+                Color sky = Color.Lerp(new Color(0.42f, 0.50f, 0.64f), new Color(0.68f, 0.75f, 0.84f), t);
+                for (int x = 0; x < W; x++) Set(x, y, sky);
+            }
+
+            // Distant pale peaks
+            int[,] farPeaks = { { 18, 8, 42 }, { 82, 10, 50 }, { 142, 12, 44 }, { 206, 9, 48 }, { 278, 7, 52 } };
+            for (int p = 0; p < farPeaks.GetLength(0); p++)
+            {
+                PaintPeak(farPeaks[p, 0], farPeaks[p, 1], farPeaks[p, 2], 32,
+                    new Color(0.56f, 0.63f, 0.74f), new Color(0.48f, 0.55f, 0.66f), new Color(0.84f, 0.88f, 0.94f));
+            }
+
+            // Foreground craggy snow-capped peaks
+            int[,] nearPeaks = { { 36, 10, 38 }, { 108, 14, 34 }, { 228, 13, 36 }, { 294, 11, 40 } };
+            for (int p = 0; p < nearPeaks.GetLength(0); p++)
+            {
+                PaintPeak(nearPeaks[p, 0], nearPeaks[p, 1], nearPeaks[p, 2], 33,
+                    new Color(0.44f, 0.50f, 0.60f), new Color(0.34f, 0.39f, 0.49f), new Color(0.88f, 0.92f, 0.96f));
+            }
+
+            // Soft snowbank transition along ridge base
+            for (int x = 0; x < W; x++)
+            {
+                int ridgeY = 30 + (int)(Mathf.Sin(x * 0.055f) * 2.2f);
+                for (int y = ridgeY; y < 36; y++)
+                {
+                    float u = (y - ridgeY) / (float)Mathf.Max(1, 36 - ridgeY);
+                    Color snow = Color.Lerp(new Color(0.72f, 0.78f, 0.86f), new Color(0.80f, 0.85f, 0.91f), u);
+                    Set(x, y, snow);
+                }
+            }
+        }
+
+        void PaintPeak(int apexX, int apexY, int halfBase, int baseY, Color litFace, Color shadowFace, Color snowCap)
+        {
+            int height = Mathf.Max(1, baseY - apexY);
+            for (int y = apexY; y <= baseY; y++)
+            {
+                float frac = (y - apexY) / (float)height;
+                int span = (int)(halfBase * frac);
+                int ridgeShift = (int)(Mathf.Sin(y * 0.35f + apexX) * 1.3f);
+                for (int x = apexX - span; x <= apexX + span; x++)
+                {
+                    bool lit = x <= apexX + ridgeShift;
+                    bool cap = frac < 0.36f + (lit ? 0.08f : -0.05f);
+                    Color c = cap ? (lit ? snowCap : Color.Lerp(snowCap, shadowFace, 0.32f)) : (lit ? litFace : shadowFace);
+                    Set(x, y, c);
+                }
+            }
+        }
+
+        void PaintSnowdrifts()
+        {
+            Color driftHi = new Color(0.86f, 0.90f, 0.95f);
+            Color driftLo = new Color(0.74f, 0.80f, 0.87f);
+            int[,] drifts = { { 46, 86, 26 }, { 210, 74, 30 }, { 112, 134, 24 }, { 196, 138, 22 }, { 42, 178, 20 }, { 276, 172, 22 } };
+            for (int i = 0; i < drifts.GetLength(0); i++)
+            {
+                int cx = drifts[i, 0], cy = drifts[i, 1], rx = drifts[i, 2];
+                for (int dx = -rx; dx <= rx; dx++)
+                {
+                    float u = dx / (float)rx;
+                    int h = (int)((1f - u * u) * 3.2f);
+                    for (int dy = 0; dy < h; dy++)
+                    {
+                        Set(cx + dx, cy - dy, dy == h - 1 ? driftHi : driftLo);
+                    }
+                }
+            }
+        }
+
+        void PaintHearthRing(int cx, int cy)
+        {
+            Color ash = new Color(0.36f, 0.38f, 0.42f);
+            Color stone = new Color(0.48f, 0.50f, 0.54f);
+            Color stoneHi = new Color(0.60f, 0.62f, 0.66f);
+            for (int dy = -6; dy <= 6; dy++)
+            {
+                for (int dx = -10; dx <= 10; dx++)
+                {
+                    float dist = Mathf.Sqrt((dx / 10f) * (dx / 10f) + (dy / 6f) * (dy / 6f));
+                    if (dist < 0.72f)
+                    {
+                        Set(cx + dx, cy + dy, ash);
+                    }
+                    else if (dist <= 1.05f)
+                    {
+                        bool hi = ((dx + dy) & 3) == 0;
+                        Set(cx + dx, cy + dy, hi ? stoneHi : stone);
+                    }
+                }
+            }
+        }
+
         void Path(int x0, int y0, int x1, int y1)
         {
-            Color c = new Color(0.66f, 0.70f, 0.76f);
+            Color center = new Color(0.71f, 0.76f, 0.82f);
+            Color edge = new Color(0.76f, 0.81f, 0.88f);
             int steps = Mathf.Max(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0));
             for (int i = 0; i <= steps; i++)
             {
                 int x = x0 + (x1 - x0) * i / Mathf.Max(1, steps);
                 int y = y0 + (y1 - y0) * i / Mathf.Max(1, steps);
-                FillG(x - 3, y - 2, 7, 5, c);
+                int wobble = ((i * 7) % 3) - 1;
+                FillG(x - 2 + (x0 == x1 ? wobble : 0), y - 1 + (y0 == y1 ? wobble : 0), 5, 3, edge);
+                if (i % 2 == 0)
+                {
+                    FillG(x - 1, y - 1, 3, 2, center);
+                }
             }
         }
 
