@@ -1,0 +1,45 @@
+# What's New in Hard Winter Camp
+
+Hard Winter Camp is now a 20-day **survival story game** centered on one family trying to hold out through a blizzard on Ironwood Pass.
+
+---
+
+## How to Play
+Double-click:
+```
+HardWinterCamp\Builds\Windows\HardWinterCamp.exe
+```
+- **Controls:** Click icons to assign jobs, hover any name/icon/button for details, press **F11** (or **Alt+Enter**) to toggle Fullscreen/Windowed, and press **Esc** anytime during play for the Pause Menu.
+- **Cold Open:** Starting a new winter opens with a 4-card illustrated intro (skippable anytime). **Continue** drops you straight back into camp.
+
+---
+
+## The Mercer Family (Starting 3)
+- **David Mercer (38, Woodwise):** +1 wood yield. Practical, protective, carries the weight of keeping the stove fed.
+- **Clara Mercer (36, Hearthwise):** Nurse; +4 warmth when tending the hearth. Keeps everyone steady and watches over Milo's limits.
+- **Milo Mercer (11, Child):** Smaller sprite, lighter yields, cannot scout alone, strains on heavy wood hauling, and tires after 3 work days in a row.
+
+Two travelers can join along the way depending on your choices:
+- **Elias Vance (54, Pathfinder, Day 5):** County surveyor who boosts scouting and unlocks Act 2/3 forestry payoffs.
+- **Nora Hale (41, Forager, Day 12):** Backcountry trapper who arrives sick; nurse her back to health to boost foraging and unlock her Act 3 scene.
+
+---
+
+## Story, Acts, Journal & Endings
+- **3 Acts, 20 Authored Beats:** *Act 1: Arrival* (Days 1–6), *Act 2: The Long Cold* (Days 7–13), and *Act 3: The Breaking Point* (Days 14–20). Choices carry forward across the winter—including the forestry radio, Milo's courage arc (Scared → Brave), and David & Clara's marriage arc (Tension → Resolved or Strained).
+- **Nightly Journal:** Rotates across **Clara**, **David**, and **Milo** in each character's own voice, reacting to who worked, weather, rations, expeditions, and story choices—plus daily camp vignettes so even quiet days feel alive.
+- **5 Endings & Epilogues:** *The Open Door*, *Home Together*, *A Hard Bargain*, *An Empty Chair*, and *Lost to the Pass*, each with a tailored epilogue and "Choices That Mattered" recap.
+
+---
+
+## Scouting Expeditions & Daily Rationing
+- **5 Named Expeditions:** Assign an adult to **Scout** and a compact inline destination strip appears right under their row: **Frozen Creek** (Day 1), **Stranded Bus** (Day 3), **Ranger Station** (Day 5), **Collapsed Ski Lodge** (Day 8), and **Old Mine** (Day 11, or Day 9 with the topo map). Each site has its own risk/reward profile, written morning reports, and one-time discoveries.
+- **Daily Rations:** One compact row under Assignments chooses **Full**, **Short**, or **Meager** rations and updates the **Tonight** forecast live. Short and Meager stretch the pantry at the cost of morale and health—and Milo feels meager rations hardest.
+- **Decluttered Panel:** The scout destination picker hides whenever nobody is scouting, expedition reports fold into the nightly journal and appear as a dismissible morning card that clears as soon as you assign a job, and the top bar shows your chosen site's risk in a few words.
+
+---
+
+## Atmosphere, Audio & Settings
+- **Day-to-Night & Weather:** Ending a day eases through amber dusk into a starry midnight-indigo night with soft radial glows from the hearth, cabin windows, lanterns, and sick tent, set against layered snow-capped peaks.
+- **Procedural Audio:** All sound is synthesized in code at startup—gusting mountain wind, hearth crackle scaled to warmth, a sparse D-minor ambient score, soft UI clicks, and story/journal chimes.
+- **Pause Menu & Settings (`Esc` or Title Menu):** Adjust Master, Music, and Ambience & SFX volumes, Mute, Fullscreen/Windowed mode, and **Text Size (Normal / Large)**.
