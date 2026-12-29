@@ -71,6 +71,13 @@ namespace HardWinterCamp.Tests
                     }
                 }
             }
+            for (int i = 0; i < ExpeditionCatalog.Sites.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(ExpeditionCatalog.Sites[i].DiscoveryFlag))
+                    producedFlags.Add(ExpeditionCatalog.Sites[i].DiscoveryFlag);
+                if (!string.IsNullOrEmpty(ExpeditionCatalog.Sites[i].AltDiscoveryFlag))
+                    producedFlags.Add(ExpeditionCatalog.Sites[i].AltDiscoveryFlag);
+            }
 
             for (int i = 0; i < StoryCatalog.Beats.Count; i++)
             {

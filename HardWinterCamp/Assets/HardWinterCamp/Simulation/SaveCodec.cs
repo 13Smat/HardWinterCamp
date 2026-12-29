@@ -33,6 +33,9 @@ namespace HardWinterCamp.Simulation
             WriteInt(sb, "pendingEvent", (int)state.PendingEvent, false);
             WriteString(sb, "pendingStoryId", state.PendingStoryId ?? "", false);
             WriteString(sb, "lastStoryOutcome", state.LastStoryOutcome ?? "", false);
+            WriteInt(sb, "selectedExpedition", (int)state.SelectedExpedition, false);
+            WriteString(sb, "lastExpeditionSiteName", state.LastExpeditionSiteName ?? "", false);
+            WriteString(sb, "lastExpeditionReport", state.LastExpeditionReport ?? "", false);
             WriteInt(sb, "ending", (int)state.Ending, false);
             WriteBool(sb, "dayResolved", state.DayResolved, false);
             WriteString(sb, "outcomeReason", state.OutcomeReason ?? "", false);
@@ -128,6 +131,9 @@ namespace HardWinterCamp.Simulation
                 case "pendingEvent": state.PendingEvent = (EventKind)reader.ReadInt(); break;
                 case "pendingStoryId": state.PendingStoryId = reader.ReadString(); break;
                 case "lastStoryOutcome": state.LastStoryOutcome = reader.ReadString(); break;
+                case "selectedExpedition": state.SelectedExpedition = (ExpeditionSite)reader.ReadInt(); break;
+                case "lastExpeditionSiteName": state.LastExpeditionSiteName = reader.ReadString(); break;
+                case "lastExpeditionReport": state.LastExpeditionReport = reader.ReadString(); break;
                 case "ending": state.Ending = (EndingId)reader.ReadInt(); break;
                 case "dayResolved": state.DayResolved = reader.ReadBool(); break;
                 case "outcomeReason": state.OutcomeReason = reader.ReadString(); break;

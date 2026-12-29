@@ -41,6 +41,9 @@ namespace HardWinterCamp.Simulation
         public string StoryTitle;
         public string StoryOutcome;
         public bool ScoutFoundSupplies;
+        public string ExpeditionSiteName;
+        public string ExpeditionDiscovery;
+        public bool ExpeditionInjured;
         public int SickCount;
         public string FirstSickName;
         public List<string> WoodWorkers = new List<string>();
@@ -499,12 +502,30 @@ namespace HardWinterCamp.Simulation
             string foodObj = ObjectOrSelf(foodRaw, author, "us");
             string woodPoss = PossessiveOrSelf(woodRaw, author);
 
+            if (!string.IsNullOrEmpty(ctx.ExpeditionDiscovery) && !string.IsNullOrEmpty(ctx.ExpeditionSiteName) && scoutLead.Length > 0)
+            {
+                string place = ctx.ExpeditionSiteName;
+                string[] dLines = author == "Milo"
+                    ? new[]
+                    {
+                        scoutLead + " hiked all the way to the " + place + " and came back with a real find before dusk.",
+                        "When " + scoutLead + " unlatched the pack from the " + place + ", everyone crowded around the table."
+                    }
+                    : new[]
+                    {
+                        scoutLead + " pushed out to the " + place + " and came back with something that changes our odds.",
+                        "The trip to the " + place + " paid off—what " + scoutLead + " brought back lifted the whole cabin."
+                    };
+                return PickUnused(dLines, pick, used);
+            }
+
             if (ctx.ScoutFoundSupplies && scoutLead.Length > 0)
             {
+                string place = string.IsNullOrEmpty(ctx.ExpeditionSiteName) ? "the ridge" : "the " + ctx.ExpeditionSiteName;
                 string[] lines = author == "Milo"
                     ? new[]
                     {
-                        scoutLead + " came back from the ridge with a full pack and snow caked up to the knees.",
+                        scoutLead + " came back from " + place + " with a full pack and snow caked up to the knees.",
                         scoutLead + " spotted a sheltered cache out past the lookout and hauled it home before dark."
                     }
                     : new[]

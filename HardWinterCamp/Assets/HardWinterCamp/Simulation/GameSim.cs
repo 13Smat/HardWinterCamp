@@ -206,6 +206,17 @@ namespace HardWinterCamp.Simulation
             return list;
         }
 
+        public void SetExpedition(ExpeditionSite site)
+        {
+            RequirePhase(DayPhase.Planning);
+            if (!ExpeditionCatalog.IsUnlocked(site, State))
+            {
+                ExpeditionSiteDef def = ExpeditionCatalog.Get(site);
+                throw new InvalidOperationException(def.Name + " is not unlocked yet (Day " + ExpeditionCatalog.EffectiveUnlockDay(site, State) + ").");
+            }
+            State.SelectedExpedition = site;
+        }
+
         public bool IsStoryOptionLegal(StoryOptionDef opt)
         {
             if (opt == null) return false;
@@ -582,7 +593,10 @@ namespace HardWinterCamp.Simulation
             int foodGain = 0;
             int heatGain = 0;
             int heatWood = 0;
+            int expeditionWarmthBonus = 0;
             bool scouted = false;
+            State.LastExpeditionSiteName = "";
+            State.LastExpeditionReport = "";
             SeededRng rng = Rng();
 
             for (int i = 0; i < State.Survivors.Count; i++)
@@ -658,33 +672,52 @@ namespace HardWinterCamp.Simulation
                 {
                     scouted = true;
                     if (_todayCtx != null) _todayCtx.ScoutWorkers.Add(s.Name);
-                    int findChance = s.Trait == Trait.Pathfinder ? 55 : 35;
-                    if (storm == StormMode.ScoutOnly)
+                    ExpeditionSite targetSite = ExpeditionCatalog.EffectiveSite(State);
+                    ExpeditionResult exp = ExpeditionCatalog.Resolve(targetSite, s, State, rng, storm == StormMode.ScoutOnly);
+                    State.LastExpeditionSiteName = exp.SiteName;
+                    State.LastExpeditionReport = exp.ReportText;
+                    foodGain += exp.FoodGain;
+                    woodGain += exp.WoodGain;
+                    expeditionWarmthBonus += exp.WarmthDelta;
+                    if (exp.MoraleDelta != 0) ShiftAllMorale(exp.MoraleDelta);
+                    if (exp.BondDelta != 0) State.FamilyBond = Clamp(State.FamilyBond + exp.BondDelta, 0, 100);
+                    if (!string.IsNullOrEmpty(exp.DiscoveryFlag)) State.AddFlag(exp.DiscoveryFlag);
+                    if (exp.HealSick)
                     {
-                        findChance = 40;
-                    }
-                    if (rng.Chance(findChance))
-                    {
-                        if (_todayCtx != null) _todayCtx.ScoutFoundSupplies = true;
-                        if (rng.Chance(50))
+                        Survivor patient = null;
+                        for (int k = 0; k < State.Survivors.Count; k++)
                         {
-                            foodGain += storm == StormMode.ScoutOnly ? 0 : 2;
-                            woodGain += storm == StormMode.ScoutOnly ? 3 : 0;
-                            if (storm != StormMode.ScoutOnly)
-                            {
-                                AddLog(s.Name + " finds 2 food on the ridge.");
-                            }
-                            else
-                            {
-                                AddLog(s.Name + " finds 3 wood in the lee of the storm.");
-                            }
+                            if (State.Survivors[k].Alive && State.Survivors[k].Sick) { patient = State.Survivors[k]; break; }
+                        }
+                        if (patient != null)
+                        {
+                            patient.Sick = false;
+                            patient.Health = Clamp(patient.Health + 12, 0, 100);
+                            if (_todayCtx != null && string.IsNullOrEmpty(_todayCtx.RecoveredName)) _todayCtx.RecoveredName = patient.Name;
                         }
                         else
                         {
-                            woodGain += storm == StormMode.ScoutOnly ? 3 : 2;
-                            AddLog(s.Name + " finds wood on the ridge.");
+                            Survivor lowest = null;
+                            for (int k = 0; k < State.Survivors.Count; k++)
+                            {
+                                Survivor c = State.Survivors[k];
+                                if (c.Alive && (lowest == null || c.Health < lowest.Health)) lowest = c;
+                            }
+                            if (lowest != null) lowest.Health = Clamp(lowest.Health + 10, 0, 100);
                         }
                     }
+                    if (exp.Injured)
+                    {
+                        s.Health = Clamp(s.Health - exp.InjuryDamage, 0, 100);
+                    }
+                    if (_todayCtx != null)
+                    {
+                        if (exp.FoundSupplies) _todayCtx.ScoutFoundSupplies = true;
+                        _todayCtx.ExpeditionSiteName = exp.SiteName;
+                        if (exp.FoundDiscovery) _todayCtx.ExpeditionDiscovery = exp.DiscoveryTitle;
+                        if (exp.Injured) _todayCtx.ExpeditionInjured = true;
+                    }
+                    if (!string.IsNullOrEmpty(exp.LogLine)) AddLog(exp.LogLine);
                 }
                 else if (job == Job.Rest)
                 {
@@ -748,7 +781,7 @@ namespace HardWinterCamp.Simulation
                 AddLog("Gathered " + foodGain + " food.");
             }
 
-            int warmth = State.Warmth + heatGain;
+            int warmth = State.Warmth + heatGain + expeditionWarmthBonus;
             if (storm == StormMode.Shelter)
             {
                 if (State.Wood >= Rules.StormShelterWood)

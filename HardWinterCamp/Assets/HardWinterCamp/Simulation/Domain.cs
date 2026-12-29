@@ -171,6 +171,9 @@ namespace HardWinterCamp.Simulation
         public EventKind PendingEvent;
         public string PendingStoryId = "";
         public string LastStoryOutcome = "";
+        public ExpeditionSite SelectedExpedition = ExpeditionSite.FrozenCreek;
+        public string LastExpeditionSiteName = "";
+        public string LastExpeditionReport = "";
         public EndingId Ending;
         public bool DayResolved;
         public string OutcomeReason;
@@ -205,6 +208,9 @@ namespace HardWinterCamp.Simulation
                 PendingEvent = PendingEvent,
                 PendingStoryId = PendingStoryId,
                 LastStoryOutcome = LastStoryOutcome,
+                SelectedExpedition = SelectedExpedition,
+                LastExpeditionSiteName = LastExpeditionSiteName,
+                LastExpeditionReport = LastExpeditionReport,
                 Ending = Ending,
                 DayResolved = DayResolved,
                 OutcomeReason = OutcomeReason

@@ -607,6 +607,11 @@ namespace HardWinterCamp.Simulation
                     {
                         RequiredFlag = "radio_milo",
                         Body = "Milo's tin-foil aerial catches a burst of static—then a clear voice: \"—County Two, ten days to Ironwood summit. Dropped an emergency crate on the east ridge!\" Milo beams so wide the whole cabin warms. The road crew is real, and they are climbing toward you."
+                    },
+                    new BodyVariant
+                    {
+                        RequiredFlag = "exp_ranger_radio",
+                        Body = "With the spare vacuum tube salvaged from the Ranger Station clicked into place, the forestry radio hums alive at dusk: \"—County Two, ten days to Ironwood summit. Emergency crate dropped on the east ridge!\" Clara exhales for the first time in days. Someone is coming up the pass."
                     }
                 },
                 Options = new List<StoryOptionDef>
@@ -1329,7 +1334,11 @@ namespace HardWinterCamp.Simulation
         public static List<string> ChoicesThatMattered(GameState state)
         {
             var lines = new List<string>();
+            if (state.HasFlag("exp_ranger_map")) lines.Add("Recovered the Ironwood Pass topo map from the Ranger Station.");
+            if (state.HasFlag("exp_lodge_signs")) lines.Add("Found signs at the Collapsed Ski Lodge that six others reached the lower road.");
+            if (state.HasFlag("exp_mine_coal")) lines.Add("Hauled dry anthracite coal out of the Old Mine to keep the stove roaring.");
             if (state.HasFlag("radio_repaired")) lines.Add("Repaired the forestry radio and caught the county plow band.");
+            else if (state.HasFlag("exp_ranger_radio")) lines.Add("Used a spare Ranger Station tube to wake the forestry radio.");
             else if (state.HasFlag("radio_milo")) lines.Add("Let Milo tinker with the radio—he pulled in the road crew's signal.");
             else if (state.HasFlag("radio_stripped")) lines.Add("Stripped the forestry radio for kindling and rode out the silence.");
 

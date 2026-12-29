@@ -212,6 +212,12 @@ namespace HardWinterCamp.Presentation
                 case PlaytestVerb.Assign:
                     Assign(command.Argument1, command.Job.Value);
                     return false;
+                case PlaytestVerb.Expedition:
+                    RequirePlay();
+                    _game.Sim.SetExpedition(command.ExpeditionSite.Value);
+                    _game.SetStatus("Scout destination: " + ExpeditionCatalog.Get(command.ExpeditionSite.Value).Name + ".");
+                    _game.SaveNow();
+                    return false;
                 case PlaytestVerb.EndDay:
                     RequirePlay();
                     int before = _game.Sim.State.Day;
@@ -418,6 +424,17 @@ namespace HardWinterCamp.Presentation
             sb.Append("    \"stormWarned\": ").Append(st.StormWarned ? "true" : "false").Append(",\n");
             Field(sb, "pendingEvent", st.PendingEvent.ToString(), true, 4);
             Field(sb, "pendingStoryId", st.PendingStoryId ?? "", true, 4);
+            Field(sb, "selectedExpedition", ExpeditionCatalog.EffectiveSite(st).ToString(), true, 4);
+            Field(sb, "lastExpeditionSite", st.LastExpeditionSiteName ?? "", true, 4);
+            Field(sb, "lastExpeditionReport", st.LastExpeditionReport ?? "", true, 4);
+            sb.Append("    \"unlockedExpeditions\": [");
+            var unlockedSites = ExpeditionCatalog.UnlockedSites(st);
+            for (int i = 0; i < unlockedSites.Count; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append('"').Append(unlockedSites[i].Id.ToString()).Append('"');
+            }
+            sb.Append("],\n");
             Field(sb, "ending", st.Ending.ToString(), true, 4);
             Field(sb, "outcome", st.OutcomeReason, true, 4);
             sb.Append("    \"choices\": [");

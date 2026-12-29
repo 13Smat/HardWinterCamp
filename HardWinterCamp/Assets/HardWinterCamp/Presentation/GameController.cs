@@ -1077,16 +1077,125 @@ namespace HardWinterCamp.Presentation
                 DrawSurvivorBadges(s, r.Status.X, r.Status.Y, r.Status.W);
             }
 
+            float belowRowsY = CampUiLayout.Row(_layout, Math.Max(0, state.Survivors.Count - 1)).Row.Bottom + 10f;
+            belowRowsY = DrawExpeditionPicker(state, belowRowsY);
+            belowRowsY = DrawLastExpeditionReport(state, belowRowsY);
+
             if (state.Day == 1 && !_day1HintsDismissed && state.Phase == DayPhase.Planning)
             {
-                DrawDay1Hints(state);
+                DrawDay1Hints(state, belowRowsY + 6f);
             }
         }
 
-        void DrawDay1Hints(GameState state)
+        bool HasScoutAssigned(GameState state)
         {
-            AssignmentRow lastRow = CampUiLayout.Row(_layout, Math.Max(0, state.Survivors.Count - 1));
-            float hy = lastRow.Row.Bottom + 16f;
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                if (state.Survivors[i].Alive && state.Survivors[i].Job == Job.Scout) return true;
+            }
+            return false;
+        }
+
+        float DrawExpeditionPicker(GameState state, float startY)
+        {
+            if (state.Phase != DayPhase.Planning || !HasScoutAssigned(state))
+            {
+                return startY;
+            }
+            float x = _panelX;
+            float w = _panelW;
+            int prevSize = GUI.skin.label.fontSize;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+            ExpeditionSite selected = ExpeditionCatalog.EffectiveSite(state);
+            ExpeditionSiteDef selectedDef = ExpeditionCatalog.Get(selected);
+
+            GUI.skin.label.fontSize = 12;
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            DrawTinted(new Rect(x, startY, w, 18f), "SCOUT DESTINATION — " + selectedDef.Name.ToUpperInvariant(), new Color(0.95f, 0.72f, 0.32f));
+            GUI.skin.label.fontStyle = FontStyle.Normal;
+
+            float btnY = startY + 22f;
+            float gap = 5f;
+            int count = ExpeditionCatalog.Sites.Length;
+            float btnW = (w - gap * (count - 1)) / count;
+            float btnH = 26f;
+            EnsureSelectedStyle();
+            Vector2 mouse = GuiMouse();
+
+            for (int i = 0; i < count; i++)
+            {
+                ExpeditionSiteDef def = ExpeditionCatalog.Sites[i];
+                bool unlocked = ExpeditionCatalog.IsUnlocked(def.Id, state);
+                bool isSel = def.Id == selected;
+                Rect r = new Rect(x + i * (btnW + gap), btnY, btnW, btnH);
+
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = unlocked;
+                GUIStyle style = isSel ? _selectedJob : GUI.skin.button;
+                if (GUI.Button(r, def.ShortName, style) && unlocked)
+                {
+                    PlayClick();
+                    _sim.SetExpedition(def.Id);
+                    SaveNow();
+                }
+                GUI.enabled = prevEnabled;
+
+                if (r.Contains(mouse))
+                {
+                    if (!unlocked)
+                    {
+                        _jobTooltip = def.Name + " (Unlocks Day " + ExpeditionCatalog.EffectiveUnlockDay(def.Id, state) + ")";
+                    }
+                    else
+                    {
+                        string disc = ExpeditionCatalog.HasRemainingDiscovery(def.Id, state) ? "Unexplored lead" : "Searched";
+                        _jobTooltip = def.Name + " · " + def.RiskLabel + "\n" + def.RewardSummary + " (" + disc + ")";
+                    }
+                }
+            }
+
+            GUI.skin.label.fontSize = 12;
+            DrawTinted(new Rect(x, btnY + btnH + 4f, w, 18f),
+                selectedDef.RiskLabel + " · " + selectedDef.RewardSummary,
+                new Color(0.75f, 0.82f, 0.88f));
+            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.fontStyle = prevStyle;
+            return btnY + btnH + 28f;
+        }
+
+        float DrawLastExpeditionReport(GameState state, float startY)
+        {
+            if (string.IsNullOrEmpty(state.LastExpeditionReport) || state.Phase != DayPhase.Planning)
+            {
+                return startY;
+            }
+            float avail = _layout.ContentBottom - startY - 8f;
+            if (avail < 86f) return startY;
+
+            float x = _panelX;
+            float w = _panelW;
+            float h = Mathf.Min(108f, avail);
+            Fill(new Rect(x, startY, w, h), new Color(0.09f, 0.13f, 0.18f, 0.92f));
+            Fill(new Rect(x, startY, 3f, h), new Color(0.45f, 0.72f, 0.88f));
+
+            int prevSize = GUI.skin.label.fontSize;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+            GUI.skin.label.fontSize = 11;
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            string hdr = string.IsNullOrEmpty(state.LastExpeditionSiteName)
+                ? "EXPEDITION REPORT"
+                : "EXPEDITION — " + state.LastExpeditionSiteName.ToUpperInvariant();
+            DrawTinted(new Rect(x + 12f, startY + 6f, w - 20f, 18f), hdr, new Color(0.58f, 0.82f, 0.95f));
+            GUI.skin.label.fontStyle = FontStyle.Normal;
+            GUI.skin.label.fontSize = 12;
+            DrawTinted(new Rect(x + 12f, startY + 24f, w - 20f, h - 30f), state.LastExpeditionReport, new Color(0.86f, 0.90f, 0.94f));
+            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.fontStyle = prevStyle;
+            return startY + h + 10f;
+        }
+
+        void DrawDay1Hints(GameState state, float hy)
+        {
             float avail = _layout.ContentBottom - hy - 8f;
             if (avail < 118f) return;
 
@@ -1256,7 +1365,13 @@ namespace HardWinterCamp.Presentation
             }
             if (hovered)
             {
-                _jobTooltip = JobIcons.Tooltip(s, job);
+                string baseTip = JobIcons.Tooltip(s, job);
+                if (job == Job.Scout && !s.IsChild && _sim != null)
+                {
+                    ExpeditionSiteDef dest = ExpeditionCatalog.Get(ExpeditionCatalog.EffectiveSite(_sim.State));
+                    baseTip = baseTip + "\nDestination: " + dest.Name + " (" + dest.RiskLabel + ")";
+                }
+                _jobTooltip = baseTip;
             }
         }
 

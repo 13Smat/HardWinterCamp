@@ -19,6 +19,7 @@ namespace HardWinterCamp.Simulation
         Settings,
         Intro,
         Skip,
+        Expedition,
         Quit,
         Help
     }
@@ -31,6 +32,7 @@ namespace HardWinterCamp.Simulation
         public int? Seed;
         public Job? Job;
         public EventChoice? Choice;
+        public ExpeditionSite? ExpeditionSite;
     }
 
     /// <summary>
@@ -142,6 +144,24 @@ namespace HardWinterCamp.Simulation
                     break;
                 case "skip":
                     parsed.Verb = PlaytestVerb.Skip;
+                    break;
+                case "expedition":
+                case "scoutsite":
+                case "site":
+                    parsed.Verb = PlaytestVerb.Expedition;
+                    if (parts.Length != 2)
+                    {
+                        error = "Usage: expedition <creek|bus|ranger|lodge|mine>";
+                        return false;
+                    }
+                    ExpeditionSite parsedSite;
+                    if (!ExpeditionCatalog.TryParseSite(parts[1], out parsedSite))
+                    {
+                        error = "Unknown expedition site '" + parts[1] + "'. Use creek, bus, ranger, lodge, or mine.";
+                        return false;
+                    }
+                    parsed.ExpeditionSite = parsedSite;
+                    parsed.Argument1 = parts[1];
                     break;
                 case "repeat":
                     parsed.Verb = PlaytestVerb.Repeat;

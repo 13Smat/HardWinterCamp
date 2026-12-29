@@ -129,10 +129,13 @@ namespace HardWinterCamp.Simulation
             forecast.HeatGain = heatGain;
             forecast.ScoutCount = scouts;
 
+            ExpeditionSiteDef expDef = ExpeditionCatalog.Get(ExpeditionCatalog.EffectiveSite(state));
+            int scoutFoodCap = Math.Max(2, expDef.FoodMax);
+            int scoutWoodCap = Math.Max(2, expDef.WoodMax);
             int foodAfterMin = state.Food + foodGain;
-            int foodAfterMax = foodAfterMin + 2 * scouts;
+            int foodAfterMax = foodAfterMin + scoutFoodCap * scouts;
             int woodAfterMin = state.Wood + woodGain - heatWood;
-            int woodAfterMax = woodAfterMin + 2 * scouts;
+            int woodAfterMax = woodAfterMin + scoutWoodCap * scouts;
 
             int eaters = forecast.Eaters;
             int fedMin = Math.Min(foodAfterMin, eaters);
