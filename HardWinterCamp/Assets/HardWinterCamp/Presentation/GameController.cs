@@ -74,6 +74,11 @@ namespace HardWinterCamp.Presentation
 
         void OnDestroy()
         {
+            foreach (Texture2D tex in _jobIcons.Values)
+            {
+                Destroy(tex);
+            }
+            _jobIcons.Clear();
             if (_telemetry != null && _telemetry.SessionOpen)
             {
                 PersistProfile();
@@ -95,6 +100,11 @@ namespace HardWinterCamp.Presentation
             {
                 DrawPlay();
             }
+        }
+
+        internal bool SceneSettled
+        {
+            get { return _scene == null || _scene.IsSettled; }
         }
 
         internal string ScreenName
@@ -169,6 +179,32 @@ namespace HardWinterCamp.Presentation
             }
         }
 
+        // Layout, recomputed every frame from the window size (1280x720 and up).
+        float _sceneScale = 2f;
+        float _sceneX = 16f;
+        float _sceneY = 60f;
+        float _panelX = 844f;
+        float _panelW = 420f;
+        bool _logOpen;
+        int _hoverSurvivor = -1;
+        int _seenDay = -1;
+        DayPhase _seenPhase;
+        GameSim _seenSim;
+        float _duskStart = -100f;
+        const float DuskSeconds = 1.4f;
+
+        PlayLayout _layout;
+
+        void ComputeLayout()
+        {
+            _layout = CampUiLayout.Compute(Screen.width, Screen.height);
+            _panelW = _layout.PanelW;
+            _panelX = _layout.PanelX;
+            _sceneScale = _layout.SceneScale;
+            _sceneX = _layout.SceneX;
+            _sceneY = _layout.SceneY;
+        }
+
         void DrawPlay()
         {
             if (_sim == null)
@@ -178,27 +214,185 @@ namespace HardWinterCamp.Presentation
             }
 
             GameState state = _sim.State;
-            GUI.Box(new Rect(16, 8, Screen.width - 32, 72), "");
-            GUI.Label(new Rect(28, 14, Screen.width - 56, 26),
-                "Day " + state.Day + " / 20    Food " + state.Food + "    Wood " + state.Wood +
-                "    Warmth " + state.Warmth + "    People " + state.LivingCount() +
-                (state.StormWarned ? "    Storm warning" : "") +
-                (state.TodayStorm && !state.StormWarned ? "    Wind rising" : ""));
-            DrawForecast(state);
+            ComputeLayout();
+            TrackDusk(state);
+            DrawTopBar(state);
 
             bool modal = state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !modal;
-            _scene.Draw(state, 18, 86, Time.unscaledTime);
-            DrawSceneTags();
+            _hoverSurvivor = -1;
+            if (Event.current.type == EventType.Repaint)
+            {
+                _jobTooltip = null;
+            }
             DrawAssignments(state);
-            DrawLog(state);
+            float dusk = DuskAmount();
+            _scene.Draw(state, _sceneX, _sceneY, _sceneScale, Time.unscaledTime, _hoverSurvivor, dusk);
+
+            DrawBottomBar(state, modal, wasEnabled);
+            GUI.enabled = wasEnabled;
+
+            if (state.Phase == DayPhase.AwaitingEvent)
+            {
+                DrawEvent(state);
+            }
+            else if (state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost)
+            {
+                DrawOutcome(state);
+            }
+            DrawTooltip();
+        }
+
+        void TrackDusk(GameState state)
+        {
+            if (_seenSim != _sim)
+            {
+                _seenSim = _sim;
+                _seenDay = state.Day;
+                _seenPhase = state.Phase;
+                _duskStart = -100f;
+                return;
+            }
+            bool dayAdvanced = state.Day != _seenDay;
+            bool ended = state.Phase != _seenPhase && (state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost || state.Phase == DayPhase.AwaitingEvent);
+            if (dayAdvanced || ended)
+            {
+                _duskStart = Time.unscaledTime;
+            }
+            _seenDay = state.Day;
+            _seenPhase = state.Phase;
+        }
+
+        float DuskAmount()
+        {
+            float t = (Time.unscaledTime - _duskStart) / DuskSeconds;
+            if (t < 0f || t > 1f)
+            {
+                return 0f;
+            }
+            // Ease in and back out: a short dusk, then morning.
+            return CampUiLayout.DuskAmount(Time.unscaledTime - _duskStart, DuskSeconds);
+        }
+
+        void Fill(Rect r, Color color)
+        {
+            Color prev = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(r, _pixel);
+            GUI.color = prev;
+        }
+
+        void DrawTopBar(GameState state)
+        {
+            float x = 20f;
+            float y = 12f;
+            int size = GUI.skin.label.fontSize;
+            TextAnchor align = GUI.skin.label.alignment;
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = 20;
+            GUI.Label(new Rect(x, y, 150, 30), "Day " + state.Day + " / " + Rules.WinterDays);
+            GUI.skin.label.fontStyle = FontStyle.Normal;
+            GUI.skin.label.fontSize = 18;
+            x += 140f;
+            x = DrawResource(x, y, 0, state.Food.ToString(), state.Food == 0);
+            x = DrawResource(x, y, 1, state.Wood.ToString(), state.Wood == 0);
+            x = DrawResource(x, y, 2, state.Warmth.ToString(), state.Warmth < Rules.ColdThreshold);
+            x = DrawResource(x, y, 3, state.LivingCount().ToString(), false);
+
+            if (state.StormWarned || (state.TodayStorm && !state.StormWarned))
+            {
+                DrawTinted(new Rect(x, y + 2, 140, 26), state.StormWarned ? "Storm warning" : "Wind rising", new Color(0.70f, 0.82f, 1f));
+                x += 140f;
+            }
+
+            DrawForecast(state, x + 16f, y + 2f);
+            GUI.skin.label.fontSize = size;
+            GUI.skin.label.alignment = align;
+            Fill(new Rect(16, 50, Screen.width - 32, 1), new Color(1f, 1f, 1f, 0.08f));
+        }
+
+        /// <summary>kind: 0 food, 1 wood, 2 warmth, 3 people. Small code-drawn icons.</summary>
+        float DrawResource(float x, float y, int kind, string value, bool danger)
+        {
+            float iy = y + 6f;
+            if (kind == 0)
+            {
+                Fill(new Rect(x + 2, iy + 4, 16, 14), new Color(0.78f, 0.26f, 0.22f));
+                Fill(new Rect(x + 8, iy, 3, 5), new Color(0.40f, 0.28f, 0.16f));
+                Fill(new Rect(x + 11, iy + 1, 6, 3), new Color(0.40f, 0.66f, 0.34f));
+            }
+            else if (kind == 1)
+            {
+                Fill(new Rect(x, iy + 9, 20, 7), new Color(0.50f, 0.33f, 0.18f));
+                Fill(new Rect(x + 4, iy + 1, 16, 7), new Color(0.58f, 0.39f, 0.22f));
+                Fill(new Rect(x + 17, iy + 2, 3, 5), new Color(0.82f, 0.68f, 0.46f));
+                Fill(new Rect(x + 17, iy + 10, 3, 5), new Color(0.82f, 0.68f, 0.46f));
+            }
+            else if (kind == 2)
+            {
+                Color outer = danger ? new Color(0.55f, 0.68f, 0.90f) : new Color(0.96f, 0.50f, 0.16f);
+                Fill(new Rect(x + 5, iy + 4, 10, 15), outer);
+                Fill(new Rect(x + 8, iy, 4, 6), outer);
+                Fill(new Rect(x + 8, iy + 10, 4, 8), danger ? new Color(0.82f, 0.90f, 1f) : new Color(1f, 0.86f, 0.40f));
+            }
+            else
+            {
+                Fill(new Rect(x + 6, iy, 8, 8), new Color(0.93f, 0.76f, 0.60f));
+                Fill(new Rect(x + 3, iy + 9, 14, 10), new Color(0.80f, 0.66f, 0.46f));
+            }
+            string[] names = { "Food", "Wood", "Warmth", "People" };
+            Color prev = GUI.color;
+            GUI.color = danger ? new Color(1f, 0.48f, 0.40f) : Color.white;
+            GUI.Label(new Rect(x + 26, y, 60, 30), new GUIContent(value, names[kind]));
+            GUI.color = prev;
+            float digits = Mathf.Max(1, value.Length);
+            return x + 26f + digits * 12f + 26f;
+        }
+
+        void DrawBottomBar(GameState state, bool modal, bool wasEnabled)
+        {
+            float by = Screen.height - 46f;
+            Fill(new Rect(16, by - 8, Screen.width - 32, 1), new Color(1f, 1f, 1f, 0.08f));
+            GUI.enabled = wasEnabled;
+            if (GUI.Button(new Rect(16, by, 96, 34), "Save"))
+            {
+                SaveNow();
+                _status = "Saved.";
+            }
+            if (GUI.Button(new Rect(120, by, 96, 34), "Menu"))
+            {
+                ReturnToMenu();
+            }
+            if (GUI.Button(new Rect(224, by, 96, 34), "Restart"))
+            {
+                StartNewRun();
+            }
+
+            // Collapsed log: the latest line, plus a toggle that opens the full log.
+            float logX = 336f;
+            float logRight = Screen.width - 16f - (state.Phase == DayPhase.Planning ? 330f : 0f);
+            string latest = !modal && !string.IsNullOrEmpty(_status)
+                ? _status
+                : (state.Log.Count > 0 ? state.Log[state.Log.Count - 1] : "");
+            int size = GUI.skin.label.fontSize;
+            GUI.skin.label.fontSize = 14;
+            DrawTinted(new Rect(logX, by + 5, logRight - logX - 84f, 24), latest, new Color(0.78f, 0.81f, 0.86f));
+            GUI.skin.label.fontSize = size;
+            if (GUI.Button(new Rect(logRight - 76f, by, 76, 34), _logOpen ? "Hide log" : "Log"))
+            {
+                _logOpen = !_logOpen;
+            }
+            if (_logOpen)
+            {
+                DrawLogDrawer(state, by);
+            }
 
             if (state.Phase == DayPhase.Planning)
             {
                 bool canRepeat = _sim.CanRepeatYesterday();
                 GUI.enabled = wasEnabled && !modal && canRepeat;
-                if (GUI.Button(new Rect(Screen.width - 430, Screen.height - 58, 190, 40), "Repeat yesterday"))
+                if (GUI.Button(new Rect(Screen.width - 16f - 314f, by, 170, 34), "Repeat yesterday"))
                 {
                     try
                     {
@@ -212,40 +406,13 @@ namespace HardWinterCamp.Presentation
                     }
                 }
                 GUI.enabled = wasEnabled && !modal && _sim.AllLivingAssigned();
-                if (GUI.Button(new Rect(Screen.width - 220, Screen.height - 58, 190, 40), "End day"))
+                EnsureSelectedStyle();
+                bool ready = _sim.AllLivingAssigned();
+                if (GUI.Button(new Rect(Screen.width - 16f - 132f, by, 132, 34), "End day", ready ? _selectedJob : GUI.skin.button))
                 {
                     SafeEndDay();
                 }
                 GUI.enabled = true;
-            }
-
-            if (GUI.Button(new Rect(20, Screen.height - 58, 140, 40), "Save"))
-            {
-                SaveNow();
-                _status = "Saved.";
-            }
-            if (GUI.Button(new Rect(170, Screen.height - 58, 140, 40), "Menu"))
-            {
-                ReturnToMenu();
-            }
-            if (GUI.Button(new Rect(320, Screen.height - 58, 140, 40), "Restart"))
-            {
-                StartNewRun();
-            }
-            GUI.enabled = wasEnabled;
-
-            if (!modal && !string.IsNullOrEmpty(_status))
-            {
-                GUI.Label(new Rect(476, Screen.height - 52, Screen.width - 476 - 440, 28), _status);
-            }
-
-            if (state.Phase == DayPhase.AwaitingEvent)
-            {
-                DrawEvent(state);
-            }
-            else if (state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost)
-            {
-                DrawOutcome(state);
             }
         }
 
@@ -394,60 +561,157 @@ namespace HardWinterCamp.Presentation
 
         void DrawAssignments(GameState state)
         {
-            float x = 670;
-            float y = 86;
-            GUI.Box(new Rect(x, y, Screen.width - x - 16, 420), "Assignments");
-            float row = y + 30;
+            float x = _panelX;
+            float y = Mathf.Max(64f, _sceneY);
+            int size = GUI.skin.label.fontSize;
+            GUI.skin.label.fontSize = 14;
+            DrawTinted(new Rect(x, y, _panelW, 22), "ASSIGNMENTS", new Color(0.92f, 0.72f, 0.38f));
+            GUI.skin.label.fontSize = size;
+
+            Vector2 mouse = Event.current.mousePosition;
             for (int i = 0; i < state.Survivors.Count; i++)
             {
                 Survivor s = state.Survivors[i];
-                GUI.Label(new Rect(x + 10, row, 190, 22), s.Name + "  " + TraitLabel(s.Trait));
-                int hintSize = GUI.skin.label.fontSize;
-                GUI.skin.label.fontSize = 13;
-                GUI.Label(new Rect(x + 196, row + 1, 210, 22), TraitHint(s.Trait));
-                GUI.skin.label.fontSize = hintSize;
-                DrawSurvivorBadges(s, x + 404, row);
+                AssignmentRow r = CampUiLayout.Row(_layout, i);
+                Rect rowRect = ToRect(r.Row);
+                if (rowRect.Contains(mouse))
+                {
+                    Fill(rowRect, new Color(1f, 1f, 1f, 0.05f));
+                    if (s.Alive)
+                    {
+                        _hoverSurvivor = s.Id;
+                    }
+                }
+
+                Color coat = CampSceneView.CoatColor(i);
+                if (!s.Alive)
+                {
+                    coat = new Color(0.35f, 0.36f, 0.40f);
+                }
+                Fill(ToRect(r.Swatch), coat);
+
+                string tip = TraitLabel(s.Trait) + " - " + TraitHint(s.Trait);
+                Color prev = GUI.color;
+                GUI.color = s.Alive ? Color.white : new Color(0.55f, 0.56f, 0.60f);
+                GUI.skin.label.fontSize = 15;
+                GUI.Label(ToRect(r.Name), new GUIContent(s.Name, tip));
+                GUI.skin.label.fontSize = size;
+                GUI.color = prev;
+
                 if (s.Alive && state.Phase == DayPhase.Planning)
                 {
-                    DrawJobButton(s, Job.Wood, "Wood", x + 10, row + 22);
-                    DrawJobButton(s, Job.Food, "Food", x + 84, row + 22);
-                    DrawJobButton(s, Job.Heat, "Heat", x + 158, row + 22);
-                    DrawJobButton(s, Job.Scout, "Scout", x + 232, row + 22);
-                    DrawJobButton(s, Job.Rest, "Rest", x + 306, row + 22);
+                    for (int j = 0; j < JobIcons.Jobs.Length; j++)
+                    {
+                        DrawJobButton(s, JobIcons.Jobs[j], r.Jobs[j]);
+                    }
                 }
-                row += 62;
+                DrawSurvivorBadges(s, r.Status.X, r.Status.Y, r.Status.W);
             }
         }
 
-        void DrawJobButton(Survivor s, Job job, string label, float x, float y)
+        static Rect ToRect(UiRect r)
         {
-            bool on = s.Job == job;
-            EnsureSelectedStyle();
-            GUI.enabled = !s.ForcedRestToday || job == Job.Rest;
-            bool clicked = on
-                ? GUI.Button(new Rect(x, y, 74, 22), label, _selectedJob)
-                : GUI.Button(new Rect(x, y, 74, 22), label);
-            if (clicked)
+            return new Rect(r.X, r.Y, r.W, r.H);
+        }
+
+        readonly Dictionary<Job, Texture2D> _jobIcons = new Dictionary<Job, Texture2D>();
+        GUIStyle _jobClickStyle;
+        string _jobTooltip;
+
+        static Color ToColor(UiColor c)
+        {
+            return new Color(c.R / 255f, c.G / 255f, c.B / 255f, 1f);
+        }
+
+        Texture2D JobIconTexture(Job job)
+        {
+            Texture2D tex;
+            if (_jobIcons.TryGetValue(job, out tex))
+            {
+                return tex;
+            }
+            string[] pattern = JobIcons.Pattern(job);
+            tex = new Texture2D(JobIcons.Size, JobIcons.Size, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            Color clear = new Color(1f, 1f, 1f, 0f);
+            for (int row = 0; row < JobIcons.Size; row++)
+            {
+                for (int col = 0; col < JobIcons.Size; col++)
+                {
+                    tex.SetPixel(col, JobIcons.Size - 1 - row, pattern[row][col] == '#' ? Color.white : clear);
+                }
+            }
+            tex.Apply();
+            _jobIcons[job] = tex;
+            return tex;
+        }
+
+        void DrawJobButton(Survivor s, Job job, UiRect slot)
+        {
+            bool previousEnabled = GUI.enabled;
+            Rect button = ToRect(slot);
+            Vector2 mouse = Event.current.mousePosition;
+            bool hovered = previousEnabled && JobIcons.Contains(slot, mouse.x, mouse.y);
+            if (hovered && LogCovers(mouse))
+            {
+                hovered = false;
+            }
+            JobButtonState visual = JobIcons.State(s, job, hovered);
+            bool enabled = previousEnabled && JobIcons.Enabled(s, job);
+
+            if (_jobClickStyle == null)
+            {
+                // Invisible but still handles clicks; the flat background is drawn below.
+                _jobClickStyle = new GUIStyle();
+            }
+
+            Fill(button, ToColor(JobIcons.Background(visual)));
+            GUI.enabled = enabled;
+            bool clicked = GUI.Button(button, "", _jobClickStyle);
+            GUI.enabled = previousEnabled;
+            if (clicked && enabled)
             {
                 _sim.Assign(s.Id, job);
                 _status = "";
                 SaveNow();
             }
-            GUI.enabled = true;
-            if (on)
+
+            visual = JobIcons.State(s, job, hovered);
+            if (clicked && enabled)
             {
-                Color previous = GUI.color;
-                GUI.color = new Color(1f, 0.92f, 0.55f);
-                GUI.DrawTexture(new Rect(x, y, 74, 2), _pixel);
-                GUI.DrawTexture(new Rect(x, y + 20, 74, 2), _pixel);
-                GUI.DrawTexture(new Rect(x, y, 2, 22), _pixel);
-                GUI.DrawTexture(new Rect(x + 72, y, 2, 22), _pixel);
-                GUI.color = previous;
+                Fill(button, ToColor(JobIcons.Background(visual)));
+            }
+            Color previous = GUI.color;
+            GUI.color = ToColor(JobIcons.Foreground(visual));
+            GUI.DrawTexture(ToRect(JobIcons.IconRect(slot)), JobIconTexture(job));
+            GUI.color = previous;
+
+            if (visual == JobButtonState.Selected)
+            {
+                Color edge = new Color(1f, 0.92f, 0.55f);
+                Fill(new Rect(button.x, button.y, button.width, 2), edge);
+                Fill(new Rect(button.x, button.yMax - 2, button.width, 2), edge);
+                Fill(new Rect(button.x, button.y, 2, button.height), edge);
+                Fill(new Rect(button.xMax - 2, button.y, 2, button.height), edge);
+            }
+            if (hovered)
+            {
+                _jobTooltip = JobIcons.Tooltip(s, job);
             }
         }
 
+        bool LogCovers(Vector2 mouse)
+        {
+            if (!_logOpen)
+            {
+                return false;
+            }
+            float w = Mathf.Min(760f, Screen.width - 32f);
+            float h = 230f;
+            return new Rect(16f, Screen.height - 46f - 12f - h, w, h).Contains(mouse);
+        }
 
-        GUIStyle _logStyle;
         GUIStyle _selectedJob;
         Texture2D _selectedJobTex;
 
@@ -470,14 +734,21 @@ namespace HardWinterCamp.Presentation
             _selectedJob.fontStyle = FontStyle.Bold;
         }
 
-        void DrawLog(GameState state)
+        void DrawLogDrawer(GameState state, float bottomBarTop)
         {
-            float y = 510;
-            GUI.Box(new Rect(16, y, Screen.width - 32, Screen.height - y - 66), "Camp log");
-            Rect view = new Rect(28, y + 24, Screen.width - 56, Screen.height - y - 96);
+            float w = Mathf.Min(760f, Screen.width - 32f);
+            float h = 230f;
+            float x = 16f;
+            float y = bottomBarTop - 12f - h;
+            Fill(new Rect(x, y, w, h), new Color(0.06f, 0.08f, 0.11f, 0.97f));
+            Fill(new Rect(x, y, w, 1), new Color(0.92f, 0.72f, 0.38f, 0.6f));
+            int size = GUI.skin.label.fontSize;
+            GUI.skin.label.fontSize = 14;
+            DrawTinted(new Rect(x + 12, y + 6, 200, 20), "CAMP LOG", new Color(0.92f, 0.72f, 0.38f));
+
+            Rect view = new Rect(x + 12, y + 30, w - 24, h - 40);
             const float lineH = 20f;
-            const float logPad = 6f;
-            int visible = Mathf.Max(1, Mathf.FloorToInt((view.height - logPad * 2f) / lineH));
+            int visible = Mathf.Max(1, Mathf.FloorToInt(view.height / lineH));
             int maxStart = Mathf.Max(0, state.Log.Count - visible);
             string lastLine = state.Log.Count > 0 ? state.Log[state.Log.Count - 1] : null;
             bool logChanged = _logSeenSim != _sim || state.Log.Count != _logSeenCount || lastLine != _logSeenLast;
@@ -488,32 +759,53 @@ namespace HardWinterCamp.Presentation
                 _logSeenCount = state.Log.Count;
                 _logSeenLast = lastLine;
             }
-            if (_logStart > maxStart)
-            {
-                _logStart = maxStart;
-            }
-            if (_logStart < 0)
-            {
-                _logStart = 0;
-            }
+            _logStart = Mathf.Clamp(_logStart, 0, maxStart);
 
             Event e = Event.current;
             if (e.type == EventType.ScrollWheel && view.Contains(e.mousePosition))
             {
                 _logStart += e.delta.y > 0f ? 1 : -1;
-                if (_logStart > maxStart) _logStart = maxStart;
-                if (_logStart < 0) _logStart = 0;
+                _logStart = Mathf.Clamp(_logStart, 0, maxStart);
                 e.Use();
             }
 
             int endLine = Mathf.Min(state.Log.Count, _logStart + visible);
             for (int i = _logStart; i < endLine; i++)
             {
-                float ly = view.y + logPad + (i - _logStart) * lineH;
-                GUI.Label(new Rect(view.x + 4, ly, view.width - 28, lineH), state.Log[i]);
+                float ly = view.y + (i - _logStart) * lineH;
+                bool newest = i == state.Log.Count - 1;
+                DrawTinted(new Rect(view.x, ly, view.width, lineH), state.Log[i], newest ? Color.white : new Color(0.74f, 0.77f, 0.82f));
             }
+            if (maxStart > 0)
+            {
+                DrawTinted(new Rect(x + w - 150, y + 6, 140, 20), "Scroll for older", new Color(0.55f, 0.58f, 0.64f));
+            }
+            GUI.skin.label.fontSize = size;
         }
 
+        void DrawTooltip()
+        {
+            if (Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+            string tip = !string.IsNullOrEmpty(_jobTooltip) ? _jobTooltip : GUI.tooltip;
+            if (string.IsNullOrEmpty(tip))
+            {
+                return;
+            }
+            Vector2 m = Event.current.mousePosition;
+            Rect box = ToRect(JobIcons.TooltipRect(tip, m.x, m.y, Screen.width, Screen.height));
+            Fill(box, new Color(0.04f, 0.05f, 0.07f, 0.97f));
+            int size = GUI.skin.label.fontSize;
+            GUI.skin.label.fontSize = 14;
+            string[] lines = tip.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                GUI.Label(new Rect(box.x + 10, box.y + 4 + i * 22, box.width - 16, 22), lines[i]);
+            }
+            GUI.skin.label.fontSize = size;
+        }
 
         void DrawSceneTags()
         {
@@ -578,9 +870,9 @@ namespace HardWinterCamp.Presentation
         void DrawEvent(GameState state)
         {
             // Sit over the assignments panel so the camp, storm, and gate stay visible.
-            float w = 596;
+            float w = Mathf.Max(_panelW, 520f);
             float h = 390;
-            float x = 668;
+            float x = Screen.width - 16f - w;
             float y = (Screen.height - h) * 0.5f;
             Color previousDim = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.18f);
@@ -906,18 +1198,16 @@ namespace HardWinterCamp.Presentation
         }
 
 
-        void DrawForecast(GameState state)
+        void DrawForecast(GameState state, float x, float y)
         {
             if (state.Phase != DayPhase.Planning)
             {
                 return;
             }
             NightForecast f = _sim.ForecastTonight();
-            float x = 28;
-            float y = 42;
             if (f.StormToday)
             {
-                DrawTinted(new Rect(x, y, 760, 26), "Tonight depends on the storm choice. Shelter, work through, or scout only.", new Color(1f, 0.78f, 0.35f));
+                DrawTinted(new Rect(x, y, 620, 26), "Tonight depends on the storm choice.", new Color(1f, 0.78f, 0.35f));
                 return;
             }
             if (!f.Ready)
@@ -981,28 +1271,32 @@ namespace HardWinterCamp.Presentation
             return min == max ? min.ToString() : min + "-" + max;
         }
 
-        void DrawSurvivorBadges(Survivor s, float x, float y)
+        void DrawSurvivorBadges(Survivor s, float x, float y, float w)
         {
+            TextAnchor align = GUI.skin.label.alignment;
+            int size = GUI.skin.label.fontSize;
+            GUI.skin.label.alignment = TextAnchor.MiddleRight;
+            GUI.skin.label.fontSize = 14;
             if (!s.Alive)
             {
-                DrawBadge(new Rect(x, y, 58, 20), "DEAD", new Color(0.45f, 0.45f, 0.48f));
-                return;
+                DrawTinted(new Rect(x, y, w, 22f), "dead", new Color(0.55f, 0.56f, 0.60f));
             }
-            DrawBadge(new Rect(x, y, 62, 20), "HP " + s.Health, s.Health < 40 ? new Color(0.85f, 0.32f, 0.28f) : new Color(0.28f, 0.42f, 0.36f));
-            float bx = x + 68;
-            if (s.Sick)
+            else if (s.ForcedRestToday)
             {
-                DrawBadge(new Rect(bx, y, 52, 20), "SICK", new Color(0.82f, 0.42f, 0.18f));
-                bx += 58;
+                GUI.skin.label.fontSize = 13;
+                DrawTinted(new Rect(x, y, w, 22f), "must rest", new Color(1f, 0.48f, 0.40f));
             }
-            if (s.ForcedRestToday)
+            else if (s.Sick)
             {
-                DrawBadge(new Rect(bx, y, 92, 20), "MUST REST", new Color(0.78f, 0.28f, 0.24f));
+                DrawTinted(new Rect(x, y, w, 22f), "sick " + s.Health, new Color(1f, 0.62f, 0.32f));
             }
-            else if (s.Health < 40)
+            else
             {
-                DrawBadge(new Rect(bx, y, 70, 20), "LOW HP", new Color(0.78f, 0.28f, 0.24f));
+                Color hp = s.Health < 40 ? new Color(1f, 0.48f, 0.40f) : new Color(0.66f, 0.72f, 0.78f);
+                DrawTinted(new Rect(x, y, w, 22f), s.Health + " hp", hp);
             }
+            GUI.skin.label.alignment = align;
+            GUI.skin.label.fontSize = size;
         }
 
         void DrawBadge(Rect rect, string text, Color fill)
