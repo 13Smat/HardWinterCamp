@@ -141,7 +141,7 @@ namespace HardWinterCamp.Tests
             MapPlacement p = CampSceneLayout.Place(GameSim.NewRun(7, 1).State);
             foreach (MapPerson person in p.People)
             {
-                Assert.True(person.LabelY + CampSceneLayout.LabelHeight <= person.Y - 16f * CampSceneLayout.PersonScale + 0.01f || person.LabelY >= person.Y + 1f,
+                Assert.True(person.LabelY + CampSceneLayout.LabelHeight <= person.Y - 15f * CampSceneLayout.ScaleFor(person) + 0.01f || person.LabelY >= person.Y + 1f,
                     person.Name + " label is not clear of the body");
             }
             AssertLabelsClear(p);

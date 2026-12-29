@@ -118,8 +118,8 @@ namespace HardWinterCamp.Tests
         }
         static bool LabelHitsBody(MapPerson label, MapPerson body)
         {
-            float bx0 = body.X - 7f, bx1 = body.X + 7f, by0 = body.Y - 17f, by1 = body.Y + 1f;
-            if (body.Pose == MapPose.Sleep) { bx0 = body.X - 13f; bx1 = body.X + 9f; by0 = body.Y - 8f; }
+            float bx0, by0, bx1, by1;
+            CampSceneLayout.BodyBox(body, out bx0, out by0, out bx1, out by1);
             return label.LabelX < bx1 && bx0 < label.LabelX + label.LabelW
                 && label.LabelY < by1 && by0 < label.LabelY + CampSceneLayout.LabelHeight;
         }
@@ -172,6 +172,39 @@ namespace HardWinterCamp.Tests
             Assert.False(inGate, "sick patient stands in the gate");
             Assert.True(mara.Y >= 156f && mara.Y <= 190f);
             Assert.True(mara.X < 140f || mara.X > 180f || mara.Y < 156f);
+        }
+        [Fact]
+        public void Five_survivors_with_joiners_and_child_keep_tags_snug_above_heads()
+        {
+            GameSim sim = GameSim.NewRun(12, 1);
+            sim.ForceStoryBeat("act1_elias");
+            sim.ChooseStory("elias_join");
+            sim.ForceStoryBeat("act2_nora");
+            sim.ChooseStory("nora_join");
+            Assert.Equal(5, sim.State.Survivors.Count);
+
+            // Replicate the crowded-forage case from camp-five.png (David wood, Clara/Milo/Elias food, Nora sick rest)
+            sim.Assign(1, Job.Wood);
+            sim.Assign(2, Job.Food);
+            sim.Assign(3, Job.Food);
+            sim.Assign(4, Job.Food);
+            sim.Assign(5, Job.Rest);
+
+            MapPlacement p = CampSceneLayout.Place(sim.State);
+            Assert.Equal(5, p.People.Count);
+            AssertLabelsClearOfBodies(p);
+            AssertNoOverlap(p);
+
+            foreach (MapPerson person in p.People)
+            {
+                float tagCx = person.LabelX + person.LabelW * 0.5f;
+                float tagCy = person.LabelY + CampSceneLayout.LabelHeight * 0.5f;
+                float headY = person.Y - 15f * CampSceneLayout.ScaleFor(person);
+                float dx = System.Math.Abs(tagCx - person.X);
+                float dy = System.Math.Abs(tagCy - headY);
+                Assert.True(dx <= 26f, person.Name + " tag drifted horizontally: dx=" + dx);
+                Assert.True(dy <= 24f, person.Name + " tag drifted vertically: dy=" + dy);
+            }
         }
     }
 }

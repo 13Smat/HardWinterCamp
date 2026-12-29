@@ -162,12 +162,12 @@ namespace HardWinterCamp.Presentation
             }
             if (strangers)
             {
-                DrawTag(new Rect(originX + 124 * Scale, originY + 144 * Scale, 72 * Scale, 16), "TRAVELERS");
+                DrawTag(new Rect(originX + 132 * Scale, originY + 159 * Scale, 56 * Scale, CampSceneLayout.LabelHeight * Scale), "TRAVELERS");
             }
             else if (storyVisitor)
             {
                 string vname = state.PendingStoryId == "act1_elias" ? "ELIAS" : "NORA";
-                DrawTag(new Rect(originX + 132 * Scale, originY + 144 * Scale, 56 * Scale, 16), vname);
+                DrawTag(new Rect(originX + 140 * Scale, originY + 159 * Scale, 40 * Scale, CampSceneLayout.LabelHeight * Scale), vname);
             }
 
             if (state.TodayStorm || (state.Phase == DayPhase.AwaitingEvent && state.PendingEvent == EventKind.Storm))

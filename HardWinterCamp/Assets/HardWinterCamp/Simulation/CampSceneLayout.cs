@@ -44,26 +44,32 @@ namespace HardWinterCamp.Simulation
 
     /// <summary>
     /// Places survivors on the camp scene without overlapping bodies or name tags.
-    /// Scene coordinates are in scene pixels (320 x 210), drawn at 2x.
+    /// Scene coordinates are in scene pixels (320 x 210), drawn scaled to fit the window.
     /// </summary>
     public static class CampSceneLayout
     {
         public const int SceneWidth = 320;
         public const int SceneHeight = 210;
-        public const float LabelHeight = 9f;
+        public const float LabelHeight = 8f;
         /// <summary>People are drawn this much larger than the original sprites.</summary>
         public const float PersonScale = 1.4f;
+        public const float ChildScaleRatio = 0.72f;
 
-        static readonly float[,] WoodSlots = { { 30, 92 }, { 58, 104 }, { 34, 122 }, { 64, 132 }, { 20, 110 }, { 50, 84 } };
-        static readonly float[,] FoodSlots = { { 290, 92 }, { 262, 104 }, { 288, 122 }, { 256, 132 }, { 300, 110 }, { 270, 84 } };
-        static readonly float[,] ScoutSlots = { { 132, 50 }, { 190, 50 }, { 160, 62 }, { 118, 62 }, { 204, 62 }, { 160, 40 } };
+        static readonly float[,] WoodSlots = { { 34, 90 }, { 68, 100 }, { 30, 124 }, { 70, 134 }, { 50, 74 }, { 22, 152 } };
+        static readonly float[,] FoodSlots = { { 290, 82 }, { 252, 92 }, { 292, 118 }, { 268, 132 }, { 296, 154 }, { 268, 66 } };
+        static readonly float[,] ScoutSlots = { { 126, 52 }, { 194, 52 }, { 160, 68 }, { 112, 68 }, { 208, 68 }, { 160, 46 } };
         // Spaced for the larger figures (PersonScale) so neighbours do not overlap.
-        static readonly float[,] FireSlots = { { 124, 120 }, { 196, 120 }, { 120, 90 }, { 200, 90 }, { 160, 148 }, { 160, 70 } };
+        static readonly float[,] FireSlots = { { 122, 120 }, { 198, 120 }, { 118, 88 }, { 202, 88 }, { 160, 148 }, { 160, 72 } };
         static readonly float[,] IdleSlots = { { 104, 100 }, { 216, 100 }, { 88, 132 }, { 232, 132 }, { 118, 150 }, { 202, 150 } };
         static readonly float[,] RestSlots = { { 90, 190 }, { 230, 190 }, { 64, 190 }, { 256, 190 }, { 112, 191 }, { 208, 191 } };
         // Beside the sick tent (scene 140..180, 156..172), clear of the gate at 140..180, 190+.
         static readonly float[,] SickSlots = { { 126, 176 }, { 196, 176 }, { 112, 184 }, { 210, 184 }, { 126, 162 }, { 196, 162 } };
         static readonly float[,] GraveSlots = { { 20, 190 }, { 32, 190 }, { 44, 190 }, { 288, 190 }, { 300, 190 }, { 276, 190 } };
+
+        public static float ScaleFor(MapPerson p)
+        {
+            return p != null && p.IsChild ? PersonScale * ChildScaleRatio : PersonScale;
+        }
 
         public static MapPlacement Place(GameState state)
         {
@@ -87,6 +93,7 @@ namespace HardWinterCamp.Simulation
                 int slot = 0;
                 used.TryGetValue(pose, out slot);
                 used[pose] = slot + 1;
+
                 float[,] slots = SlotsFor(pose);
                 if (slot >= slots.GetLength(0))
                 {
@@ -103,9 +110,9 @@ namespace HardWinterCamp.Simulation
                     Sick = s.Sick,
                     IsChild = s.IsChild
                 };
-                person.LabelW = first.Length * 5f + 6f;
+                person.LabelW = first.Length * 4.6f + 6f;
                 person.LabelX = person.X - person.LabelW * 0.5f;
-                person.LabelY = person.Y + 2f;
+                person.LabelY = person.Y - 15f * ScaleFor(person) - LabelHeight - 1f;
                 result.People.Add(person);
             }
             ResolveLabels(result.People);
@@ -114,14 +121,8 @@ namespace HardWinterCamp.Simulation
 
         public static MapPose PoseFor(Survivor s)
         {
-            if (s.ForcedRestToday)
-            {
-                return MapPose.SickTent;
-            }
-            if (s.Sick && (s.Job == Job.Rest || s.Job == Job.Unassigned))
-            {
-                return MapPose.SickTent;
-            }
+            if (s.ForcedRestToday) return MapPose.SickTent;
+            if (s.Sick && (s.Job == Job.Rest || s.Job == Job.Unassigned)) return MapPose.SickTent;
             switch (s.Job)
             {
                 case Job.Wood: return MapPose.Chop;
@@ -160,9 +161,7 @@ namespace HardWinterCamp.Simulation
             return 3;
         }
 
-
         // Cabins, smokehouse, sick tent, lookout, woodpile, and food crates.
-        // The palisade is left out: sleepers' names are meant to sit on the fence.
         static readonly float[,] Buildings =
         {
             { 68, 148, 46, 34 },
@@ -174,9 +173,10 @@ namespace HardWinterCamp.Simulation
             { 260, 130, 22, 22 }
         };
 
-        /// <summary>Last resort when the usual spots are taken: nearest clear spot on a small grid.</summary>
         static void SearchNearby(MapPerson p, List<MapPerson> people, List<MapPerson> placed, ref float bestX, ref float bestY)
         {
+            float ps = ScaleFor(p);
+            float headY = p.Pose == MapPose.Sleep ? p.Y - 7f * ps : p.Y - 15f * ps;
             float best = float.MaxValue;
             for (float y = 1f; y <= SceneHeight - LabelHeight - 1f; y += 2f)
             {
@@ -184,7 +184,7 @@ namespace HardWinterCamp.Simulation
                 {
                     if (HitsAnything(p, x, y, people, placed)) continue;
                     float dx = (x + p.LabelW * 0.5f) - p.X;
-                    float dy = (y + LabelHeight * 0.5f) - (p.Y - 8f);
+                    float dy = (y + LabelHeight * 0.5f) - (headY - LabelHeight * 0.5f - 1f);
                     float dist = dx * dx + dy * dy;
                     if (dist < best)
                     {
@@ -210,20 +210,9 @@ namespace HardWinterCamp.Simulation
             }
         }
 
-        // Fixed scene tags drawn by the controller, in scene pixels: x, y, w, h.
-        static readonly float[,] ZoneTags =
-        {
-            { 6, 128, 24, 8 },
-            { 282, 128, 25, 8 },
-            { 176, 8, 31, 8 },
-            { 146, 72, 21, 8 },
-            { 184, 160, 20, 8 }
-        };
-
         /// <summary>
-        /// Places every name tag so it covers neither another tag, a person's body,
-        /// nor a zone tag. Candidates are tried nearest-first around the person:
-        /// below, above, then to either side.
+        /// Places every name tag tightly above its person's head (or directly below for sleepers),
+        /// avoiding bodies, other tags, and buildings without drifting far away.
         /// </summary>
         static void ResolveLabels(List<MapPerson> people)
         {
@@ -232,9 +221,11 @@ namespace HardWinterCamp.Simulation
             order.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
             foreach (MapPerson p in order)
             {
+                float ps = ScaleFor(p);
+                float headTop = p.Pose == MapPose.Sleep ? p.Y - 7f * ps : p.Y - 15f * ps;
                 float bestScore = float.MaxValue;
                 float bestX = p.X - p.LabelW * 0.5f;
-                float bestY = p.Y + 2f;
+                float bestY = headTop - LabelHeight - 1.5f;
                 foreach (float[] c in Candidates(p))
                 {
                     float x = c[0];
@@ -247,13 +238,9 @@ namespace HardWinterCamp.Simulation
                     {
                         continue;
                     }
-                    float score = c[2];
-                    if (score < bestScore)
-                    {
-                        bestScore = score;
-                        bestX = x;
-                        bestY = y;
-                    }
+                    bestScore = c[2];
+                    bestX = x;
+                    bestY = y;
                     break;
                 }
                 if (bestScore == float.MaxValue)
@@ -269,36 +256,42 @@ namespace HardWinterCamp.Simulation
         static List<float[]> Candidates(MapPerson p)
         {
             var list = new List<float[]>();
+            float ps = ScaleFor(p);
             float cx = p.X - p.LabelW * 0.5f;
-            float bodyTop = p.Pose == MapPose.Sleep ? p.Y - 8f * PersonScale : p.Y - 16f * PersonScale;
-            float half = (p.Pose == MapPose.Sleep ? 13f : 8f) * PersonScale;
-            // Above the head first: names sit clear of cabins and the fence below.
-            for (int i = 0; i < 3; i++)
-            {
-                float y = bodyTop - LabelHeight - 1f - i * (LabelHeight + 1f);
-                list.Add(new[] { cx, y, i * 2f });
-                list.Add(new[] { cx - 12f, y, i * 2f + 1f });
-                list.Add(new[] { cx + 12f, y, i * 2f + 1f });
-            }
-            // then below, stepping down
-            for (int i = 0; i < 4; i++)
-            {
-                list.Add(new[] { cx, p.Y + 2f + i * (LabelHeight + 1f), 7f + i * 2f });
-                list.Add(new[] { cx - 10f, p.Y + 2f + i * (LabelHeight + 1f), 8f + i * 2f });
-                list.Add(new[] { cx + 10f, p.Y + 2f + i * (LabelHeight + 1f), 8f + i * 2f });
-            }
-            // sides, vertically centered on the body
-            float sideY = (bodyTop + p.Y) * 0.5f - LabelHeight * 0.5f;
-            list.Add(new[] { p.X - half - 1f - p.LabelW, sideY, 5f });
-            list.Add(new[] { p.X + half + 1f, sideY, 5f });
-            list.Add(new[] { p.X - half - 1f - p.LabelW, sideY - LabelHeight - 1f, 6f });
-            list.Add(new[] { p.X + half + 1f, sideY - LabelHeight - 1f, 6f });
-            list.Add(new[] { p.X - half - 1f - p.LabelW, sideY + LabelHeight + 1f, 6f });
-            list.Add(new[] { p.X + half + 1f, sideY + LabelHeight + 1f, 6f });
+            float headTop = p.Pose == MapPose.Sleep ? p.Y - 7f * ps : p.Y - 15f * ps;
+            float half = (p.Pose == MapPose.Sleep ? 12f : 6.5f) * ps;
+
+            // 1. Snug right above the head (preferred)
+            float y0 = headTop - LabelHeight - 1.5f;
+            list.Add(new[] { cx, y0, 0f });
+            list.Add(new[] { cx - 5f, y0, 0.8f });
+            list.Add(new[] { cx + 5f, y0, 0.8f });
+            list.Add(new[] { cx - 10f, y0, 1.6f });
+            list.Add(new[] { cx + 10f, y0, 1.6f });
+
+            // 2. Slightly higher above head (only 1 step)
+            float y1 = y0 - LabelHeight - 1f;
+            list.Add(new[] { cx, y1, 3.0f });
+            list.Add(new[] { cx - 6f, y1, 3.6f });
+            list.Add(new[] { cx + 6f, y1, 3.6f });
+
+            // 3. Immediately beside head/shoulders
+            float sideY = headTop + 1f;
+            list.Add(new[] { p.X - half - 1.5f - p.LabelW, sideY, 2.5f });
+            list.Add(new[] { p.X + half + 1.5f, sideY, 2.5f });
+            float midY = (headTop + p.Y) * 0.5f - LabelHeight * 0.5f;
+            list.Add(new[] { p.X - half - 1.5f - p.LabelW, midY, 3.5f });
+            list.Add(new[] { p.X + half + 1.5f, midY, 3.5f });
+
+            // 4. Directly below feet
+            float b0 = p.Y + 1.5f;
+            list.Add(new[] { cx, b0, 4.0f });
+            list.Add(new[] { cx - 6f, b0, 4.8f });
+            list.Add(new[] { cx + 6f, b0, 4.8f });
+
             if (p.Pose == MapPose.Sleep)
             {
-                // Sleepers lie in front of the cabins, so a tag above them lands on the roof.
-                // Prefer the open snow below, toward the fence.
+                // Sleepers lie in front of the cabins, so below their feet on the snow/fence is cleanest.
                 for (int i = 0; i < list.Count; i++)
                 {
                     bool below = list[i][1] >= p.Y + 1f;
@@ -331,15 +324,6 @@ namespace HardWinterCamp.Simulation
                     return true;
                 }
             }
-            for (int i = 0; i < ZoneTags.GetLength(0); i++)
-            {
-                float tx = ZoneTags[i, 0];
-                float ty = ZoneTags[i, 1];
-                if (x < tx + ZoneTags[i, 2] && tx < x1 && y < ty + ZoneTags[i, 3] && ty < y1)
-                {
-                    return true;
-                }
-            }
             for (int i = 0; i < Buildings.GetLength(0); i++)
             {
                 float bx = Buildings[i, 0];
@@ -352,22 +336,23 @@ namespace HardWinterCamp.Simulation
             return false;
         }
 
-        /// <summary>Scene-pixel box covered by a drawn person, including the larger figure scale.</summary>
+        /// <summary>Scene-pixel box covered by a drawn person, matching adult and child scales.</summary>
         public static void BodyBox(MapPerson b, out float x0, out float y0, out float x1, out float y1)
         {
+            float ps = ScaleFor(b);
             if (b.Pose == MapPose.Sleep)
             {
-                x0 = b.X - 13f * PersonScale;
-                x1 = b.X + 9f * PersonScale;
-                y0 = b.Y - 8f * PersonScale;
+                x0 = b.X - 12f * ps;
+                x1 = b.X + 8f * ps;
+                y0 = b.Y - 7f * ps;
             }
             else
             {
-                x0 = b.X - 7f * PersonScale;
-                x1 = b.X + 7f * PersonScale;
-                y0 = b.Y - 17f * PersonScale;
+                x0 = b.X - 6f * ps;
+                x1 = b.X + 6f * ps;
+                y0 = b.Y - 15.5f * ps;
             }
-            y1 = b.Y + 1f;
+            y1 = b.Y + 0.5f;
         }
 
         static string FirstName(string name)
