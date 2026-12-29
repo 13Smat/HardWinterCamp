@@ -33,6 +33,7 @@ namespace HardWinterCamp.Simulation
             }
 
             int eaters = st.LivingCount();
+            sim.SetRations(st.Food < eaters ? RationLevel.Short : RationLevel.Full);
             bool needHeat = st.Warmth < 58 && st.Wood >= 3;
             bool needWood = st.Wood < 6;
             bool needFood = st.Food < eaters * 2 + 2;
@@ -156,7 +157,9 @@ namespace HardWinterCamp.Simulation
             string[] preferred =
             {
                 "milo_radio", "fix_radio",
+                "milo_porch_watch", "milo_walk_gate",
                 "elias_join", "elias_helped",
+                "milo_hold_lantern", "couple_make_peace", "couple_burn_tea",
                 "pry_floor", "leave_pantry",
                 "signal_fire", "ridge_crate",
                 "nora_join", "nora_trade",
@@ -231,7 +234,12 @@ namespace HardWinterCamp.Simulation
     {
         readonly SensiblePolicy _base = new SensiblePolicy();
         public string Name { get { return "hardliner"; } }
-        public void Assign(GameSim sim) { _base.Assign(sim); }
+        public void Assign(GameSim sim)
+        {
+            _base.Assign(sim);
+            int eaters = sim.State.LivingCount();
+            sim.SetRations(sim.State.Food <= eaters + 1 ? RationLevel.Short : RationLevel.Full);
+        }
         public EventChoice Choose(GameSim sim)
         {
             if (sim.State.PendingEvent == EventKind.Strangers) return EventChoice.StrangersTurnAway;
@@ -242,10 +250,10 @@ namespace HardWinterCamp.Simulation
             IReadOnlyList<StoryOptionDef> opts = sim.AvailableStoryOptions();
             string[] preferred =
             {
-                "strip_radio", "tell_milo_sleep", "elias_refused", "push_harder",
+                "strip_radio", "milo_stay_inside", "tell_milo_sleep", "elias_refused", "push_harder",
                 "skip_birthday", "milo_crawl", "come_down_early", "conserve_signal",
-                "patch_with_bunks", "nora_refused", "scold_milo", "debt_ration",
-                "turn_in_early", "padlock_larder", "final_burn"
+                "patch_with_bunks", "nora_refused", "scold_milo", "milo_back_bunk", "debt_ration",
+                "turn_in_early", "padlock_larder", "final_burn", "couple_keep_distance"
             };
             for (int p = 0; p < preferred.Length; p++)
             {
@@ -269,7 +277,8 @@ namespace HardWinterCamp.Simulation
             IReadOnlyList<StoryOptionDef> opts = sim.AvailableStoryOptions();
             string[] preferred =
             {
-                "milo_radio", "teach_milo_watch", "elias_helped", "split_burden",
+                "milo_radio", "milo_walk_gate", "teach_milo_watch", "elias_helped", "split_burden",
+                "milo_hold_lantern", "couple_burn_tea", "couple_make_peace",
                 "save_peaches_note", "pry_floor", "blaze_own_trail", "ridge_crate",
                 "rebuild_flue", "nora_trade", "praise_milo", "debt_haul",
                 "apologize_openly", "milo_keeps_key", "final_burn"

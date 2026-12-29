@@ -824,12 +824,13 @@ namespace HardWinterCamp.Simulation
                     if (!s.Alive) continue;
                     if (s.IsChild)
                     {
-                        s.Morale = Clamp(s.Morale - 3, 0, 100);
-                        s.Health = Clamp(s.Health - 2, 0, 100);
+                        s.Morale = Clamp(s.Morale - 5, 0, 100);
+                        s.Health = Clamp(s.Health - 3, 0, 100);
                     }
                     else
                     {
-                        s.Morale = Clamp(s.Morale - 2, 0, 100);
+                        s.Morale = Clamp(s.Morale - 3, 0, 100);
+                        s.Health = Clamp(s.Health - 1, 0, 100);
                     }
                 }
                 AddLog("Short rations tonight—the bowls come up light.");

@@ -414,34 +414,61 @@ namespace HardWinterCamp.Simulation
 
             if (ctx.UnfedCount == 0 && ctx.Rations == RationLevel.Meager)
             {
+                bool miloAlive = HasLivingName(state, "Milo");
+                bool dadAlive = HasLivingName(state, "David");
                 string[] rLines = author == "Milo"
-                    ? new[]
-                    {
-                        "My soup bowl only covered the bottom tonight, and I tried not to stare at the pot while Dad slid me his crust.",
-                        "Everyone got a half-cup of thin broth on meager rations; my stomach kept talking after the lantern went out."
-                    }
-                    : author == "David"
+                    ? (dadAlive
                         ? new[]
                         {
-                            "Put the camp on meager rations tonight to stretch the shelf. Watching Milo scrape a thin bowl is worse than the cold.",
-                            "Watered the stew down to stretch another day out of the pantry; nobody complained aloud, which somehow felt heavier."
+                            "My soup bowl only covered the bottom tonight, and I tried not to stare at the pot while Dad slid me his crust.",
+                            "Everyone got a half-cup of thin broth on meager rations; my stomach kept talking after the lantern went out."
                         }
                         : new[]
                         {
-                            "We cut down to meager rations tonight—thin broth and a split biscuit, and Milo went to his bunk too quiet.",
-                            "Stretching the larder on meager bowls buys us time on paper, though I can see the cost around Milo's eyes."
-                        };
+                            "Everyone got a half-cup of thin broth on meager rations; my stomach kept talking after the lantern went out.",
+                            "My soup bowl barely covered the tin bottom tonight, so I drank hot snow water until I fell asleep."
+                        })
+                    : author == "David"
+                        ? (miloAlive
+                            ? new[]
+                            {
+                                "Put the camp on meager rations tonight to stretch the shelf. Watching Milo scrape a thin bowl is worse than the cold.",
+                                "Watered the stew down to stretch another day out of the pantry; nobody complained aloud, which somehow felt heavier."
+                            }
+                            : new[]
+                            {
+                                "Watered the stew down to stretch another day out of the pantry; nobody complained aloud, which somehow felt heavier.",
+                                "Put the camp on meager rations tonight to guard the last shelf; every spoonful tasted mostly of melted snow."
+                            })
+                        : (miloAlive
+                            ? new[]
+                            {
+                                "We cut down to meager rations tonight—thin broth and a split biscuit, and Milo went to his bunk too quiet.",
+                                "Stretching the larder on meager bowls buys us time on paper, though I can see the cost around Milo's eyes."
+                            }
+                            : new[]
+                            {
+                                "We cut down to meager rations tonight—thin broth and a split biscuit, buying another day at a sharp cost.",
+                                "Stretching the larder on meager bowls keeps the ledger alive, though everyone turned in hollow and quiet."
+                            });
                 return PickUnused(rLines, pick, used);
             }
 
             if (ctx.UnfedCount == 0 && ctx.Rations == RationLevel.Short)
             {
+                bool momAlive = HasLivingName(state, "Clara");
                 string[] sLines = author == "Milo"
-                    ? new[]
-                    {
-                        "Supper was on short rations tonight, so we ate slow and drank extra pine tea to fill the corners.",
-                        "Mom ladled short bowls to save the tins for later, and nobody asked for seconds."
-                    }
+                    ? (momAlive
+                        ? new[]
+                        {
+                            "Supper was on short rations tonight, so we ate slow and drank extra pine tea to fill the corners.",
+                            "Mom ladled short bowls to save the tins for later, and nobody asked for seconds."
+                        }
+                        : new[]
+                        {
+                            "Supper was on short rations tonight, so we ate slow and drank extra pine tea to fill the corners.",
+                            "We ladled short bowls to save the tins for later, and nobody asked for seconds."
+                        })
                     : author == "David"
                         ? new[]
                         {

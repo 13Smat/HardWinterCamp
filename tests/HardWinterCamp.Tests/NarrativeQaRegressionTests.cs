@@ -96,5 +96,49 @@ namespace HardWinterCamp.Tests
             Assert.Equal("Clara", entry.Author);
             Assert.DoesNotContain("Clara", entry.Body);
         }
+
+        [Fact]
+        public void RationJournalLinesNeverMentionDeadFamilyMembers()
+        {
+            GameSim sim = GameSim.NewRun(14, 1);
+            sim.State.Find(3).Alive = false; // Milo dead
+
+            var ctx = new DayJournalContext { Day = 2, Rations = RationLevel.Meager };
+            JournalEntry davidEntry = JournalGenerator.WriteNight(sim.State, ctx);
+            Assert.DoesNotContain("Milo", davidEntry.Body);
+
+            var ctx2 = new DayJournalContext { Day = 1, Rations = RationLevel.Meager };
+            JournalEntry claraEntry = JournalGenerator.WriteNight(sim.State, ctx2);
+            Assert.DoesNotContain("Milo", claraEntry.Body);
+
+            // David and Clara dead, Milo writes on short/meager rations
+            sim.State.Find(1).Alive = false;
+            sim.State.Find(2).Alive = false;
+            sim.State.Find(3).Alive = true;
+            JournalEntry miloMeager = JournalGenerator.WriteNight(sim.State, new DayJournalContext { Day = 3, Rations = RationLevel.Meager });
+            Assert.DoesNotContain("Dad", miloMeager.Body);
+            Assert.DoesNotContain("Mom", miloMeager.Body);
+
+            JournalEntry miloShort = JournalGenerator.WriteNight(sim.State, new DayJournalContext { Day = 6, Rations = RationLevel.Short });
+            Assert.DoesNotContain("Mom", miloShort.Body);
+            Assert.DoesNotContain("Dad", miloShort.Body);
+        }
+
+        [Fact]
+        public void ExpeditionReportsHaveCleanProseWithoutDoubleSpacesOrPlaceholders()
+        {
+            foreach (ExpeditionSiteDef def in ExpeditionCatalog.Sites)
+            {
+                for (int seed = 1; seed <= 25; seed++)
+                {
+                    GameSim sim = GameSim.NewRun(seed, 1);
+                    sim.State.Day = 12;
+                    ExpeditionResult res = ExpeditionCatalog.Resolve(def.Id, sim.State.Survivors[0], sim.State, new SeededRng((uint)(seed * 41 + (int)def.Id)), false);
+                    Assert.DoesNotContain("  ", res.ReportText);
+                    Assert.DoesNotContain("{", res.ReportText);
+                    Assert.True(res.ReportText.EndsWith(".") || res.ReportText.EndsWith("!"), "Missing punctuation: " + res.ReportText);
+                }
+            }
+        }
     }
 }

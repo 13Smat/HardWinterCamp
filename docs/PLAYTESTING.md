@@ -42,10 +42,14 @@ Use `-Run <name>` to address a specific run. Without it, commands use the latest
 - `choose <choice>` answers a random event (`shelter`, `work`, `scout`, `bedrest`, `keepworking`, `rations`, `share`, `turnaway`, `takein`) OR a story scene by option ID (e.g. `milo_radio`, `elias_join`) or 1-based index (`1`, `2`, `3`).
 - `next` advances the Cold Open or dismisses a Night Journal card / Chapter Title Card.
 - `intro [0-3]` starts a new winter on a specific Cold Open card; `skip` skips the Cold Open straight to Day 1.
-- `settings [open|close]` opens or closes the Menu Settings panel (audio & display).
+- `expedition <creek|bus|ranger|lodge|mine>` selects the scouting destination (must be unlocked for the current day).
+- `rations <full|short|meager>` sets the daily ration level.
+- `pause [open|close]` opens or closes the in-game Pause Menu.
+- `textsize <normal|large>` switches the accessibility text size (in-memory during `-hwc-auto`, never writes `PlayerPrefs`).
+- `settings [open|close]` opens or closes the Settings panel (audio, display, text size).
 - `repeat`, `save`, `menu`, `continue`, `restart`, `quit`.
 
-The JSON `run` object exposes full story state for automated testing: `act`, `pendingChapter`, `pendingJournal`, `pendingStoryId`, `familyBond`, `ending`, `storyFlags`, `journalCount`, `journal` (recent entries), `choices` (active random or story options), and per-survivor `morale` and `isChild`.
+The JSON `run` object exposes full story state for automated testing: `act`, `pendingChapter`, `pendingJournal`, `pendingStoryId`, `familyBond`, `paused`, `textSize`, `rations`, `meagerRationDays`, `selectedExpedition`, `unlockedExpeditions`, `lastExpeditionSite`, `lastExpeditionReport`, `ending`, `storyFlags`, `journalCount`, `journal` (recent entries), `choices` (active random or story options), and per-survivor `morale` and `isChild`.
 
 A failed command still writes a screenshot and returns exit code 2, with `ok: false` and an `error` string.
 

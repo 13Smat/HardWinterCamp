@@ -93,8 +93,8 @@ namespace HardWinterCamp.Simulation
 
         public static int FedWarmthLossForDay(int day)
         {
-            if (day >= 14) return 19;
-            if (day >= 7) return 14;
+            if (day >= 14) return 21;
+            if (day >= 7) return 15;
             return FedWarmthLoss;
         }
         public const int ChildRestHeal = 16;
@@ -105,10 +105,10 @@ namespace HardWinterCamp.Simulation
         public const int HeatWoodCost = 1;
         public const int NightWoodNeed = 2;
         public const int FedWarmthLoss = 7;
-        public const int UnfedWarmthLoss = 24;
+        public const int UnfedWarmthLoss = 26;
         public const int ColdThreshold = 40;
-        public const int ColdDamage = 12;
-        public const int FreezeDamage = 24;
+        public const int ColdDamage = 13;
+        public const int FreezeDamage = 26;
         public const int StarveDamage = 20;
         public const int RestHeal = 12;
         public const int SickWorkDamage = 10;

@@ -1271,7 +1271,7 @@ namespace HardWinterCamp.Presentation
                     if (lvl == RationLevel.Full)
                         _jobTooltip = "Full rations (" + cost + " food tonight): Keeps morale steady and heals well.";
                     else if (lvl == RationLevel.Short)
-                        _jobTooltip = "Short rations (" + cost + " food tonight): Saves food. -2 morale (-3 morale, -2 hp for Milo).";
+                        _jobTooltip = "Short rations (" + cost + " food tonight): Saves food. -3 morale/-1 hp adults; Milo -5 morale/-3 hp.";
                     else
                         _jobTooltip = "Meager rations (" + cost + " food tonight): Deep savings. -5 morale/-4 hp adults; Milo suffers -9 morale/-8 hp and -2 Bond.";
                 }
