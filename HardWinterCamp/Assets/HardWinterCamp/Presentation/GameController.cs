@@ -688,6 +688,10 @@ namespace HardWinterCamp.Presentation
         bool _showChoiceEffects;
         bool _confirmRestart;
         bool _day1HintsDismissed;
+        int _dismissedExpeditionDay = -1;
+        int _expeditionToastDay = -1;
+        float _expeditionToastStart = -100f;
+        const float ExpeditionToastSeconds = 14f;
         string _lastModalKey = "";
         float _modalFadeStart = -100f;
         string _saveRecapPath = "";
@@ -1167,20 +1171,41 @@ namespace HardWinterCamp.Presentation
             }
         }
 
+        int FirstScoutIndex(GameState state)
+        {
+            if (state.Phase != DayPhase.Planning) return -1;
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                if (state.Survivors[i].Alive && state.Survivors[i].Job == Job.Scout) return i;
+            }
+            return -1;
+        }
+
+        bool AnyAssignedToday(GameState state)
+        {
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                Survivor s = state.Survivors[i];
+                if (s.Alive && s.Job != Job.Unassigned) return true;
+            }
+            return false;
+        }
+
         void DrawAssignments(GameState state)
         {
             float x = _panelX;
             float y = _layout.ContentTop;
             int size = GUI.skin.label.fontSize;
-            GUI.skin.label.fontSize = 14;
+            GUI.skin.label.fontSize = Fs(14);
             DrawTinted(new Rect(x, y, _panelW, 22), "ASSIGNMENTS", new Color(0.92f, 0.72f, 0.38f));
             GUI.skin.label.fontSize = size;
 
+            int firstScoutIndex = FirstScoutIndex(state);
             Vector2 mouse = GuiMouse();
             for (int i = 0; i < state.Survivors.Count; i++)
             {
                 Survivor s = state.Survivors[i];
-                AssignmentRow r = CampUiLayout.Row(_layout, i);
+                AssignmentRow r = CampUiLayout.Row(_layout, i, firstScoutIndex);
                 Rect rowRect = ToRect(r.Row);
                 if (rowRect.Contains(mouse))
                 {
@@ -1214,17 +1239,87 @@ namespace HardWinterCamp.Presentation
                     }
                 }
                 DrawSurvivorBadges(s, r.Status.X, r.Status.Y, r.Status.W);
+
+                if (i == firstScoutIndex)
+                {
+                    DrawInlineScoutPicker(state, i);
+                }
             }
 
-            float belowRowsY = CampUiLayout.Row(_layout, Math.Max(0, state.Survivors.Count - 1)).Row.Bottom + 10f;
+            int lastIdx = Math.Max(0, state.Survivors.Count - 1);
+            float belowRowsY = CampUiLayout.Row(_layout, lastIdx, firstScoutIndex).Row.Bottom + 10f;
+            if (firstScoutIndex == lastIdx)
+            {
+                belowRowsY += CampUiLayout.ScoutSubRowHeight;
+            }
             belowRowsY = DrawRationControl(state, belowRowsY);
-            belowRowsY = DrawExpeditionPicker(state, belowRowsY);
-            belowRowsY = DrawLastExpeditionReport(state, belowRowsY);
+            belowRowsY = DrawMorningExpeditionToast(state, belowRowsY);
 
             if (state.Day == 1 && !_day1HintsDismissed && state.Phase == DayPhase.Planning)
             {
                 DrawDay1Hints(state, belowRowsY + 6f);
             }
+        }
+
+        void DrawInlineScoutPicker(GameState state, int scoutIndex)
+        {
+            UiRect sub = CampUiLayout.ScoutSubRow(_layout, scoutIndex);
+            UiRect labelRect;
+            UiRect[] btnRects = CampUiLayout.ScoutSiteButtons(_layout, scoutIndex, ExpeditionCatalog.Sites.Length, out labelRect);
+
+            Fill(new Rect(sub.X, sub.Y + 2f, 2f, sub.H - 4f), new Color(0.95f, 0.72f, 0.32f, 0.85f));
+
+            int prevSize = GUI.skin.label.fontSize;
+            int prevBtnSize = GUI.skin.button.fontSize;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+            ExpeditionSite selected = ExpeditionCatalog.EffectiveSite(state);
+
+            GUI.skin.label.fontSize = Fs(11);
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            DrawTinted(ToRect(labelRect), "Site:", new Color(0.86f, 0.76f, 0.56f));
+            GUI.skin.label.fontStyle = prevStyle;
+
+            EnsureSelectedStyle();
+            GUI.skin.button.fontSize = Fs(12);
+            int prevSelSize = _selectedJob.fontSize;
+            _selectedJob.fontSize = Fs(12);
+            Vector2 mouse = GuiMouse();
+
+            for (int i = 0; i < ExpeditionCatalog.Sites.Length; i++)
+            {
+                ExpeditionSiteDef def = ExpeditionCatalog.Sites[i];
+                bool unlocked = ExpeditionCatalog.IsUnlocked(def.Id, state);
+                bool isSel = def.Id == selected;
+                Rect r = ToRect(btnRects[i]);
+
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = unlocked;
+                GUIStyle style = isSel ? _selectedJob : GUI.skin.button;
+                if (GUI.Button(r, def.ShortName, style) && unlocked)
+                {
+                    PlayClick();
+                    _sim.SetExpedition(def.Id);
+                    SaveNow();
+                }
+                GUI.enabled = prevEnabled;
+
+                if (r.Contains(mouse))
+                {
+                    if (!unlocked)
+                    {
+                        _jobTooltip = def.Name + " (Unlocks Day " + ExpeditionCatalog.EffectiveUnlockDay(def.Id, state) + ")";
+                    }
+                    else
+                    {
+                        string disc = ExpeditionCatalog.HasRemainingDiscovery(def.Id, state) ? "Unexplored lead" : "Searched";
+                        _jobTooltip = def.Name + " · " + def.RiskLabel + "\n" + def.RewardSummary + " (" + disc + ")";
+                    }
+                }
+            }
+
+            _selectedJob.fontSize = prevSelSize;
+            GUI.skin.button.fontSize = prevBtnSize;
+            GUI.skin.label.fontSize = prevSize;
         }
 
         float DrawRationControl(GameState state, float startY)
@@ -1239,17 +1334,20 @@ namespace HardWinterCamp.Presentation
             float labelW = 72f;
             float gap = 5f;
             float btnW = (w - labelW - gap * 2f) / 3f;
-            float h = 26f;
+            float h = CampUiLayout.RationsRowHeight;
 
             int prevSize = GUI.skin.label.fontSize;
+            int prevBtnSize = GUI.skin.button.fontSize;
             FontStyle prevStyle = GUI.skin.label.fontStyle;
-            GUI.skin.label.fontSize = 12;
+            GUI.skin.label.fontSize = Fs(12);
             GUI.skin.label.fontStyle = FontStyle.Bold;
             DrawTinted(new Rect(x, startY + 4f, labelW, 20f), "RATIONS", new Color(0.92f, 0.72f, 0.38f));
-            GUI.skin.label.fontStyle = FontStyle.Normal;
-            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.fontStyle = prevStyle;
 
             EnsureSelectedStyle();
+            GUI.skin.button.fontSize = Fs(13);
+            int prevSelSize = _selectedJob.fontSize;
+            _selectedJob.fontSize = Fs(13);
             Vector2 mouse = GuiMouse();
             RationLevel[] levels = { RationLevel.Full, RationLevel.Short, RationLevel.Meager };
             string[] names = { "Full", "Short", "Meager" };
@@ -1277,114 +1375,68 @@ namespace HardWinterCamp.Presentation
                 }
             }
 
+            _selectedJob.fontSize = prevSelSize;
+            GUI.skin.button.fontSize = prevBtnSize;
+            GUI.skin.label.fontSize = prevSize;
             return startY + h + 10f;
         }
 
-        bool HasScoutAssigned(GameState state)
-        {
-            for (int i = 0; i < state.Survivors.Count; i++)
-            {
-                if (state.Survivors[i].Alive && state.Survivors[i].Job == Job.Scout) return true;
-            }
-            return false;
-        }
-
-        float DrawExpeditionPicker(GameState state, float startY)
-        {
-            if (state.Phase != DayPhase.Planning || !HasScoutAssigned(state))
-            {
-                return startY;
-            }
-            float x = _panelX;
-            float w = _panelW;
-            int prevSize = GUI.skin.label.fontSize;
-            FontStyle prevStyle = GUI.skin.label.fontStyle;
-            ExpeditionSite selected = ExpeditionCatalog.EffectiveSite(state);
-            ExpeditionSiteDef selectedDef = ExpeditionCatalog.Get(selected);
-
-            GUI.skin.label.fontSize = 12;
-            GUI.skin.label.fontStyle = FontStyle.Bold;
-            DrawTinted(new Rect(x, startY, w, 18f), "SCOUT DESTINATION — " + selectedDef.Name.ToUpperInvariant(), new Color(0.95f, 0.72f, 0.32f));
-            GUI.skin.label.fontStyle = FontStyle.Normal;
-
-            float btnY = startY + 22f;
-            float gap = 5f;
-            int count = ExpeditionCatalog.Sites.Length;
-            float btnW = (w - gap * (count - 1)) / count;
-            float btnH = 26f;
-            EnsureSelectedStyle();
-            Vector2 mouse = GuiMouse();
-
-            for (int i = 0; i < count; i++)
-            {
-                ExpeditionSiteDef def = ExpeditionCatalog.Sites[i];
-                bool unlocked = ExpeditionCatalog.IsUnlocked(def.Id, state);
-                bool isSel = def.Id == selected;
-                Rect r = new Rect(x + i * (btnW + gap), btnY, btnW, btnH);
-
-                bool prevEnabled = GUI.enabled;
-                GUI.enabled = unlocked;
-                GUIStyle style = isSel ? _selectedJob : GUI.skin.button;
-                if (GUI.Button(r, def.ShortName, style) && unlocked)
-                {
-                    PlayClick();
-                    _sim.SetExpedition(def.Id);
-                    SaveNow();
-                }
-                GUI.enabled = prevEnabled;
-
-                if (r.Contains(mouse))
-                {
-                    if (!unlocked)
-                    {
-                        _jobTooltip = def.Name + " (Unlocks Day " + ExpeditionCatalog.EffectiveUnlockDay(def.Id, state) + ")";
-                    }
-                    else
-                    {
-                        string disc = ExpeditionCatalog.HasRemainingDiscovery(def.Id, state) ? "Unexplored lead" : "Searched";
-                        _jobTooltip = def.Name + " · " + def.RiskLabel + "\n" + def.RewardSummary + " (" + disc + ")";
-                    }
-                }
-            }
-
-            GUI.skin.label.fontSize = 12;
-            DrawTinted(new Rect(x, btnY + btnH + 4f, w, 18f),
-                selectedDef.RiskLabel + " · " + selectedDef.RewardSummary,
-                new Color(0.75f, 0.82f, 0.88f));
-            GUI.skin.label.fontSize = prevSize;
-            GUI.skin.label.fontStyle = prevStyle;
-            return btnY + btnH + 28f;
-        }
-
-        float DrawLastExpeditionReport(GameState state, float startY)
+        /// <summary>Transient morning expedition card: shows on arrival before jobs are assigned, dismissible or auto-cleared on first assignment.</summary>
+        float DrawMorningExpeditionToast(GameState state, float startY)
         {
             if (string.IsNullOrEmpty(state.LastExpeditionReport) || state.Phase != DayPhase.Planning)
             {
                 return startY;
             }
+            if (state.PendingJournal || state.PendingChapter > 0)
+            {
+                return startY;
+            }
+            if (_dismissedExpeditionDay == state.Day || AnyAssignedToday(state))
+            {
+                return startY;
+            }
+
+            if (_expeditionToastDay != state.Day)
+            {
+                _expeditionToastDay = state.Day;
+                _expeditionToastStart = Time.unscaledTime;
+            }
+            if (!PlaytestLaunch.AutoEnabled && Time.unscaledTime - _expeditionToastStart > ExpeditionToastSeconds)
+            {
+                _dismissedExpeditionDay = state.Day;
+                return startY;
+            }
+
             float avail = _layout.ContentBottom - startY - 8f;
-            if (avail < 86f) return startY;
+            if (avail < 84f) return startY;
 
             float x = _panelX;
             float w = _panelW;
-            float h = Mathf.Min(108f, avail);
-            Fill(new Rect(x, startY, w, h), new Color(0.09f, 0.13f, 0.18f, 0.92f));
-            Fill(new Rect(x, startY, 3f, h), new Color(0.45f, 0.72f, 0.88f));
+            float h = Mathf.Min(_textSize == TextSizeMode.Large ? 124f : 104f, avail);
+            Fill(new Rect(x, startY + 4f, w, h), new Color(0.09f, 0.13f, 0.18f, 0.94f));
+            Fill(new Rect(x, startY + 4f, 3f, h), new Color(0.45f, 0.72f, 0.88f));
 
             int prevSize = GUI.skin.label.fontSize;
             FontStyle prevStyle = GUI.skin.label.fontStyle;
-            GUI.skin.label.fontSize = 11;
+            GUI.skin.label.fontSize = Fs(11);
             GUI.skin.label.fontStyle = FontStyle.Bold;
             string hdr = string.IsNullOrEmpty(state.LastExpeditionSiteName)
-                ? "EXPEDITION REPORT"
-                : "EXPEDITION — " + state.LastExpeditionSiteName.ToUpperInvariant();
-            DrawTinted(new Rect(x + 12f, startY + 6f, w - 20f, 18f), hdr, new Color(0.58f, 0.82f, 0.95f));
-            GUI.skin.label.fontStyle = FontStyle.Normal;
-            GUI.skin.label.fontSize = 12;
-            DrawTinted(new Rect(x + 12f, startY + 24f, w - 20f, h - 30f), state.LastExpeditionReport, new Color(0.86f, 0.90f, 0.94f));
-            GUI.skin.label.fontSize = prevSize;
+                ? "MORNING REPORT"
+                : "MORNING REPORT · " + state.LastExpeditionSiteName.ToUpperInvariant();
+            DrawTinted(new Rect(x + 12f, startY + 10f, w - 46f, 18f), hdr, new Color(0.58f, 0.82f, 0.95f));
             GUI.skin.label.fontStyle = prevStyle;
-            return startY + h + 10f;
+
+            if (GUI.Button(new Rect(x + w - 28f, startY + 8f, 22f, 20f), "×"))
+            {
+                PlayClick();
+                _dismissedExpeditionDay = state.Day;
+            }
+
+            GUI.skin.label.fontSize = Fs(12);
+            DrawTinted(new Rect(x + 12f, startY + 30f, w - 22f, h - 34f), state.LastExpeditionReport, new Color(0.86f, 0.90f, 0.94f));
+            GUI.skin.label.fontSize = prevSize;
+            return startY + h + 12f;
         }
 
         void DrawDay1Hints(GameState state, float hy)
@@ -1846,8 +1898,12 @@ namespace HardWinterCamp.Presentation
         {
             JournalEntry entry = state.Journal[state.Journal.Count - 1];
             float alpha = ModalAlpha("journal_" + entry.Day);
-            float w = Mathf.Min(_vw - 80f, 680f);
-            float h = 360f;
+            bool hasExp = !string.IsNullOrEmpty(state.LastExpeditionReport);
+            bool large = _textSize == TextSizeMode.Large;
+            float bodyH = large ? 174f : 154f;
+            float expH = hasExp ? (large ? 92f : 78f) : 0f;
+            float w = Mathf.Min(_vw - 80f, 700f);
+            float h = Mathf.Min(_vh - 48f, 206f + bodyH + expH);
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
 
@@ -1864,27 +1920,44 @@ namespace HardWinterCamp.Presentation
             int prevSize = GUI.skin.label.fontSize;
             FontStyle prevStyle = GUI.skin.label.fontStyle;
 
-            GUI.skin.label.fontSize = 13;
+            GUI.skin.label.fontSize = Fs(13);
             DrawTinted(new Rect(x + 94, y + 26, w - 124, 20), entry.Author.ToUpperInvariant() + "'S JOURNAL  •  ACT " + entry.Act, accent);
 
             GUI.skin.label.fontStyle = FontStyle.Bold;
-            GUI.skin.label.fontSize = 21;
+            GUI.skin.label.fontSize = Fs(21);
             DrawTinted(new Rect(x + 94, y + 48, w - 124, 30), entry.Title, new Color(0.97f, 0.95f, 0.90f));
             GUI.skin.label.fontStyle = prevStyle;
 
             Fill(new Rect(x + 28, y + 88, w - 56, 1), new Color(1f, 1f, 1f, 0.12f));
 
             GUI.skin.label.fontSize = Fs(17);
-            DrawTinted(new Rect(x + 32, y + 102, w - 64, 154), entry.Body, new Color(0.92f, 0.93f, 0.95f));
+            DrawTinted(new Rect(x + 32, y + 100, w - 64, bodyH), entry.Body, new Color(0.92f, 0.93f, 0.95f));
 
-            Fill(new Rect(x + 28, y + 258, w - 56, 1), new Color(1f, 1f, 1f, 0.10f));
-            GUI.skin.label.fontSize = 13;
+            float curY = y + 102f + bodyH;
+            if (hasExp)
+            {
+                Fill(new Rect(x + 28, curY, w - 56, expH - 8f), new Color(0.08f, 0.12f, 0.17f, 0.95f));
+                Fill(new Rect(x + 28, curY, 3f, expH - 8f), new Color(0.45f, 0.72f, 0.88f));
+                GUI.skin.label.fontSize = Fs(11);
+                GUI.skin.label.fontStyle = FontStyle.Bold;
+                string hdr = string.IsNullOrEmpty(state.LastExpeditionSiteName)
+                    ? "EXPEDITION REPORT"
+                    : "EXPEDITION — " + state.LastExpeditionSiteName.ToUpperInvariant();
+                DrawTinted(new Rect(x + 40, curY + 5f, w - 80, 18f), hdr, new Color(0.58f, 0.82f, 0.95f));
+                GUI.skin.label.fontStyle = prevStyle;
+                GUI.skin.label.fontSize = Fs(13);
+                DrawTinted(new Rect(x + 40, curY + 23f, w - 80, expH - 34f), state.LastExpeditionReport, new Color(0.84f, 0.89f, 0.94f));
+                curY += expH;
+            }
+
+            Fill(new Rect(x + 28, curY, w - 56, 1), new Color(1f, 1f, 1f, 0.10f));
+            GUI.skin.label.fontSize = Fs(13);
             string summary = "Morning " + state.Day + "   •   Food " + state.Food + "   Wood " + state.Wood + "   Warmth " + state.Warmth + "   Bond " + state.FamilyBond;
-            DrawTinted(new Rect(x + 32, y + 268, w - 64, 22), summary, new Color(0.70f, 0.77f, 0.85f));
+            DrawTinted(new Rect(x + 32, curY + 8f, w - 64, 24f), summary, new Color(0.70f, 0.77f, 0.85f));
             GUI.skin.label.fontSize = prevSize;
 
             EnsureSelectedStyle();
-            if (GUI.Button(new Rect(x + (w - 220f) * 0.5f, y + h - 58, 220f, 42f), "Next morning", _selectedJob))
+            if (GUI.Button(new Rect(x + (w - 220f) * 0.5f, y + h - 56f, 220f, 42f), "Next morning", _selectedJob))
             {
                 _sim.DismissJournal();
                 SaveNow();
@@ -2500,25 +2573,25 @@ namespace HardWinterCamp.Presentation
             x = DrawForecastPart(x, y, "Wood " + RangeText(f.WoodMin, f.WoodMax), f.HearthShortPossible || f.WoodMin < Rules.NightWoodNeed, f.HearthShortPossible);
             x = DrawForecastPart(x, y, "Warmth " + RangeText(f.WarmthMin, f.WarmthMax), f.ColdPossible, f.FreezePossible);
             string note = "";
-            if (f.ScoutCount > 0)
-            {
-                note = "Scouts may find supplies on expedition.";
-            }
             if (f.HungryPossible)
             {
-                note = "Some may go hungry. " + note;
+                note = "Some may go hungry.";
             }
             else if (f.HearthShortPossible)
             {
-                note = "Hearth may run out of wood. " + note;
+                note = "Hearth may run out of wood.";
             }
             else if (f.FreezePossible)
             {
-                note = "Camp may freeze. " + note;
+                note = "Camp may freeze.";
             }
             else if (f.ColdPossible)
             {
-                note = "Warmth may fall below " + Rules.ColdThreshold + ". " + note;
+                note = "Warmth may fall below " + Rules.ColdThreshold + ".";
+            }
+            else if (f.ScoutCount > 0)
+            {
+                note = ExpeditionCatalog.ForecastBrief(state);
             }
             if (note.Length > 0)
             {

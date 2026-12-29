@@ -219,5 +219,44 @@ namespace HardWinterCamp.Tests
             Assert.Equal(2f, CampUiLayout.UiScale(3440, 1440), 3);
             Assert.True(CampUiLayout.UiScale(1024, 640) < 1f);
         }
+
+        [Theory]
+        [InlineData(1280, 720)]
+        [InlineData(1920, 1080)]
+        [InlineData(2560, 1440)]
+        public void Inline_scout_picker_and_rations_fit_cleanly_even_with_six_survivors(int w, int h)
+        {
+            PlayLayout l = CampUiLayout.Compute(w, h);
+            UiRect sub = CampUiLayout.ScoutSubRow(l, 0);
+            UiRect label;
+            UiRect[] btns = CampUiLayout.ScoutSiteButtons(l, 0, ExpeditionCatalog.Sites.Length, out label);
+            Assert.Equal(5, btns.Length);
+            Assert.True(label.Right < btns[0].X);
+            for (int i = 1; i < btns.Length; i++)
+            {
+                Assert.False(btns[i - 1].Overlaps(btns[i]));
+            }
+            Assert.True(btns[btns.Length - 1].Right <= l.PanelX + l.PanelW + 0.01f);
+
+            AssignmentRow row0 = CampUiLayout.Row(l, 0, 0);
+            AssignmentRow row1 = CampUiLayout.Row(l, 1, 0);
+            Assert.True(sub.Y >= row0.Row.Bottom, "scout sub-row overlaps row 0");
+            Assert.True(sub.Bottom <= row1.Row.Y + 0.01f, "scout sub-row overlaps row 1");
+
+            float bottom = CampUiLayout.RightPanelBottom(l, 6, hasScout: true);
+            Assert.True(bottom < l.ContentBottom - 40f, "right panel should leave calm breathing room above bottom bar");
+        }
+
+        [Fact]
+        public void Scout_forecast_brief_names_selected_destination_and_risk()
+        {
+            var sim = GameSim.NewRun(42, 1);
+            sim.State.Day = 5;
+            sim.SetExpedition(ExpeditionSite.RangerStation);
+            string brief = ExpeditionCatalog.ForecastBrief(sim.State);
+            Assert.Contains("Ranger", brief);
+            Assert.Contains("risk", brief.ToLowerInvariant());
+            Assert.DoesNotContain("0-2", brief);
+        }
     }
 }

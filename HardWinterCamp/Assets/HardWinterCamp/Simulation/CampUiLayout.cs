@@ -148,12 +148,22 @@ namespace HardWinterCamp.Simulation
             return l;
         }
 
+        public const float ScoutSubRowHeight = 30f;
+        public const float RationsRowHeight = 28f;
+
         /// <summary>One row per survivor: swatch, name, five job buttons, status text.</summary>
         public static AssignmentRow Row(PlayLayout l, int index)
         {
+            return Row(l, index, -1);
+        }
+
+        /// <summary>One row per survivor, shifting rows below an inline scout picker down by one compact sub-row.</summary>
+        public static AssignmentRow Row(PlayLayout l, int index, int scoutSubRowAfterIndex)
+        {
             float x = l.PanelX;
             float rowH = l.RowHeight > 0f ? l.RowHeight : RowHeight;
-            float top = (l.RowTop > 0f ? l.RowTop : l.ContentTop + 34f) + index * rowH;
+            float extraY = (scoutSubRowAfterIndex >= 0 && index > scoutSubRowAfterIndex) ? ScoutSubRowHeight : 0f;
+            float top = (l.RowTop > 0f ? l.RowTop : l.ContentTop + 34f) + index * rowH + extraY;
             var r = new AssignmentRow();
             r.Row = new UiRect(x - 4f, top - 5f, l.PanelW + 4f, rowH - 2f);
             r.Swatch = new UiRect(x, top + 6f, 10f, 16f);
@@ -170,6 +180,41 @@ namespace HardWinterCamp.Simulation
                 r.Jobs[j] = new UiRect(buttonsX + (buttonW + JobButtonGap) * j, top - 2f, buttonW, buttonH);
             }
             return r;
+        }
+
+        /// <summary>Compact indented sub-row under the scouting survivor for picking an expedition site.</summary>
+        public static UiRect ScoutSubRow(PlayLayout l, int scoutIndex)
+        {
+            AssignmentRow parent = Row(l, scoutIndex, -1);
+            return new UiRect(l.PanelX + 16f, parent.Row.Bottom + 2f, l.PanelW - 16f, 24f);
+        }
+
+        /// <summary>Label and evenly spaced compact destination buttons inside the inline scout sub-row.</summary>
+        public static UiRect[] ScoutSiteButtons(PlayLayout l, int scoutIndex, int siteCount, out UiRect labelRect)
+        {
+            UiRect sub = ScoutSubRow(l, scoutIndex);
+            float labelW = 46f;
+            float gap = 4f;
+            labelRect = new UiRect(sub.X + 6f, sub.Y, labelW, sub.H);
+            float btnsX = labelRect.Right + 4f;
+            float availW = sub.Right - btnsX;
+            float btnW = siteCount > 0 ? (float)Math.Floor((availW - gap * (siteCount - 1)) / siteCount) : 0f;
+            var rects = new UiRect[siteCount];
+            for (int i = 0; i < siteCount; i++)
+            {
+                rects[i] = new UiRect(btnsX + i * (btnW + gap), sub.Y, btnW, sub.H);
+            }
+            return rects;
+        }
+
+        /// <summary>Bottom Y of the decluttered right-hand panel (assignments + optional inline scout bar + rations row).</summary>
+        public static float RightPanelBottom(PlayLayout l, int survivorCount, bool hasScout)
+        {
+            int lastIdx = survivorCount > 0 ? survivorCount - 1 : 0;
+            int scoutAfter = hasScout ? 0 : -1;
+            AssignmentRow last = Row(l, lastIdx, scoutAfter);
+            float belowRows = last.Row.Bottom + (hasScout && lastIdx == 0 ? ScoutSubRowHeight + 8f : 10f);
+            return belowRows + RationsRowHeight + 10f;
         }
 
         /// <summary>True when every piece of the row fits inside the panel without overlapping its neighbour.</summary>

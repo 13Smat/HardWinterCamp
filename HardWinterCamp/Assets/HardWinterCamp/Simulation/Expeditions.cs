@@ -192,6 +192,13 @@ namespace HardWinterCamp.Simulation
             return list;
         }
 
+        /// <summary>Concise top-bar scout note showing the chosen destination and risk.</summary>
+        public static string ForecastBrief(GameState state)
+        {
+            ExpeditionSiteDef def = Get(EffectiveSite(state));
+            return def.ShortName + " · " + def.RiskLabel;
+        }
+
         public static ExpeditionSite EffectiveSite(GameState state)
         {
             if (state == null) return ExpeditionSite.FrozenCreek;
