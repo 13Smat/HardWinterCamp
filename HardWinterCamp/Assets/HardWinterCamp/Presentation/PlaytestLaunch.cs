@@ -31,7 +31,7 @@ namespace HardWinterCamp.Presentation
         {
             Read();
             error = null;
-            if (!_auto)
+            if (!_auto && string.IsNullOrEmpty(_dataDir))
             {
                 root = playerDataDir;
                 return true;

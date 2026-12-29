@@ -2,7 +2,9 @@ param(
   [Parameter(Position = 0)] [string] $Action = 'help',
   [Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]] $Rest,
   [string] $Run,
-  [int] $TimeoutSec = 60
+  [int] $TimeoutSec = 60,
+  [int] $Width = 1280,
+  [int] $Height = 720
 )
 
 $ErrorActionPreference = 'Stop'
@@ -119,7 +121,9 @@ switch ($Action.ToLowerInvariant()) {
     $io = Join-Path $dir 'io'
     New-Item -ItemType Directory -Force -Path $data, (Join-Path $io 'inbox'), (Join-Path $io 'outbox') | Out-Null
     $playerLog = Join-Path $dir 'player.log'
-    $args2 = @('-screen-width','1280','-screen-height','720','-screen-fullscreen','0',
+    if ($Width -lt 640) { $Width = 640 }
+    if ($Height -lt 480) { $Height = 480 }
+    $args2 = @('-screen-width', "$Width", '-screen-height', "$Height", '-screen-fullscreen','0',
       '-hwc-auto',
       '-hwc-data-dir', ('"' + $data + '"'),
       '-hwc-io-dir', ('"' + $io + '"'),
