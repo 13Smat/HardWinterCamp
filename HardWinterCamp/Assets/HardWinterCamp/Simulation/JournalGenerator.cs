@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace HardWinterCamp.Simulation
@@ -39,11 +40,20 @@ namespace HardWinterCamp.Simulation
         public string DiedName;
         public string StoryTitle;
         public string StoryOutcome;
+        public bool ScoutFoundSupplies;
+        public int SickCount;
+        public string FirstSickName;
+        public List<string> WoodWorkers = new List<string>();
+        public List<string> FoodWorkers = new List<string>();
+        public List<string> HeatWorkers = new List<string>();
+        public List<string> ScoutWorkers = new List<string>();
+        public List<string> RestWorkers = new List<string>();
     }
 
     /// <summary>
-    /// Writes a short, grounded nightly diary entry from Clara's, Milo's, or David's perspective,
-    /// reacting to what actually happened during the day and the choices made.
+    /// Writes a grounded nightly diary entry in Clara's, David's, or Milo's voice,
+    /// reacting to who worked, weather, hunger, sickness, morale, joiners, and story choices,
+    /// while avoiding stat dumps and repeated sentences across a 20-day run.
     /// </summary>
     public static class JournalGenerator
     {
@@ -51,34 +61,56 @@ namespace HardWinterCamp.Simulation
         {
             "The stove is banked and the wind is working at the eaves.",
             "Frost has climbed halfway up the windowpanes again tonight.",
-            "Another mark scratched into the doorframe beside the lantern hook.",
-            "Quiet in the cabin except for the kettle settling on the coals.",
-            "Snow squeaked underfoot all afternoon—the cold that dries your throat.",
-            "Milo is asleep under two wool blankets; David is checking the latch."
+            "I scratched another mark into the doorframe beside the lantern hook.",
+            "The cabin is quiet except for the kettle settling on the coals.",
+            "Snow squeaked underfoot all afternoon—the dry cold that catches in your chest.",
+            "Milo is asleep under two wool blankets while David checks the door latch.",
+            "My knuckles are chapped raw from boiling snow water, though the tin cup is still warm.",
+            "The lantern wick is trimmed low so the kerosene lasts the week.",
+            "Every breath in the bunkroom hangs white until the stove catches again.",
+            "I rinsed the tin bowls in melted snow and set them upside down by the chimney.",
+            "Night came down blue and sudden over the ridge before four o'clock.",
+            "You can hear the old timber settling whenever the temperature drops."
+        };
+
+        static readonly string[] DavidOpeners =
+        {
+            "Hearth banked for the night. Writing this down so the days stop blurring together.",
+            "Checked the woodpile and dropped the heavy bar across the gate before turning in.",
+            "Cold enough out in the clearing to snap a dry branch clean in two.",
+            "The lantern throws a short circle on the table, and outside that circle it is all winter.",
+            "Left my boots by the bricks so the laces won't freeze stiff by morning.",
+            "Wind shifted north after sundown and packed another drift against the porch step.",
+            "My palms still buzz from the axe handle, but the stack under the tarp looks honest.",
+            "Walked the palisade line once with the pry bar before coming inside.",
+            "The chimney draw is strong tonight; sparks went straight up into the dark.",
+            "Another mark on the beam. Keep the stove fed, keep them breathing, take tomorrow as it comes.",
+            "The truck is buried somewhere down the switchbacks, and for the first time I didn't look for it.",
+            "Ironwood Pass goes dead silent after dark when the wind dies."
         };
 
         static readonly string[] MiloOpeners =
         {
             "Mom let me write in the camp notebook tonight.",
-            "I counted fourteen icicles along the porch roof before dark.",
-            "My fingers are finally thawed enough to hold the pencil.",
-            "The fire makes shadows like tall pine trees on the ceiling.",
-            "Snow is up to the window ledge now. It looks like a white wall."
-        };
-
-        static readonly string[] DavidOpeners =
-        {
-            "Hearth banked for the night. Writing this so the days don't blur.",
-            "Checked the woodpile and the gate bar before turning in.",
-            "Cold enough to snap a dry branch out in the timber.",
-            "Another night off the calendar. Keep the stove fed and hold on."
+            "I counted fourteen icicles hanging off the porch roof before it got dark.",
+            "My fingers are finally thawed enough to hold the pencil straight.",
+            "The stove makes shadows like tall pine trees bending across the ceiling.",
+            "Snow is piled clear up to the window ledge now, like a white brick wall.",
+            "I drew a map of the clearing in the margin so I won't forget where the cabins stood.",
+            "My mittens are steaming on the brick shelf next to Dad's gloves.",
+            "A gray jay sat on the palisade post this afternoon and didn't even fly when I waved.",
+            "The lantern smells like warm metal and old pine smoke.",
+            "I pressed a penny against the frosted glass until it melted a little peephole outside.",
+            "Everything outside looks blue once the sun drops behind the ridge.",
+            "I can hear the wind whistling through the nail holes in the shutter."
         };
 
         public static JournalEntry WriteNight(GameState state, DayJournalContext ctx)
         {
             string author = PickAuthor(state, ctx.Day);
             string title = PickTitle(ctx);
-            string body = BuildBody(state, ctx, author);
+            HashSet<string> used = CollectUsedSentences(state);
+            string body = BuildBody(state, ctx, author, used);
             return new JournalEntry
             {
                 Day = ctx.Day,
@@ -89,145 +121,623 @@ namespace HardWinterCamp.Simulation
             };
         }
 
+        static HashSet<string> CollectUsedSentences(GameState state)
+        {
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (state == null || state.Journal == null) return used;
+            for (int i = 0; i < state.Journal.Count; i++)
+            {
+                string body = state.Journal[i].Body;
+                if (string.IsNullOrEmpty(body)) continue;
+                string[] parts = SplitSentences(body);
+                for (int p = 0; p < parts.Length; p++)
+                {
+                    if (parts[p].Length > 0) used.Add(parts[p]);
+                }
+            }
+            return used;
+        }
+
+        public static string[] SplitSentences(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return Array.Empty<string>();
+            var list = new List<string>();
+            int start = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if ((c == '.' || c == '!' || c == '?') && (i == text.Length - 1 || text[i + 1] == ' '))
+                {
+                    string s = text.Substring(start, i - start + 1).Trim();
+                    if (s.Length > 0) list.Add(s);
+                    start = i + 1;
+                }
+            }
+            if (start < text.Length)
+            {
+                string tail = text.Substring(start).Trim();
+                if (tail.Length > 0) list.Add(tail);
+            }
+            return list.ToArray();
+        }
+
+        static string TryPickUnused(string[] pool, int seed, HashSet<string> used)
+        {
+            if (pool == null || pool.Length == 0) return null;
+            int start = Math.Abs(seed) % pool.Length;
+            for (int i = 0; i < pool.Length; i++)
+            {
+                string candidate = pool[(start + i) % pool.Length];
+                if (!ContainsAnyUsedSentence(candidate, used))
+                {
+                    MarkUsed(candidate, used);
+                    return candidate;
+                }
+            }
+            return null;
+        }
+
+        static string PickUnused(string[] pool, int seed, HashSet<string> used)
+        {
+            if (pool == null || pool.Length == 0) return "";
+            int start = Math.Abs(seed) % pool.Length;
+            for (int i = 0; i < pool.Length; i++)
+            {
+                string candidate = pool[(start + i) % pool.Length];
+                if (!ContainsAnyUsedSentence(candidate, used))
+                {
+                    MarkUsed(candidate, used);
+                    return candidate;
+                }
+            }
+            string fallback = pool[start];
+            MarkUsed(fallback, used);
+            return fallback;
+        }
+
+        static bool ContainsAnyUsedSentence(string candidate, HashSet<string> used)
+        {
+            string[] parts = SplitSentences(candidate);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (used.Contains(parts[i])) return true;
+            }
+            return false;
+        }
+
+        static void MarkUsed(string text, HashSet<string> used)
+        {
+            string[] parts = SplitSentences(text);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i].Length > 0) used.Add(parts[i]);
+            }
+        }
+
         static string PickAuthor(GameState state, int day)
         {
+            Survivor david = state.Find(1);
             Survivor clara = state.Find(2);
             Survivor milo = state.Find(3);
+            bool davidAlive = david != null && david.Alive;
             bool claraAlive = clara != null && clara.Alive;
             bool miloAlive = milo != null && milo.Alive;
 
-            if (day % 3 == 0 && miloAlive)
-            {
-                return "Milo";
-            }
-            if (claraAlive)
-            {
-                return "Clara";
-            }
-            if (miloAlive && day % 2 == 0)
-            {
-                return "Milo";
-            }
+            int slot = day % 3;
+            if (slot == 0 && miloAlive) return "Milo";
+            if (slot == 2 && davidAlive) return "David";
+            if (claraAlive) return "Clara";
+            if (davidAlive) return "David";
+            if (miloAlive) return "Milo";
             return "David";
         }
 
         static string PickTitle(DayJournalContext ctx)
         {
-            if (!string.IsNullOrEmpty(ctx.DiedName)) return "Night " + ctx.Day + " — " + ctx.DiedName;
+            if (!string.IsNullOrEmpty(ctx.DiedName)) return "Night " + ctx.Day + " — " + FirstName(ctx.DiedName);
             if (!string.IsNullOrEmpty(ctx.StoryTitle)) return "Night " + ctx.Day + " — " + ctx.StoryTitle;
             if (ctx.HadStorm) return "Night " + ctx.Day + " — The Storm";
             if (ctx.Froze) return "Night " + ctx.Day + " — Hard Freeze";
             if (ctx.UnfedCount > 0) return "Night " + ctx.Day + " — Thin Supper";
             if (!string.IsNullOrEmpty(ctx.RecoveredName)) return "Night " + ctx.Day + " — Fever Broken";
+            if (ctx.SickCount > 0 && !string.IsNullOrEmpty(ctx.FirstSickName)) return "Night " + ctx.Day + " — Watch by the Cot";
+            if (ctx.ColdNight) return "Night " + ctx.Day + " — Frost on the Walls";
             if (ctx.Day == 1) return "Night 1 — First Fire";
             if (ctx.Day == Rules.WinterDays) return "Night " + ctx.Day + " — Last Night on the Pass";
             return "Night " + ctx.Day + " — Holding the Hearth";
         }
 
-        static string BuildBody(GameState state, DayJournalContext ctx, string author)
+        static string BuildBody(GameState state, DayJournalContext ctx, string author, HashSet<string> used)
         {
             var sb = new StringBuilder();
-            int pick = Math.Abs(state.Seed * 31 + ctx.Day * 7);
+            int pick = Math.Abs(state.Seed * 31 + ctx.Day * 17);
 
-            // 1. Opening line in author's voice
-            if (author == "Milo")
-            {
-                sb.Append(MiloOpeners[pick % MiloOpeners.Length]);
-            }
-            else if (author == "David")
-            {
-                sb.Append(DavidOpeners[pick % DavidOpeners.Length]);
-            }
-            else
-            {
-                sb.Append(ClaraOpeners[pick % ClaraOpeners.Length]);
-            }
+            // 1. Opening line in author's distinct voice
+            string[] openers = author == "Milo" ? MiloOpeners : (author == "David" ? DavidOpeners : ClaraOpeners);
+            sb.Append(PickUnused(openers, pick, used));
 
-            // 2. Main event of the day (highest emotional priority first)
+            // 2. Main beat of the day (emotional & sensory, zero stat dumps)
             sb.Append(' ');
-            if (!string.IsNullOrEmpty(ctx.DiedName))
-            {
-                sb.Append(author == "Milo"
-                    ? "We lost " + ctx.DiedName + " before morning. Nobody could finish breakfast."
-                    : "We lost " + ctx.DiedName + " in the cold. The cabin feels twice as big and half as warm.");
-            }
-            else if (!string.IsNullOrEmpty(ctx.StoryOutcome))
-            {
-                sb.Append(ctx.StoryOutcome);
-            }
-            else if (ctx.HadStorm)
-            {
-                sb.Append(ctx.StormSheltered
-                    ? "We stayed inside while the blizzard hammered the timber walls, burning extra pine to hold the warmth."
-                    : "The blizzard tore across the clearing, and every step outside felt like wading upstream.");
-            }
-            else if (ctx.Froze)
-            {
-                sb.Append("The hearth went down to grey ash and the cold came right through the blankets.");
-            }
-            else if (ctx.UnfedCount > 0)
-            {
-                sb.Append(author == "Milo"
-                    ? "There wasn't enough soup for everyone. Mom said she wasn't hungry, which is what she says when the pot is light."
-                    : "Supper came up short tonight. We stretched the broth with melted snow and went to bed early.");
-            }
-            else if (!string.IsNullOrEmpty(ctx.RecoveredName))
-            {
-                sb.Append(ctx.RecoveredName + "'s fever finally broke before dawn. First real relief we've had all week.");
-            }
-            else if (ctx.MiloOverworked)
-            {
-                sb.Append(author == "Milo"
-                    ? "My arms ache from hauling logs, though I didn't tell Dad."
-                    : "Milo's shoulders were shaking after hauling wood today. He needs a rest day by the stove.");
-            }
-            else if (ctx.WoodGathered > 0 && ctx.FoodGathered > 0)
-            {
-                sb.Append("Brought in " + ctx.WoodGathered + " wood and " + ctx.FoodGathered + " food before dusk settled over the pines.");
-            }
-            else if (ctx.WoodGathered > 0)
-            {
-                sb.Append("Hauled in " + ctx.WoodGathered + " wood from the timber before dusk settled over the clearing.");
-            }
-            else if (ctx.FoodGathered > 0)
-            {
-                sb.Append("Foraged " + ctx.FoodGathered + " food along the snow-crusted bushes before dark.");
-            }
-            else
-            {
-                sb.Append("A quiet day spent tending the fire and catching our breath.");
-            }
+            sb.Append(BuildMiddle(state, ctx, author, pick + 5, used));
 
-            // 3. Closing line reflecting morale, family bond, and countdown
+            // 3. Closing reflection tied to countdown, joiners, scarcity, or morale/bond
             sb.Append(' ');
-            int left = Math.Max(0, Rules.WinterDays - ctx.Day);
-            int avgMorale = state.AverageMorale();
-            if (left == 0)
-            {
-                sb.Append("Twenty nights done. If the county plow is on the road, we will hear it at daylight.");
-            }
-            else if (left <= 4)
-            {
-                sb.Append(left + (left == 1 ? " night left" : " nights left") + " until the plow—everyone is counting by the hour.");
-            }
-            else if (state.FamilyBond >= 70 && avgMorale >= 65)
-            {
-                sb.Append(author == "Milo"
-                    ? "Dad told a story about the summer lake until I fell asleep. I think we're going to make it."
-                    : "Spirits held steady around the stove tonight. As long as we stay together, the pass won't win.");
-            }
-            else if (state.FamilyBond < 50 || avgMorale <= 40)
-            {
-                sb.Append(author == "Milo"
-                    ? "Everyone was quiet after supper. I hope tomorrow is better."
-                    : "Nobody had much to say after the bowls were rinsed. The winter is wearing thin on all of us.");
-            }
-            else
-            {
-                sb.Append("Food " + state.Food + ", wood " + state.Wood + ", warmth " + state.Warmth + "—enough to face morning.");
-            }
+            sb.Append(BuildClosing(state, ctx, author, pick + 13, used));
 
             return sb.ToString();
+        }
+
+        static string BuildMiddle(GameState state, DayJournalContext ctx, string author, int pick, HashSet<string> used)
+        {
+            if (!string.IsNullOrEmpty(ctx.DiedName))
+            {
+                string who = FirstName(ctx.DiedName);
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        "We lost " + who + " before morning, and nobody could finish breakfast.",
+                        who + " didn't wake up when the fire came back, and Mom wouldn't let me look past the curtain."
+                    }
+                    : author == "David"
+                        ? new[]
+                        {
+                            "We lost " + who + " to the pass before daylight, and the cabin feels too wide for the rest of us.",
+                            "Wrapped " + who + " in canvas beside the north pines; my hands wouldn't stop shaking on the shovel."
+                        }
+                        : new[]
+                        {
+                            "We lost " + who + " before dawn, and the silence left behind is heavier than the snow.",
+                            "I sat with " + who + " until the breathing stopped, wishing a stethoscope could bargain with the cold."
+                        };
+                return PickUnused(lines, pick, used);
+            }
+
+            if (!string.IsNullOrEmpty(ctx.StoryOutcome))
+            {
+                string outcome = ctx.StoryOutcome.Trim();
+                MarkUsed(outcome, used);
+                return outcome;
+            }
+
+            if (ctx.HadStorm)
+            {
+                string[] lines = ctx.StormSheltered
+                    ? (author == "Milo"
+                        ? new[]
+                        {
+                            "The blizzard rattled the shutters all afternoon while we stayed inside feeding the stove.",
+                            "Snow blew sideways past the window so thick you couldn't even see the palisade."
+                        }
+                        : new[]
+                        {
+                            "We bolted the shutters and burned dry pine through the worst of the whiteout.",
+                            "The gale leaned against the timber walls all afternoon while we kept the stove roaring."
+                        })
+                    : (author == "Milo"
+                        ? new[]
+                        {
+                            "The wind tore across the clearing and stung our faces like flying gravel.",
+                            "Going outside in the blizzard felt like wading upstream through freezing snow."
+                        }
+                        : new[]
+                        {
+                            "We worked through the blizzard anyway, heads bowed against the drift until our coats froze stiff.",
+                            "Every trip across the yard in that gale took twice the breath and half the heat out of us."
+                        });
+                return PickUnused(lines, pick, used);
+            }
+
+            if (ctx.Froze)
+            {
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        "The stove went all the way down to grey ash, and we had to huddle under every coat we own.",
+                        "Ice formed on the inside of the water bucket before Mom could coax a spark back."
+                    }
+                    : new[]
+                    {
+                        "The hearth died to grey ash before midnight and the cold walked straight through the blankets.",
+                        "We woke shivering to a black stove and frost glistening on the cabin nailheads."
+                    };
+                return PickUnused(lines, pick, used);
+            }
+
+            if (ctx.UnfedCount > 0)
+            {
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        "There wasn't enough soup to go around, and Mom said she wasn't hungry—which is what she says when the pot is light.",
+                        "We split the last crackers and drank hot snow water so our stomachs would stop growling."
+                    }
+                    : author == "David"
+                        ? new[]
+                        {
+                            "The pot came up short at supper, so I passed my ladle across the table and chewed pine tea instead.",
+                            "Not enough in the smokehouse for a full meal tonight; we stretched the broth and turned in early."
+                        }
+                        : new[]
+                        {
+                            "Supper came up thin tonight—we thinned the broth with melted snow and sent everyone to bed warm if not full.",
+                            "We measured out smaller spoons at dusk and pretended the bread wasn't already gone."
+                        };
+                return PickUnused(lines, pick, used);
+            }
+
+            if (!string.IsNullOrEmpty(ctx.RecoveredName))
+            {
+                string who = FirstName(ctx.RecoveredName);
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        who + "'s fever finally broke before morning, and everyone breathed easier at breakfast.",
+                        who + " sat up and asked for warm tea today, which felt like the best news all week."
+                    }
+                    : new[]
+                    {
+                        who + "'s fever finally broke before dawn—cool forehead, steady pulse, the first real relief we've had.",
+                        who + " came out from under the wet cloth this morning with color back in their cheeks."
+                    };
+                return PickUnused(lines, pick, used);
+            }
+
+            if (ctx.MiloOverworked)
+            {
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        "My shoulders ache from hauling timber all afternoon, though I tried not to let Dad see me wince.",
+                        "I worked as hard as the grown-ups today, even if my knees felt like wet string by dusk."
+                    }
+                    : author == "David"
+                        ? new[]
+                        {
+                            "I pushed Milo too hard on the chores today; saw him rubbing his shoulders by the stove and hated myself for it.",
+                            "Milo dragged himself in at sundown worn thin—he needs a full day off his feet tomorrow."
+                        }
+                        : new[]
+                        {
+                            "Milo's hands were trembling when he set his mittens down; he's eleven, not a lumberjack, and he needs rest.",
+                            "Made Milo sit by the hearth after dark with a warm cloth on his arms—we can't spend him like cordwood."
+                        };
+                return PickUnused(lines, pick, used);
+            }
+
+            if (ctx.SickCount > 0 && !string.IsNullOrEmpty(ctx.FirstSickName))
+            {
+                string sickWho = FirstName(ctx.FirstSickName);
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        sickWho + " stayed under the quilt coughing while the rest of us tiptoed around the cabin.",
+                        "Mom kept checking " + sickWho + "'s forehead with the back of her hand all afternoon."
+                    }
+                    : new[]
+                    {
+                        sickWho + " is fighting a wet cough in the sick tent; I kept the broth hot and the blankets dry.",
+                        "Checked on " + sickWho + " every couple of hours while the rest of the camp pulled double shifts."
+                    };
+                return PickUnused(lines, pick, used);
+            }
+
+            // Contextual work descriptions naming actual people and jobs (never zero counts or raw numbers)
+            string woodLead = ctx.WoodWorkers.Count > 0 ? FirstName(ctx.WoodWorkers[0]) : "";
+            string foodLead = ctx.FoodWorkers.Count > 0 ? FirstName(ctx.FoodWorkers[0]) : "";
+            string scoutLead = ctx.ScoutWorkers.Count > 0 ? FirstName(ctx.ScoutWorkers[0]) : "";
+            string heatLead = ctx.HeatWorkers.Count > 0 ? FirstName(ctx.HeatWorkers[0]) : "";
+
+            if (ctx.ScoutFoundSupplies && scoutLead.Length > 0)
+            {
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        scoutLead + " came back from the ridge with a full pack and snow caked up to the knees.",
+                        scoutLead + " spotted a sheltered cache out past the lookout and hauled it home before dark."
+                    }
+                    : new[]
+                    {
+                        scoutLead + " worked the upper ridge and brought back extra stores before the light gave out.",
+                        scoutLead + " returned from the tree line grinning through frostbite cream with salvage strapped to the pack."
+                    };
+                return PickUnused(lines, pick, used);
+            }
+
+            if (ctx.WoodGathered > 0 && ctx.FoodGathered > 0)
+            {
+                string wWho = woodLead.Length > 0 ? woodLead : "we";
+                string fWho = foodLead.Length > 0 ? foodLead : "we";
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        wWho + " stacked fresh pine by the wall while " + fWho + " worked the frozen berry slopes until dusk.",
+                        "The axe rang out in the timber all morning while " + fWho + " brought back a basket from the creek bed.",
+                        wWho + " hauled dry splits into the yard and " + fWho + " kept the smokehouse shelves from going bare.",
+                        "We smelled fresh pitch from " + wWho + "'s woodpile and pine-needle tea simmering on the stove."
+                    }
+                    : author == "David"
+                        ? new[]
+                        {
+                            wWho + " felled deadfall along the west slope while " + fWho + " combed the brush for anything edible.",
+                            "Kept the axe moving on the timberline while " + fWho + " worked the snow-crusted brambles before dark.",
+                            wWho + " brought in solid heartwood for the stove and " + fWho + " filled the pot for another night.",
+                            "Good honest work between the pines and the creek—wood stacked high enough to breathe, supper on the coals."
+                        }
+                        : new[]
+                        {
+                            wWho + " hauled split pine back to the porch while " + fWho + " gathered frozen rosehips and roots down the slope.",
+                            "Between " + wWho + " in the timber and " + fWho + " along the ridge brush, we earned our supper before dusk.",
+                            wWho + " kept the woodpile honest today while " + fWho + " brought enough back to keep the soup pot thick.",
+                            "Everyone came in red-cheeked at twilight—fresh cordwood under the eaves and a warm pot on the grate."
+                        };
+                return PickUnused(lines, pick, used);
+            }
+
+            if (ctx.WoodGathered > 0)
+            {
+                string wWho = woodLead.Length > 0 ? woodLead : "We";
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        wWho + " spent the whole afternoon splitting pine logs until the snow around the stump turned yellow with chips.",
+                        "You could hear " + wWho + "'s axe echoing off the ridge all day long.",
+                        wWho + " dragged two fallen spruce limbs back through the gate and stacked them neat by the porch.",
+                        "Fresh pine resin stuck to " + wWho + "'s mittens after a full shift in the west timber."
+                    }
+                    : new[]
+                    {
+                        wWho + " worked the deadfall until dusk, stacking dry splits under the cabin eaves for the cold ahead.",
+                        wWho + " hauled timber from the west pines all afternoon so the stove won't starve tonight.",
+                        wWho + " cleared a downed larch along the fence line and split enough heartwood to carry us through the cold.",
+                        wWho + " kept the maul ringing in the pines until sunset, building the woodpile back up to shoulder height.",
+                        "A long shift in the timber for " + wWho + ", but the stack under the tarp finally looks solid again."
+                    };
+                return PickUnused(lines, pick, used);
+            }
+
+            if (ctx.FoodGathered > 0)
+            {
+                string fWho = foodLead.Length > 0 ? foodLead : "We";
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        fWho + " dug through the snow crust along the creek and came back with a full basket.",
+                        "We followed rabbit tracks past the berry bushes while " + fWho + " filled the canvas sack.",
+                        fWho + " found frozen rosehips and dry pine nuts along the south ridge before the shadows got long.",
+                        "The smokehouse smells better tonight after " + fWho + " spent all afternoon working the creek bends."
+                    }
+                    : new[]
+                    {
+                        fWho + " combed the frozen brambles and creek bank until twilight to keep the pantry ahead of hunger.",
+                        fWho + " worked the lee side of the slope all afternoon and brought back enough for a proper stew.",
+                        fWho + " checked the snare line along the alder thicket and came back with supper before dark.",
+                        fWho + " scraped through the crusted drifts below the ridge and kept the soup pot honest for another night.",
+                        "Cold hands and wet cuffs for " + fWho + ", but the canvas pack came home heavy enough to matter."
+                    };
+                return PickUnused(lines, pick, used);
+            }
+
+            if (heatLead.Length > 0)
+            {
+                string[] lines = author == "Milo"
+                    ? new[]
+                    {
+                        heatLead + " kept the fire crackling high while we dried our socks on the hearth stones.",
+                        "Nobody went far from the cabins today; " + heatLead + " tended the coals and kept the cabin warm."
+                    }
+                    : new[]
+                    {
+                        heatLead + " nursed the hearth all day, drying wet wool and keeping the chill off the bunkroom.",
+                        "We stayed close to the stove while " + heatLead + " fed the coals and let sore backs mend."
+                    };
+                return PickUnused(lines, pick, used);
+            }
+
+            string[] quietLines = author == "Milo"
+                ? new[]
+                {
+                    "We stayed inside most of the day mending mittens and listening to the wind in the chimney.",
+                    "A slow, quiet afternoon by the fire—nobody even had to shovel the porch step."
+                }
+                : new[]
+                {
+                    "A quiet day spent tending the coals, patching torn cuffs, and catching our breath.",
+                    "We took the afternoon slow inside the walls and let the camp recover its strength."
+                };
+            return PickUnused(quietLines, pick, used);
+        }
+
+        static string BuildClosing(GameState state, DayJournalContext ctx, string author, int pick, HashSet<string> used)
+        {
+            int left = Math.Max(0, Rules.WinterDays - ctx.Day);
+            int avgMorale = state.AverageMorale();
+            bool hasElias = HasLivingName(state, "Elias");
+            bool hasNora = HasLivingName(state, "Nora");
+
+            if (left == 0)
+            {
+                string[] finalLines = author == "Milo"
+                    ? new[] { "Twenty nights done. If the county plow is really on the high road, I'm going to be the first one to hear it." }
+                    : new[] { "Twenty nights behind us. If the county plow broke through the switchbacks, we'll hear diesel at first light." };
+                return PickUnused(finalLines, pick, used);
+            }
+
+            if (left <= 3)
+            {
+                string unit = left == 1 ? "One night left" : (left + " nights left");
+                string[] countdown = author == "Milo"
+                    ? new[]
+                    {
+                        unit + " until the plow—I keep listening for engines every time the wind drops.",
+                        unit + " on the calendar, and even Dad looked up at the ridge road twice after supper.",
+                        "Almost out of Ironwood Pass now, and I already know what I want for breakfast back home."
+                    }
+                    : new[]
+                    {
+                        unit + " until the road crew reaches the summit; nobody wants to lose their nerve on the last mile.",
+                        unit + " to hold the hearth, and every log on the stack feels like a promise.",
+                        "We are counting by hours now, listening through the pine wind for the low rumble of the plow."
+                    };
+                return PickUnused(countdown, pick, used);
+            }
+
+            if (state.Food <= 4)
+            {
+                string[] hungry = author == "Milo"
+                    ? new[]
+                    {
+                        "The smokehouse shelf is looking awful empty, so I didn't ask for seconds.",
+                        "Mom counted the tins twice before closing the pantry latch."
+                    }
+                    : new[]
+                    {
+                        "The pantry shelves are showing bare boards; tomorrow has to go to foraging.",
+                        "We are scraping the bottom of the crate now—one thin day away from real hunger."
+                    };
+                return PickUnused(hungry, pick, used);
+            }
+
+            if (state.Warmth < 42 || ctx.ColdNight)
+            {
+                string[] chilly = author == "Milo"
+                    ? new[]
+                    {
+                        "I pulled my wool hat down over my ears under the quilt and blew warm air into my sleeves.",
+                        "The cabin never really got warm tonight, even right beside the stove bricks."
+                    }
+                    : new[]
+                    {
+                        "The chill never quite left the corners tonight; we'll need more dry wood before dusk tomorrow.",
+                        "You can feel the ridge cold pressing through the chinking whenever the coals dip."
+                    };
+                return PickUnused(chilly, pick, used);
+            }
+
+            if (hasNora && (ctx.Day % 4 == 1))
+            {
+                string[] noraLines = author == "Milo"
+                    ? new[]
+                    {
+                        "Nora showed me how to tie a snare knot with cold-stiff string after supper.",
+                        "Nora whittled a tiny spruce fox while her boots dried by the bricks and left it on my bunk."
+                    }
+                    : new[]
+                    {
+                        "Nora doesn't talk much, but she sharpens her knife by the fire and pulls twice her weight.",
+                        "Nora repaired the smokehouse latch without being asked—some people speak with their hands."
+                    };
+                string picked = TryPickUnused(noraLines, pick, used);
+                if (picked != null) return picked;
+            }
+
+            if (hasElias && (ctx.Day % 4 == 3))
+            {
+                string[] eliasLines = author == "Milo"
+                    ? new[]
+                    {
+                        "Elias spread his leather map across the table and traced the creek bends with a burnt match.",
+                        "Elias taught me how to tell wind direction by watching the snow plumes off the summit."
+                    }
+                    : new[]
+                    {
+                        "Elias knows every contour of Ironwood Pass; having another steady pair of eyes changes the whole camp.",
+                        "Elias sat up late penciling drift depths in his survey book, calm as a man waiting for a train."
+                    };
+                string picked = TryPickUnused(eliasLines, pick, used);
+                if (picked != null) return picked;
+            }
+
+            if (state.FamilyBond >= 70 && avgMorale >= 65)
+            {
+                string[] warm = author == "Milo"
+                    ? new[]
+                    {
+                        "Dad told a story about the summer lake until I drifted off, and I think we're really going to make it.",
+                        "Mom laughed when I burnt my toast on the stove lid, which made the whole cabin feel warmer.",
+                        "We played twenty questions by lantern light until the coals turned red and low.",
+                        "Nobody snapped at anybody all evening, and the bunkroom smells like dry cedar."
+                    }
+                    : author == "David"
+                        ? new[]
+                        {
+                            "Heard Clara and Milo laughing over a card game at the table—best sound on this mountain.",
+                            "Spirits are holding steady; as long as we pull the same direction, the pass won't break us.",
+                            "We've still got wood under the tarp and each other inside the walls, and that's enough.",
+                            "Watched Milo fall asleep with his boots lined up neatly beside mine and felt my chest loosen."
+                        }
+                        : new[]
+                        {
+                            "Spirits held steady around the stove tonight; as long as we stay together, the pass won't win.",
+                            "David fixed the loose hinge on the cupboard while Milo quizzed him on state capitals.",
+                            "There is still warmth in the timber and kindness at the table—two things the frost can't touch.",
+                            "Everyone went to their bunks tired in the good way, with dry socks and full bellies."
+                        };
+                return PickUnused(warm, pick, used);
+            }
+
+            if (state.FamilyBond < 50 || avgMorale <= 42)
+            {
+                string[] strained = author == "Milo"
+                    ? new[]
+                    {
+                        "Everyone went quiet after supper, and I pretended to sleep so they wouldn't know I was listening.",
+                        "Nobody told any stories tonight—just the wind scraping along the roof.",
+                        "Mom and Dad spoke in low voices by the door for a long time after the lantern went out."
+                    }
+                    : new[]
+                    {
+                        "Nobody had much to say after the bowls were rinsed; the winter is wearing thin on all of us.",
+                        "Tempers are brittle around the stove, and every small chore feels like an argument waiting to happen.",
+                        "We're still breathing, still fed, but the strain is starting to show around everyone's eyes."
+                    };
+                return PickUnused(strained, pick, used);
+            }
+
+            string[] steady = author == "Milo"
+                ? new[]
+                {
+                    "One more page filled in the notebook, and one day closer to seeing our own driveway again.",
+                    "I tucked my boots near the bricks so they'll be ready when the sun hits the ridge.",
+                    "The fire settled down to a soft orange glow while the pines creaked outside.",
+                    "Tomorrow I want to check if the icicles on the porch grew any longer."
+                }
+                : author == "David"
+                    ? new[]
+                    {
+                        "Stores are holding for now; keep the rhythm steady and don't get careless.",
+                        "Not an easy day, not a disaster either—on Ironwood Pass I'll take that trade.",
+                        "The cabin is tight, the hearth is lit, and morning will bring whatever work needs doing.",
+                        "One more night earned out of the mountain's teeth."
+                    }
+                    : new[]
+                    {
+                        "We have enough in the larder and enough glow in the stove to face morning without dread.",
+                        "Not much to celebrate, nothing to despair over—just another winter day held together by stubbornness.",
+                        "I set the kettle back on the edge of the grate so we'll have warm water at first light.",
+                        "The mountain takes what it can, and tonight we didn't give it an inch."
+                    };
+            return PickUnused(steady, pick, used);
+        }
+
+        static bool HasLivingName(GameState state, string firstName)
+        {
+            if (state == null || state.Survivors == null) return false;
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                Survivor s = state.Survivors[i];
+                if (s.Alive && s.Name != null && s.Name.StartsWith(firstName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static string FirstName(string fullName)
+        {
+            if (string.IsNullOrWhiteSpace(fullName)) return "";
+            int space = fullName.IndexOf(' ');
+            return space > 0 ? fullName.Substring(0, space) : fullName;
         }
     }
 }

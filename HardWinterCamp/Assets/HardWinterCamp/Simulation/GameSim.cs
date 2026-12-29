@@ -617,6 +617,7 @@ namespace HardWinterCamp.Simulation
 
                 if (job == Job.Wood)
                 {
+                    if (_todayCtx != null) _todayCtx.WoodWorkers.Add(s.Name);
                     int baseYield = s.IsChild ? Rules.ChildWoodYield : Rules.WoodYield;
                     int gain = baseYield + (s.Trait == Trait.Woodwise ? 1 : 0);
                     if (State.ScoutedToday)
@@ -628,6 +629,7 @@ namespace HardWinterCamp.Simulation
                 }
                 else if (job == Job.Food)
                 {
+                    if (_todayCtx != null) _todayCtx.FoodWorkers.Add(s.Name);
                     int baseYield = s.IsChild ? Rules.ChildFoodYield : Rules.FoodYield;
                     int gain = baseYield + (s.Trait == Trait.Forager ? 1 : 0);
                     if (State.ScoutedToday)
@@ -639,6 +641,7 @@ namespace HardWinterCamp.Simulation
                 }
                 else if (job == Job.Heat)
                 {
+                    if (_todayCtx != null) _todayCtx.HeatWorkers.Add(s.Name);
                     int baseHeat = s.IsChild ? Rules.ChildHeatGain : Rules.HeatGain;
                     int gain = s.Sick ? baseHeat / 2 : baseHeat;
                     if (s.Trait == Trait.Hearthwise)
@@ -654,6 +657,7 @@ namespace HardWinterCamp.Simulation
                 else if (job == Job.Scout)
                 {
                     scouted = true;
+                    if (_todayCtx != null) _todayCtx.ScoutWorkers.Add(s.Name);
                     int findChance = s.Trait == Trait.Pathfinder ? 55 : 35;
                     if (storm == StormMode.ScoutOnly)
                     {
@@ -661,6 +665,7 @@ namespace HardWinterCamp.Simulation
                     }
                     if (rng.Chance(findChance))
                     {
+                        if (_todayCtx != null) _todayCtx.ScoutFoundSupplies = true;
                         if (rng.Chance(50))
                         {
                             foodGain += storm == StormMode.ScoutOnly ? 0 : 2;
@@ -683,6 +688,7 @@ namespace HardWinterCamp.Simulation
                 }
                 else if (job == Job.Rest)
                 {
+                    if (_todayCtx != null) _todayCtx.RestWorkers.Add(s.Name);
                     int heal = s.IsChild ? Rules.ChildRestHeal : Rules.RestHeal;
                     s.Health = Clamp(s.Health + heal, 0, 100);
                     s.Morale = Clamp(s.Morale + 4, 0, 100);
@@ -729,9 +735,17 @@ namespace HardWinterCamp.Simulation
             State.Food += foodGain;
             if (_todayCtx != null) { _todayCtx.WoodGathered = woodGain; _todayCtx.FoodGathered = foodGain; }
             State.Wood -= heatWood;
-            if (woodGain > 0 || foodGain > 0)
+            if (woodGain > 0 && foodGain > 0)
             {
                 AddLog("Gathered " + woodGain + " wood and " + foodGain + " food.");
+            }
+            else if (woodGain > 0)
+            {
+                AddLog("Gathered " + woodGain + " wood.");
+            }
+            else if (foodGain > 0)
+            {
+                AddLog("Gathered " + foodGain + " food.");
             }
 
             int warmth = State.Warmth + heatGain;
@@ -800,6 +814,20 @@ namespace HardWinterCamp.Simulation
             }
 
             ApplySicknessNight(rng);
+            if (_todayCtx != null)
+            {
+                for (int i = 0; i < State.Survivors.Count; i++)
+                {
+                    if (State.Survivors[i].Alive && State.Survivors[i].Sick)
+                    {
+                        _todayCtx.SickCount++;
+                        if (string.IsNullOrEmpty(_todayCtx.FirstSickName))
+                        {
+                            _todayCtx.FirstSickName = State.Survivors[i].Name;
+                        }
+                    }
+                }
+            }
             KillTheDead();
             State.ScoutedToday = scouted;
             State.DayResolved = true;
