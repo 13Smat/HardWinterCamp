@@ -33,6 +33,73 @@ namespace HardWinterCamp.Presentation
         internal string DataRoot { get; private set; }
         internal bool StorageReady { get; private set; }
 
+        const string FullscreenPref = "hwc.display.fullscreen";
+        bool _fullscreen = true;
+        bool _displayApplied;
+
+        void ApplyStartupDisplay()
+        {
+            if (_displayApplied || PlaytestLaunch.AutoEnabled)
+            {
+                _displayApplied = true;
+                return;
+            }
+            _displayApplied = true;
+            // Stale Screenmanager prefs from earlier builds can force 1280x720 windowed.
+            // Until the player uses the new toggle, the default is borderless fullscreen.
+            bool fullscreen = true;
+            if (PlayerPrefs.HasKey(FullscreenPref))
+            {
+                fullscreen = PlayerPrefs.GetInt(FullscreenPref, 1) != 0;
+            }
+            ApplyDisplay(fullscreen);
+        }
+
+        void Update()
+        {
+            HandleDisplayKeys();
+        }
+
+        void HandleDisplayKeys()
+        {
+            if (PlaytestLaunch.AutoEnabled)
+            {
+                return;
+            }
+            // Read keys here rather than in OnGUI: the player does not deliver F11
+            // as an IMGUI KeyDown, so the old OnGUI check never toggled.
+            bool alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            bool altEnter = alt && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter));
+            if (Input.GetKeyDown(KeyCode.F11) || altEnter)
+            {
+                SetFullscreen(!_fullscreen);
+            }
+        }
+
+        void SetFullscreen(bool fullscreen)
+        {
+            ApplyDisplay(fullscreen);
+            PlayerPrefs.SetInt(FullscreenPref, fullscreen ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        void ApplyDisplay(bool fullscreen)
+        {
+            _fullscreen = fullscreen;
+            if (fullscreen)
+            {
+                int w = Display.main.systemWidth;
+                int h = Display.main.systemHeight;
+                if (w < 640) w = Screen.currentResolution.width;
+                if (h < 480) h = Screen.currentResolution.height;
+                Screen.SetResolution(w, h, FullScreenMode.FullScreenWindow);
+            }
+            else
+            {
+                Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
+            }
+        }
+
         void Awake()
         {
             string root;
@@ -61,6 +128,7 @@ namespace HardWinterCamp.Presentation
             _telemetry.StartSession();
             _pixel = MakeColor(Color.white);
             _scene = new CampSceneView(_pixel);
+            ApplyStartupDisplay();
         }
 
         void OnApplicationQuit()
@@ -86,8 +154,17 @@ namespace HardWinterCamp.Presentation
             }
         }
 
+        float _uiScale = 1f;
+        float _vw = 1280f;
+        float _vh = 720f;
+
         void OnGUI()
         {
+            _uiScale = CampUiLayout.UiScale(Screen.width, Screen.height);
+            _vw = Screen.width / _uiScale;
+            _vh = Screen.height / _uiScale;
+            Matrix4x4 previousMatrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(_uiScale, _uiScale, 1f));
             GUI.skin.label.fontSize = 16;
             GUI.skin.button.fontSize = 15;
             GUI.skin.box.fontSize = 16;
@@ -100,6 +177,14 @@ namespace HardWinterCamp.Presentation
             {
                 DrawPlay();
             }
+            GUI.matrix = previousMatrix;
+        }
+
+        Vector2 GuiMouse()
+        {
+            Vector2 m = Event.current.mousePosition;
+            float scale = _uiScale <= 0f ? 1f : _uiScale;
+            return new Vector2(m.x / scale, m.y / scale);
         }
 
         internal bool SceneSettled
@@ -140,15 +225,15 @@ namespace HardWinterCamp.Presentation
         void DrawBackdrop()
         {
             GUI.color = new Color(0.08f, 0.11f, 0.16f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _pixel);
+            GUI.DrawTexture(new Rect(0, 0, _vw, _vh), _pixel);
             GUI.color = Color.white;
         }
 
         void DrawMenu()
         {
             float w = 460f;
-            float x = (Screen.width - w) * 0.5f;
-            GUI.Box(new Rect(x, 80, w, 460), "Hard Winter Camp");
+            float x = (_vw - w) * 0.5f;
+            GUI.Box(new Rect(x, 60, w, 520), "Hard Winter Camp");
             GUI.Label(new Rect(x + 24, 130, w - 48, 70), "Keep a mountain camp alive for 20 winter days. Assign work, face storms, sickness, and strangers.");
             if (GUI.Button(new Rect(x + 40, 220, w - 80, 40), "New winter"))
             {
@@ -172,10 +257,15 @@ namespace HardWinterCamp.Presentation
                 _telemetry.SetEnabled(tracking);
                 PersistProfile();
             }
-            GUI.Label(new Rect(x + 40, 416, w - 80, 50), "Tracking stays on this machine. Nothing is uploaded.");
+            GUI.Label(new Rect(x + 40, 416, w - 80, 40), "Tracking stays on this machine. Nothing is uploaded.");
+            if (GUI.Button(new Rect(x + 40, 462, w - 80, 40), _fullscreen ? "Fullscreen: On" : "Fullscreen: Off"))
+            {
+                SetFullscreen(!_fullscreen);
+            }
+            GUI.Label(new Rect(x + 40, 506, w - 80, 24), "Alt+Enter or F11 switches fullscreen.");
             if (!string.IsNullOrEmpty(_status))
             {
-                GUI.Label(new Rect(x + 40, 470, w - 80, 40), _status);
+                GUI.Label(new Rect(x + 40, 532, w - 80, 36), _status);
             }
         }
 
@@ -309,7 +399,7 @@ namespace HardWinterCamp.Presentation
             DrawForecast(state, x + 16f, y + 2f);
             GUI.skin.label.fontSize = size;
             GUI.skin.label.alignment = align;
-            Fill(new Rect(16, 50, Screen.width - 32, 1), new Color(1f, 1f, 1f, 0.08f));
+            Fill(new Rect(16, 50, _vw - 32, 1), new Color(1f, 1f, 1f, 0.08f));
         }
 
         /// <summary>kind: 0 food, 1 wood, 2 warmth, 3 people. Small code-drawn icons.</summary>
@@ -352,8 +442,8 @@ namespace HardWinterCamp.Presentation
 
         void DrawBottomBar(GameState state, bool modal, bool wasEnabled)
         {
-            float by = Screen.height - 46f;
-            Fill(new Rect(16, by - 8, Screen.width - 32, 1), new Color(1f, 1f, 1f, 0.08f));
+            float by = _vh - 46f;
+            Fill(new Rect(16, by - 8, _vw - 32, 1), new Color(1f, 1f, 1f, 0.08f));
             GUI.enabled = wasEnabled;
             if (GUI.Button(new Rect(16, by, 96, 34), "Save"))
             {
@@ -371,7 +461,7 @@ namespace HardWinterCamp.Presentation
 
             // Collapsed log: the latest line, plus a toggle that opens the full log.
             float logX = 336f;
-            float logRight = Screen.width - 16f - (state.Phase == DayPhase.Planning ? 330f : 0f);
+            float logRight = _vw - 16f - (state.Phase == DayPhase.Planning ? 330f : 0f);
             string latest = !modal && !string.IsNullOrEmpty(_status)
                 ? _status
                 : (state.Log.Count > 0 ? state.Log[state.Log.Count - 1] : "");
@@ -392,7 +482,7 @@ namespace HardWinterCamp.Presentation
             {
                 bool canRepeat = _sim.CanRepeatYesterday();
                 GUI.enabled = wasEnabled && !modal && canRepeat;
-                if (GUI.Button(new Rect(Screen.width - 16f - 314f, by, 170, 34), "Repeat yesterday"))
+                if (GUI.Button(new Rect(_vw - 16f - 314f, by, 170, 34), "Repeat yesterday"))
                 {
                     try
                     {
@@ -408,7 +498,7 @@ namespace HardWinterCamp.Presentation
                 GUI.enabled = wasEnabled && !modal && _sim.AllLivingAssigned();
                 EnsureSelectedStyle();
                 bool ready = _sim.AllLivingAssigned();
-                if (GUI.Button(new Rect(Screen.width - 16f - 132f, by, 132, 34), "End day", ready ? _selectedJob : GUI.skin.button))
+                if (GUI.Button(new Rect(_vw - 16f - 132f, by, 132, 34), "End day", ready ? _selectedJob : GUI.skin.button))
                 {
                     SafeEndDay();
                 }
@@ -562,13 +652,13 @@ namespace HardWinterCamp.Presentation
         void DrawAssignments(GameState state)
         {
             float x = _panelX;
-            float y = Mathf.Max(64f, _sceneY);
+            float y = _layout.ContentTop;
             int size = GUI.skin.label.fontSize;
             GUI.skin.label.fontSize = 14;
             DrawTinted(new Rect(x, y, _panelW, 22), "ASSIGNMENTS", new Color(0.92f, 0.72f, 0.38f));
             GUI.skin.label.fontSize = size;
 
-            Vector2 mouse = Event.current.mousePosition;
+            Vector2 mouse = GuiMouse();
             for (int i = 0; i < state.Survivors.Count; i++)
             {
                 Survivor s = state.Survivors[i];
@@ -651,7 +741,7 @@ namespace HardWinterCamp.Presentation
         {
             bool previousEnabled = GUI.enabled;
             Rect button = ToRect(slot);
-            Vector2 mouse = Event.current.mousePosition;
+            Vector2 mouse = GuiMouse();
             bool hovered = previousEnabled && JobIcons.Contains(slot, mouse.x, mouse.y);
             if (hovered && LogCovers(mouse))
             {
@@ -707,9 +797,9 @@ namespace HardWinterCamp.Presentation
             {
                 return false;
             }
-            float w = Mathf.Min(760f, Screen.width - 32f);
+            float w = Mathf.Min(760f, _vw - 32f);
             float h = 230f;
-            return new Rect(16f, Screen.height - 46f - 12f - h, w, h).Contains(mouse);
+            return new Rect(16f, _vh - 46f - 12f - h, w, h).Contains(mouse);
         }
 
         GUIStyle _selectedJob;
@@ -736,7 +826,7 @@ namespace HardWinterCamp.Presentation
 
         void DrawLogDrawer(GameState state, float bottomBarTop)
         {
-            float w = Mathf.Min(760f, Screen.width - 32f);
+            float w = Mathf.Min(760f, _vw - 32f);
             float h = 230f;
             float x = 16f;
             float y = bottomBarTop - 12f - h;
@@ -762,7 +852,7 @@ namespace HardWinterCamp.Presentation
             _logStart = Mathf.Clamp(_logStart, 0, maxStart);
 
             Event e = Event.current;
-            if (e.type == EventType.ScrollWheel && view.Contains(e.mousePosition))
+            if (e.type == EventType.ScrollWheel && view.Contains(GuiMouse()))
             {
                 _logStart += e.delta.y > 0f ? 1 : -1;
                 _logStart = Mathf.Clamp(_logStart, 0, maxStart);
@@ -794,8 +884,8 @@ namespace HardWinterCamp.Presentation
             {
                 return;
             }
-            Vector2 m = Event.current.mousePosition;
-            Rect box = ToRect(JobIcons.TooltipRect(tip, m.x, m.y, Screen.width, Screen.height));
+            Vector2 m = GuiMouse();
+            Rect box = ToRect(JobIcons.TooltipRect(tip, m.x, m.y, _vw, _vh));
             Fill(box, new Color(0.04f, 0.05f, 0.07f, 0.97f));
             int size = GUI.skin.label.fontSize;
             GUI.skin.label.fontSize = 14;
@@ -836,7 +926,7 @@ namespace HardWinterCamp.Presentation
         {
             Color previous = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.72f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _pixel);
+            GUI.DrawTexture(new Rect(0, 0, _vw, _vh), _pixel);
             GUI.color = previous;
         }
 
@@ -872,11 +962,11 @@ namespace HardWinterCamp.Presentation
             // Sit over the assignments panel so the camp, storm, and gate stay visible.
             float w = Mathf.Max(_panelW, 520f);
             float h = 390;
-            float x = Screen.width - 16f - w;
-            float y = (Screen.height - h) * 0.5f;
+            float x = _vw - 16f - w;
+            float y = (_vh - h) * 0.5f;
             Color previousDim = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.18f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _pixel);
+            GUI.DrawTexture(new Rect(0, 0, _vw, _vh), _pixel);
             GUI.color = previousDim;
             DrawOpaquePanel(new Rect(x, y, w, h), EventTitle(state.PendingEvent));
             GUI.Label(new Rect(x + 20, y + 36, w - 40, 40), EventBody(state));
@@ -901,8 +991,8 @@ namespace HardWinterCamp.Presentation
         {
             float w = 500;
             float h = 280;
-            float x = (Screen.width - w) * 0.5f;
-            float y = (Screen.height - h) * 0.5f;
+            float x = (_vw - w) * 0.5f;
+            float y = (_vh - h) * 0.5f;
             DrawModalBackdrop();
             DrawOpaquePanel(new Rect(x, y, w, h), state.Phase == DayPhase.Won ? "Winter survived" : "The camp is lost");
             GUI.Label(new Rect(x + 24, y + 42, w - 48, 28), state.OutcomeReason);

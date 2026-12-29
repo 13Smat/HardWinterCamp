@@ -194,7 +194,7 @@ namespace HardWinterCamp.Presentation
             TextAnchor align = GUI.skin.label.alignment;
             int size = GUI.skin.label.fontSize;
             GUI.skin.label.alignment = TextAnchor.MiddleCenter;
-            GUI.skin.label.fontSize = 12;
+            GUI.skin.label.fontSize = Mathf.Max(10, Mathf.RoundToInt(6f * Scale));
             GUI.Label(r, p.Name);
             GUI.skin.label.fontSize = size;
             GUI.skin.label.alignment = align;
@@ -210,7 +210,7 @@ namespace HardWinterCamp.Presentation
             TextAnchor align = GUI.skin.label.alignment;
             int size = GUI.skin.label.fontSize;
             GUI.skin.label.alignment = TextAnchor.MiddleCenter;
-            GUI.skin.label.fontSize = 11;
+            GUI.skin.label.fontSize = Mathf.Max(9, Mathf.RoundToInt(5.5f * Scale));
             GUI.Label(r, text);
             GUI.skin.label.fontSize = size;
             GUI.skin.label.alignment = align;
