@@ -1337,6 +1337,7 @@ namespace HardWinterCamp.Simulation
             if (state.HasFlag("exp_ranger_map")) lines.Add("Recovered the Ironwood Pass topo map from the Ranger Station.");
             if (state.HasFlag("exp_lodge_signs")) lines.Add("Found signs at the Collapsed Ski Lodge that six others reached the lower road.");
             if (state.HasFlag("exp_mine_coal")) lines.Add("Hauled dry anthracite coal out of the Old Mine to keep the stove roaring.");
+            if (state.MeagerRationDays >= 2) lines.Add("Stretched the pantry through " + state.MeagerRationDays + " nights of meager rations.");
             if (state.HasFlag("radio_repaired")) lines.Add("Repaired the forestry radio and caught the county plow band.");
             else if (state.HasFlag("exp_ranger_radio")) lines.Add("Used a spare Ranger Station tube to wake the forestry radio.");
             else if (state.HasFlag("radio_milo")) lines.Add("Let Milo tinker with the radio—he pulled in the road crew's signal.");

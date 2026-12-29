@@ -206,6 +206,12 @@ namespace HardWinterCamp.Simulation
             return list;
         }
 
+        public void SetRations(RationLevel rations)
+        {
+            RequirePhase(DayPhase.Planning);
+            State.Rations = rations;
+        }
+
         public void SetExpedition(ExpeditionSite site)
         {
             RequirePhase(DayPhase.Planning);
@@ -798,14 +804,57 @@ namespace HardWinterCamp.Simulation
             }
 
             int eaters = State.LivingCount();
-            int fed = Math.Min(State.Food, eaters);
+            RationLevel rations = State.Rations;
+            if (_todayCtx != null) _todayCtx.Rations = rations;
+            int foodNeed = Rules.RationFoodCost(eaters, rations);
+            int fed = Math.Min(State.Food, foodNeed);
             State.Food -= fed;
-            int unfed = eaters - fed;
+            int unfed = foodNeed - fed;
             if (unfed > 0)
             {
                 if (_todayCtx != null) _todayCtx.UnfedCount = unfed;
                 AddLog(unfed + " survivors go hungry.");
                 DamageUnfed(unfed);
+            }
+            else if (rations == RationLevel.Short)
+            {
+                for (int i = 0; i < State.Survivors.Count; i++)
+                {
+                    Survivor s = State.Survivors[i];
+                    if (!s.Alive) continue;
+                    if (s.IsChild)
+                    {
+                        s.Morale = Clamp(s.Morale - 3, 0, 100);
+                        s.Health = Clamp(s.Health - 2, 0, 100);
+                    }
+                    else
+                    {
+                        s.Morale = Clamp(s.Morale - 2, 0, 100);
+                    }
+                }
+                AddLog("Short rations tonight—the bowls come up light.");
+            }
+            else if (rations == RationLevel.Meager)
+            {
+                State.MeagerRationDays++;
+                State.AddFlag("meager_rations_used");
+                State.FamilyBond = Clamp(State.FamilyBond - 2, 0, 100);
+                for (int i = 0; i < State.Survivors.Count; i++)
+                {
+                    Survivor s = State.Survivors[i];
+                    if (!s.Alive) continue;
+                    if (s.IsChild)
+                    {
+                        s.Morale = Clamp(s.Morale - 9, 0, 100);
+                        s.Health = Clamp(s.Health - 8, 0, 100);
+                    }
+                    else
+                    {
+                        s.Morale = Clamp(s.Morale - 5, 0, 100);
+                        s.Health = Clamp(s.Health - 4, 0, 100);
+                    }
+                }
+                AddLog("Meager rations tonight—everyone turns in hungry, and Milo feels it hardest.");
             }
 
             int nightWood = Rules.NightWoodNeedForDay(State.Day);
@@ -861,7 +910,7 @@ namespace HardWinterCamp.Simulation
                 ShiftAllMorale(-4);
                 AddLog("The cold bites through the walls.");
             }
-            else if (unfed == 0 && State.Warmth >= 55)
+            else if (unfed == 0 && rations == RationLevel.Full && State.Warmth >= 55)
             {
                 ShiftAllMorale(2);
             }

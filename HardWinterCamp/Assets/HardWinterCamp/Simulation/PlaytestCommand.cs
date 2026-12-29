@@ -20,6 +20,7 @@ namespace HardWinterCamp.Simulation
         Intro,
         Skip,
         Expedition,
+        Rations,
         Quit,
         Help
     }
@@ -33,6 +34,7 @@ namespace HardWinterCamp.Simulation
         public Job? Job;
         public EventChoice? Choice;
         public ExpeditionSite? ExpeditionSite;
+        public RationLevel? Rations;
     }
 
     /// <summary>
@@ -162,6 +164,25 @@ namespace HardWinterCamp.Simulation
                     }
                     parsed.ExpeditionSite = parsedSite;
                     parsed.Argument1 = parts[1];
+                    break;
+                case "rations":
+                case "ration":
+                    parsed.Verb = PlaytestVerb.Rations;
+                    if (parts.Length != 2)
+                    {
+                        error = "Usage: rations <full|short|meager>";
+                        return false;
+                    }
+                    string rArg = parts[1].ToLowerInvariant();
+                    if (rArg == "full") parsed.Rations = RationLevel.Full;
+                    else if (rArg == "short") parsed.Rations = RationLevel.Short;
+                    else if (rArg == "meager") parsed.Rations = RationLevel.Meager;
+                    else
+                    {
+                        error = "Unknown ration level '" + parts[1] + "'. Use full, short, or meager.";
+                        return false;
+                    }
+                    parsed.Argument1 = rArg;
                     break;
                 case "repeat":
                     parsed.Verb = PlaytestVerb.Repeat;

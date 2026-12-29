@@ -1078,6 +1078,7 @@ namespace HardWinterCamp.Presentation
             }
 
             float belowRowsY = CampUiLayout.Row(_layout, Math.Max(0, state.Survivors.Count - 1)).Row.Bottom + 10f;
+            belowRowsY = DrawRationControl(state, belowRowsY);
             belowRowsY = DrawExpeditionPicker(state, belowRowsY);
             belowRowsY = DrawLastExpeditionReport(state, belowRowsY);
 
@@ -1085,6 +1086,59 @@ namespace HardWinterCamp.Presentation
             {
                 DrawDay1Hints(state, belowRowsY + 6f);
             }
+        }
+
+        float DrawRationControl(GameState state, float startY)
+        {
+            if (state.Phase != DayPhase.Planning)
+            {
+                return startY;
+            }
+            float x = _panelX;
+            float w = _panelW;
+            int eaters = state.LivingCount();
+            float labelW = 72f;
+            float gap = 5f;
+            float btnW = (w - labelW - gap * 2f) / 3f;
+            float h = 26f;
+
+            int prevSize = GUI.skin.label.fontSize;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+            GUI.skin.label.fontSize = 12;
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            DrawTinted(new Rect(x, startY + 4f, labelW, 20f), "RATIONS", new Color(0.92f, 0.72f, 0.38f));
+            GUI.skin.label.fontStyle = FontStyle.Normal;
+            GUI.skin.label.fontSize = prevSize;
+
+            EnsureSelectedStyle();
+            Vector2 mouse = GuiMouse();
+            RationLevel[] levels = { RationLevel.Full, RationLevel.Short, RationLevel.Meager };
+            string[] names = { "Full", "Short", "Meager" };
+
+            for (int i = 0; i < levels.Length; i++)
+            {
+                RationLevel lvl = levels[i];
+                int cost = Rules.RationFoodCost(eaters, lvl);
+                Rect r = new Rect(x + labelW + i * (btnW + gap), startY, btnW, h);
+                bool active = state.Rations == lvl;
+                if (GUI.Button(r, names[i] + " (" + cost + ")", active ? _selectedJob : GUI.skin.button))
+                {
+                    PlayClick();
+                    _sim.SetRations(lvl);
+                    SaveNow();
+                }
+                if (r.Contains(mouse))
+                {
+                    if (lvl == RationLevel.Full)
+                        _jobTooltip = "Full rations (" + cost + " food tonight): Keeps morale steady and heals well.";
+                    else if (lvl == RationLevel.Short)
+                        _jobTooltip = "Short rations (" + cost + " food tonight): Saves food. -2 morale (-3 morale, -2 hp for Milo).";
+                    else
+                        _jobTooltip = "Meager rations (" + cost + " food tonight): Deep savings. -5 morale/-4 hp adults; Milo suffers -9 morale/-8 hp and -2 Bond.";
+                }
+            }
+
+            return startY + h + 10f;
         }
 
         bool HasScoutAssigned(GameState state)

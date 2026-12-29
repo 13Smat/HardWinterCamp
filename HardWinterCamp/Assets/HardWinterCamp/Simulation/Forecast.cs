@@ -138,12 +138,13 @@ namespace HardWinterCamp.Simulation
             int woodAfterMax = woodAfterMin + scoutWoodCap * scouts;
 
             int eaters = forecast.Eaters;
-            int fedMin = Math.Min(foodAfterMin, eaters);
-            int fedMax = Math.Min(foodAfterMax, eaters);
+            int foodNeed = Rules.RationFoodCost(eaters, state.Rations);
+            int fedMin = Math.Min(foodAfterMin, foodNeed);
+            int fedMax = Math.Min(foodAfterMax, foodNeed);
             forecast.MealsEaten = fedMin;
             forecast.FoodMin = foodAfterMin - fedMin;
             forecast.FoodMax = foodAfterMax - fedMax;
-            forecast.HungryPossible = foodAfterMin < eaters;
+            forecast.HungryPossible = foodAfterMin < foodNeed;
 
             int nightWood = Rules.NightWoodNeedForDay(state.Day);
             int fedLoss = Rules.FedWarmthLossForDay(state.Day);

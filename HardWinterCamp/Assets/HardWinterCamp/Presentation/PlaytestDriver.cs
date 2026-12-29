@@ -218,6 +218,12 @@ namespace HardWinterCamp.Presentation
                     _game.SetStatus("Scout destination: " + ExpeditionCatalog.Get(command.ExpeditionSite.Value).Name + ".");
                     _game.SaveNow();
                     return false;
+                case PlaytestVerb.Rations:
+                    RequirePlay();
+                    _game.Sim.SetRations(command.Rations.Value);
+                    _game.SetStatus("Rations set to " + command.Rations.Value.ToString() + ".");
+                    _game.SaveNow();
+                    return false;
                 case PlaytestVerb.EndDay:
                     RequirePlay();
                     int before = _game.Sim.State.Day;
@@ -424,6 +430,8 @@ namespace HardWinterCamp.Presentation
             sb.Append("    \"stormWarned\": ").Append(st.StormWarned ? "true" : "false").Append(",\n");
             Field(sb, "pendingEvent", st.PendingEvent.ToString(), true, 4);
             Field(sb, "pendingStoryId", st.PendingStoryId ?? "", true, 4);
+            Field(sb, "rations", st.Rations.ToString(), true, 4);
+            sb.Append("    \"meagerRationDays\": ").Append(st.MeagerRationDays).Append(",\n");
             Field(sb, "selectedExpedition", ExpeditionCatalog.EffectiveSite(st).ToString(), true, 4);
             Field(sb, "lastExpeditionSite", st.LastExpeditionSiteName ?? "", true, 4);
             Field(sb, "lastExpeditionReport", st.LastExpeditionReport ?? "", true, 4);

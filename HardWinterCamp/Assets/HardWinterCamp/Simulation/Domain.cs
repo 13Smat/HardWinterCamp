@@ -43,6 +43,13 @@ namespace HardWinterCamp.Simulation
         StrangersTakeIn = 9
     }
 
+    public enum RationLevel
+    {
+        Full = 0,
+        Short = 1,
+        Meager = 2
+    }
+
     public enum Trait
     {
         Steady = 0,
@@ -69,6 +76,14 @@ namespace HardWinterCamp.Simulation
         public const int ChildWoodYield = 2;
         public const int ChildFoodYield = 2;
         public const int ChildHeatGain = 8;
+
+        public static int RationFoodCost(int eaters, RationLevel rations)
+        {
+            if (eaters <= 0) return 0;
+            if (rations == RationLevel.Short) return Math.Max(1, (eaters + 1) / 2);
+            if (rations == RationLevel.Meager) return Math.Max(1, eaters / 3);
+            return eaters;
+        }
 
         public static int NightWoodNeedForDay(int day)
         {
@@ -171,6 +186,8 @@ namespace HardWinterCamp.Simulation
         public EventKind PendingEvent;
         public string PendingStoryId = "";
         public string LastStoryOutcome = "";
+        public RationLevel Rations = RationLevel.Full;
+        public int MeagerRationDays;
         public ExpeditionSite SelectedExpedition = ExpeditionSite.FrozenCreek;
         public string LastExpeditionSiteName = "";
         public string LastExpeditionReport = "";
@@ -208,6 +225,8 @@ namespace HardWinterCamp.Simulation
                 PendingEvent = PendingEvent,
                 PendingStoryId = PendingStoryId,
                 LastStoryOutcome = LastStoryOutcome,
+                Rations = Rations,
+                MeagerRationDays = MeagerRationDays,
                 SelectedExpedition = SelectedExpedition,
                 LastExpeditionSiteName = LastExpeditionSiteName,
                 LastExpeditionReport = LastExpeditionReport,

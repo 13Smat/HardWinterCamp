@@ -33,6 +33,7 @@ namespace HardWinterCamp.Simulation
         public bool HadStorm;
         public bool StormSheltered;
         public int UnfedCount;
+        public RationLevel Rations;
         public bool Froze;
         public bool ColdNight;
         public bool MiloOverworked;
@@ -409,6 +410,50 @@ namespace HardWinterCamp.Simulation
                         "We woke shivering to a black stove and frost glistening on the cabin nailheads."
                     };
                 return PickUnused(lines, pick, used);
+            }
+
+            if (ctx.UnfedCount == 0 && ctx.Rations == RationLevel.Meager)
+            {
+                string[] rLines = author == "Milo"
+                    ? new[]
+                    {
+                        "My soup bowl only covered the bottom tonight, and I tried not to stare at the pot while Dad slid me his crust.",
+                        "Everyone got a half-cup of thin broth on meager rations; my stomach kept talking after the lantern went out."
+                    }
+                    : author == "David"
+                        ? new[]
+                        {
+                            "Put the camp on meager rations tonight to stretch the shelf. Watching Milo scrape a thin bowl is worse than the cold.",
+                            "Watered the stew down to stretch another day out of the pantry; nobody complained aloud, which somehow felt heavier."
+                        }
+                        : new[]
+                        {
+                            "We cut down to meager rations tonight—thin broth and a split biscuit, and Milo went to his bunk too quiet.",
+                            "Stretching the larder on meager bowls buys us time on paper, though I can see the cost around Milo's eyes."
+                        };
+                return PickUnused(rLines, pick, used);
+            }
+
+            if (ctx.UnfedCount == 0 && ctx.Rations == RationLevel.Short)
+            {
+                string[] sLines = author == "Milo"
+                    ? new[]
+                    {
+                        "Supper was on short rations tonight, so we ate slow and drank extra pine tea to fill the corners.",
+                        "Mom ladled short bowls to save the tins for later, and nobody asked for seconds."
+                    }
+                    : author == "David"
+                        ? new[]
+                        {
+                            "Kept supper on short rations to guard the pantry margin—enough to quiet the stomach, not enough to forget winter.",
+                            "Short bowls around the table tonight; the extra tin stays on the shelf for when the drifts get worse."
+                        }
+                        : new[]
+                        {
+                            "We held supper to short rations tonight, saving a tin back against the deeper freeze ahead.",
+                            "Smaller spoons at the table tonight—everyone kept their chin up, though the quiet lasted longer after dishes."
+                        };
+                return PickUnused(sLines, pick, used);
             }
 
             if (ctx.UnfedCount > 0)

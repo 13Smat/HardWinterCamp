@@ -33,6 +33,8 @@ namespace HardWinterCamp.Simulation
             WriteInt(sb, "pendingEvent", (int)state.PendingEvent, false);
             WriteString(sb, "pendingStoryId", state.PendingStoryId ?? "", false);
             WriteString(sb, "lastStoryOutcome", state.LastStoryOutcome ?? "", false);
+            WriteInt(sb, "rations", (int)state.Rations, false);
+            WriteInt(sb, "meagerRationDays", state.MeagerRationDays, false);
             WriteInt(sb, "selectedExpedition", (int)state.SelectedExpedition, false);
             WriteString(sb, "lastExpeditionSiteName", state.LastExpeditionSiteName ?? "", false);
             WriteString(sb, "lastExpeditionReport", state.LastExpeditionReport ?? "", false);
@@ -131,6 +133,8 @@ namespace HardWinterCamp.Simulation
                 case "pendingEvent": state.PendingEvent = (EventKind)reader.ReadInt(); break;
                 case "pendingStoryId": state.PendingStoryId = reader.ReadString(); break;
                 case "lastStoryOutcome": state.LastStoryOutcome = reader.ReadString(); break;
+                case "rations": state.Rations = (RationLevel)reader.ReadInt(); break;
+                case "meagerRationDays": state.MeagerRationDays = reader.ReadInt(); break;
                 case "selectedExpedition": state.SelectedExpedition = (ExpeditionSite)reader.ReadInt(); break;
                 case "lastExpeditionSiteName": state.LastExpeditionSiteName = reader.ReadString(); break;
                 case "lastExpeditionReport": state.LastExpeditionReport = reader.ReadString(); break;
