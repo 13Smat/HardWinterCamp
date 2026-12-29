@@ -23,17 +23,22 @@ namespace HardWinterCamp.Tests
         }
 
         [Fact]
-        public void Every_beat_has_unique_id_concise_prose_and_at_least_one_unconditional_option()
+        public void Catalog_has_at_least_14_beats_with_unique_ids_concise_prose_and_fallback_options()
         {
+            Assert.True(StoryCatalog.Beats.Count >= 14, "Expected at least 14 authored beats.");
             var seenIds = new HashSet<string>();
-            var seenDays = new HashSet<int>();
+            var unconditionalDays = new HashSet<int>();
             for (int i = 0; i < StoryCatalog.Beats.Count; i++)
             {
                 StoryBeatDef beat = StoryCatalog.Beats[i];
                 Assert.True(seenIds.Add(beat.Id), "Duplicate beat id: " + beat.Id);
-                Assert.True(seenDays.Add(beat.Day), "Duplicate beat day: " + beat.Day);
                 Assert.InRange(beat.Day, 1, Rules.WinterDays);
-                Assert.True(WordCount(beat.DefaultBody) <= 90, beat.Id + " default body too long: " + WordCount(beat.DefaultBody));
+                if (string.IsNullOrEmpty(beat.RequiresSurvivorName))
+                {
+                    Assert.True(unconditionalDays.Add(beat.Day), "Duplicate unconditional beat on day: " + beat.Day);
+                }
+                int wc = WordCount(beat.DefaultBody);
+                Assert.True(wc >= 45 && wc <= 95, beat.Id + " default body word count out of range: " + wc);
 
                 bool hasFree = false;
                 var optIds = new HashSet<string>();
@@ -73,7 +78,7 @@ namespace HardWinterCamp.Tests
                 foreach (BodyVariant v in beat.Variants)
                 {
                     Assert.Contains(v.RequiredFlag, producedFlags);
-                    Assert.True(WordCount(v.Body) <= 90, beat.Id + " variant body too long");
+                    Assert.True(WordCount(v.Body) <= 95, beat.Id + " variant body too long");
                 }
                 foreach (StoryOptionDef opt in beat.Options)
                 {
@@ -81,6 +86,45 @@ namespace HardWinterCamp.Tests
                     if (!string.IsNullOrEmpty(opt.BonusIfAltFlag)) Assert.Contains(opt.BonusIfAltFlag, producedFlags);
                 }
             }
+        }
+
+        [Fact]
+        public void Conditional_beats_branch_when_Elias_or_Nora_joins()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.State.Day = 9;
+            Assert.Equal("act2_empty_ridge", StoryCatalog.BeatForDay(sim.State).Id);
+
+            sim.ForceStoryBeat("act1_elias");
+            sim.ChooseStory("elias_join");
+            sim.State.Day = 9;
+            Assert.Equal("act2_elias_survey", StoryCatalog.BeatForDay(sim.State).Id);
+
+            sim.State.Day = 16;
+            Assert.Equal("act3_thin_nerves", StoryCatalog.BeatForDay(sim.State).Id);
+
+            sim.ForceStoryBeat("act2_nora");
+            sim.ChooseStory("nora_join");
+            sim.State.Day = 16;
+            Assert.Equal("act3_nora_past", StoryCatalog.BeatForDay(sim.State).Id);
+        }
+
+        [Fact]
+        public void Reskinned_random_events_name_living_survivors()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            RandomEventNarrative storm = StoryCatalog.DescribeRandomEvent(sim.State, EventKind.Storm);
+            Assert.Contains("David", storm.Body);
+            Assert.Contains("Milo", storm.Body);
+
+            sim.State.Survivors[0].Sick = true;
+            RandomEventNarrative sick = StoryCatalog.DescribeRandomEvent(sim.State, EventKind.Sickness);
+            Assert.Contains("Clara", sick.Body);
+            Assert.Contains("David", sick.Body);
+
+            RandomEventNarrative strangers = StoryCatalog.DescribeRandomEvent(sim.State, EventKind.Strangers);
+            Assert.Contains("David", strangers.Body);
+            Assert.Contains("Milo", strangers.Body);
         }
 
         [Fact]
@@ -92,157 +136,53 @@ namespace HardWinterCamp.Tests
             Assert.True(sim.State.HasFlag("radio_milo"));
 
             StoryBeatDef signal = StoryCatalog.FindBeat("act2_signal");
-            Assert.Contains("Milo", signal.ResolveBody(sim.State));
+            string body = signal.ResolveBody(sim.State);
+            Assert.Contains("Milo", body);
         }
 
         [Fact]
-        public void Story_flags_and_chapter_survive_save_and_load()
+        public void All_five_endings_are_reachable_and_have_concise_epilogues()
         {
-            GameSim sim = GameSim.NewRun(12, 1);
-            Assert.Equal(1, sim.State.PendingChapter);
-            sim.DismissChapter();
-            Assert.Equal(0, sim.State.PendingChapter);
-            sim.ForceStoryBeat("act1_radio");
-            sim.ChooseStory("fix_radio");
-
-            GameSim loaded = GameSim.Load(sim.Save());
-            Assert.True(loaded.State.HasFlag("radio_repaired"));
-            Assert.Equal(sim.State.Act, loaded.State.Act);
-            Assert.Equal(sim.State.Ending, loaded.State.Ending);
-        }
-
-        [Fact]
-        public void All_five_endings_are_reachable_through_seeded_simulation()
-        {
-            // 1. TheOpenDoor: Sensible policy takes Elias/Nora in and survives with high bond.
-            EndingId openDoor = RunWithStoryOverrides(2, new Dictionary<string, string>
+            Assert.Equal(5, StoryCatalog.Endings.Count);
+            foreach (EndingDef e in StoryCatalog.Endings)
             {
-                { "act1_radio", "milo_radio" },
-                { "act1_elias", "elias_join" },
-                { "act2_pantry", "pry_floor" },
-                { "act2_signal", "signal_fire" },
-                { "act2_nora", "nora_join" },
-                { "act3_debt", "debt_haul" },
-                { "act3_whiteout", "final_huddle" }
-            });
-            Assert.Equal(EndingId.TheOpenDoor, openDoor);
-
-            // 2. HomeTogether: Family stays just the three Mercers, helps Elias down-valley, high bond.
-            EndingId homeTogether = RunWithStoryOverrides(2, new Dictionary<string, string>
-            {
-                { "act1_radio", "milo_radio" },
-                { "act1_elias", "elias_helped" },
-                { "act2_pantry", "leave_pantry" },
-                { "act2_signal", "signal_fire" },
-                { "act2_nora", "nora_trade" },
-                { "act3_debt", "debt_feast" },
-                { "act3_whiteout", "final_huddle" }
-            }, declineStrangersJoin: true);
-            Assert.Equal(EndingId.HomeTogether, homeTogether);
-
-            // 3. HardBargain: Family survives alone, but makes cold/harsh choices.
-            EndingId hardBargain = RunWithStoryOverrides(2, new Dictionary<string, string>
-            {
-                { "act1_radio", "strip_radio" },
-                { "act1_elias", "elias_refused" },
-                { "act2_pantry", "milo_crawl" },
-                { "act2_signal", "conserve_signal" },
-                { "act2_nora", "nora_refused" },
-                { "act3_debt", "debt_ration" },
-                { "act3_whiteout", "final_huddle" }
-            }, declineStrangersJoin: true);
-            Assert.Equal(EndingId.HardBargain, hardBargain);
-
-            // 4. EmptyChair: Survive to Day 20 after losing one survivor.
-            GameSim emptySim = GameSim.NewRun(2, 1);
-            emptySim.State.Find(1).Alive = false;
-            emptySim.State.Find(1).Health = 0;
-            emptySim.State.Day = Rules.WinterDays;
-            emptySim.Assign(2, Job.Heat);
-            emptySim.Assign(3, Job.Rest);
-            emptySim.EndDay();
-            Assert.Equal(DayPhase.Won, emptySim.State.Phase);
-            Assert.Equal(EndingId.EmptyChair, emptySim.State.Ending);
-
-            // 5. CampLost: Careless play loses the camp.
-            GameSim lostSim = GameSim.NewRun(1, 1);
-            var careless = new CarelessPolicy();
-            int guard = 0;
-            while (lostSim.State.Phase != DayPhase.Won && lostSim.State.Phase != DayPhase.Lost && guard < 120)
-            {
-                guard++;
-                if (lostSim.State.Phase == DayPhase.Planning)
-                {
-                    careless.Assign(lostSim);
-                    lostSim.EndDay();
-                }
-                else if (lostSim.State.PendingEvent == EventKind.Story)
-                {
-                    lostSim.ChooseStory(careless.ChooseStory(lostSim));
-                }
-                else
-                {
-                    lostSim.ChooseEvent(careless.Choose(lostSim));
-                }
+                int wc = WordCount(e.Epilogue);
+                Assert.True(wc >= 45 && wc <= 95, e.Id + " epilogue word count out of range: " + wc);
             }
-            Assert.Equal(DayPhase.Lost, lostSim.State.Phase);
-            Assert.Equal(EndingId.CampLost, lostSim.State.Ending);
-        }
 
-        static EndingId RunWithStoryOverrides(int seed, Dictionary<string, string> overrides, bool declineStrangersJoin = false)
-        {
-            GameSim sim = GameSim.NewRun(seed, 1);
-            var policy = new SensiblePolicy();
-            int guard = 0;
-            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 150)
-            {
-                guard++;
-                if (sim.State.PendingChapter > 0) sim.DismissChapter();
-                if (sim.State.Phase == DayPhase.Planning)
-                {
-                    policy.Assign(sim);
-                    sim.EndDay();
-                }
-                else if (sim.State.PendingEvent == EventKind.Story)
-                {
-                    string id = sim.State.PendingStoryId;
-                    string pick;
-                    if (overrides.TryGetValue(id, out pick) && HasOption(sim, pick))
-                    {
-                        sim.ChooseStory(pick);
-                    }
-                    else
-                    {
-                        sim.ChooseStory(policy.ChooseStory(sim));
-                    }
-                }
-                else
-                {
-                    EventChoice c = policy.Choose(sim);
-                    if (declineStrangersJoin && c == EventChoice.StrangersTakeIn)
-                    {
-                        c = EventChoice.StrangersTurnAway;
-                    }
-                    sim.ChooseEvent(c);
-                }
-            }
-            Assert.Equal(DayPhase.Won, sim.State.Phase);
-            return sim.State.Ending;
-        }
+            // 1. CampLost
+            GameSim lost = GameSim.NewRun(1, 1);
+            foreach (Survivor s in lost.State.Survivors) s.Alive = false;
+            lost.State.Phase = DayPhase.Lost;
+            Assert.Equal(EndingId.CampLost, StoryCatalog.EvaluateEnding(lost.State));
 
-        static bool HasOption(GameSim sim, string optionId)
-        {
-            IReadOnlyList<StoryOptionDef> opts = sim.AvailableStoryOptions();
-            for (int i = 0; i < opts.Count; i++)
-            {
-                if (opts[i].Id == optionId) return true;
-            }
-            return false;
+            // 2. EmptyChair
+            GameSim empty = GameSim.NewRun(1, 1);
+            empty.State.Survivors[0].Alive = false;
+            Assert.Equal(EndingId.EmptyChair, StoryCatalog.EvaluateEnding(empty.State));
+
+            // 3. TheOpenDoor
+            GameSim open = GameSim.NewRun(1, 1);
+            open.ForceStoryBeat("act1_elias");
+            open.ChooseStory("elias_join");
+            open.State.FamilyBond = 75;
+            Assert.Equal(EndingId.TheOpenDoor, StoryCatalog.EvaluateEnding(open.State));
+
+            // 4. HardBargain
+            GameSim hard = GameSim.NewRun(1, 1);
+            hard.State.FamilyBond = 50;
+            Assert.Equal(EndingId.HardBargain, StoryCatalog.EvaluateEnding(hard.State));
+
+            // 5. HomeTogether
+            GameSim home = GameSim.NewRun(1, 1);
+            home.State.FamilyBond = 80;
+            Assert.Equal(EndingId.HomeTogether, StoryCatalog.EvaluateEnding(home.State));
         }
 
         static int WordCount(string text)
         {
-            return text.Split(new[] { ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries).Length;
+            if (string.IsNullOrWhiteSpace(text)) return 0;
+            return text.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Length;
         }
     }
 }

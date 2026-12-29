@@ -837,7 +837,7 @@ namespace HardWinterCamp.Simulation
 
         void MaybeQueueEveningEvent()
         {
-            StoryBeatDef beat = StoryCatalog.BeatForDay(State.Day);
+            StoryBeatDef beat = StoryCatalog.BeatForDay(State);
             if (beat != null)
             {
                 State.Phase = DayPhase.AwaitingEvent;
