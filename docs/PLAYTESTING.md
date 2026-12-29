@@ -40,7 +40,9 @@ Use `-Run <name>` to address a specific run. Without it, commands use the latest
 - `assign <id|name> <wood|food|heat|scout|rest>` assigns one survivor. Names match the full name or first name.
 - `endday` ends the day once everyone alive is assigned.
 - `choose <choice>` answers a random event (`shelter`, `work`, `scout`, `bedrest`, `keepworking`, `rations`, `share`, `turnaway`, `takein`) OR a story scene by option ID (e.g. `milo_radio`, `elias_join`) or 1-based index (`1`, `2`, `3`).
-- `next` dismisses a Night Journal card or a Chapter Title Card.
+- `next` advances the Cold Open or dismisses a Night Journal card / Chapter Title Card.
+- `intro [0-3]` starts a new winter on a specific Cold Open card; `skip` skips the Cold Open straight to Day 1.
+- `settings [open|close]` opens or closes the Menu Settings panel (audio & display).
 - `repeat`, `save`, `menu`, `continue`, `restart`, `quit`.
 
 The JSON `run` object exposes full story state for automated testing: `act`, `pendingChapter`, `pendingJournal`, `pendingStoryId`, `familyBond`, `ending`, `storyFlags`, `journalCount`, `journal` (recent entries), `choices` (active random or story options), and per-survivor `morale` and `isChild`.
@@ -55,3 +57,11 @@ A failed command still writes a screenshot and returns exit code 2, with `ok: fa
 - `player.log`
 
 `playtest-runs/` and `playtest-output/` are gitignored.
+
+## Audio in playtest mode
+
+When launched with `-hwc-auto`, `CampAudioEngine` starts muted and never writes to `PlayerPrefs`. To export an 18-second WAV preview of the procedural ambient mix, run:
+
+```powershell
+dotnet run --project tools\HardWinterCamp.Balance -- --export-audio playtest-output\ambient-sample.wav
+```

@@ -1,6 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using HardWinterCamp.Simulation;
+
+if (args.Length >= 2 && args[0] == "--export-audio")
+{
+    string outPath = args[1];
+    string dir = Path.GetDirectoryName(Path.GetFullPath(outPath));
+    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+    float[] samples = AudioSynth.GenerateAmbientPreview(18f);
+    byte[] wav = AudioSynth.EncodeWav16(samples);
+    File.WriteAllBytes(outPath, wav);
+    Console.WriteLine($"Exported {wav.Length} bytes ({samples.Length / (double)AudioSynth.SampleRate:0.0}s) to {outPath}");
+    return;
+}
 
 int seeds = 200;
 if (args.Length > 0)

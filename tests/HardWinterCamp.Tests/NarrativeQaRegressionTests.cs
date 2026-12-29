@@ -78,5 +78,23 @@ namespace HardWinterCamp.Tests
             Assert.DoesNotContain("Clara", eliasEntry.Body);
             Assert.DoesNotContain("Milo", eliasEntry.Body);
         }
+
+        [Fact]
+        public void JournalAuthorUsesFirstPersonInsteadOfOwnName()
+        {
+            GameSim sim = GameSim.NewRun(42, 1);
+            var ctx = new DayJournalContext
+            {
+                Day = 1, // Clara writes Day 1
+                WoodGathered = 2,
+                FoodGathered = 2
+            };
+            ctx.WoodWorkers.Add("David Mercer");
+            ctx.FoodWorkers.Add("Clara Mercer");
+
+            JournalEntry entry = JournalGenerator.WriteNight(sim.State, ctx);
+            Assert.Equal("Clara", entry.Author);
+            Assert.DoesNotContain("Clara", entry.Body);
+        }
     }
 }

@@ -31,7 +31,7 @@ namespace HardWinterCamp.Presentation
             // Distant mountain silhouette
             DrawMountain(rect, sx, sy, 10, 62, 110, 32, new Color(0.16f, 0.20f, 0.30f));
             DrawMountain(rect, sx, sy, 95, 62, 140, 42, new Color(0.13f, 0.17f, 0.26f));
-            DrawMountain(rect, sx, sy, 200, 62, 130, 36, new Color(0.15f, 0.19f, 0.28f));
+            DrawMountain(rect, sx, sy, 190, 62, 128, 36, new Color(0.15f, 0.19f, 0.28f));
 
             // Pine treeline along the horizon
             for (int px = 6; px < 312; px += 18)

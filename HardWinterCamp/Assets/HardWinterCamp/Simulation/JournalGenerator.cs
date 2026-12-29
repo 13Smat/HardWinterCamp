@@ -486,11 +486,18 @@ namespace HardWinterCamp.Simulation
                 return PickUnused(lines, pick, used);
             }
 
-            // Contextual work descriptions naming actual people and jobs (never zero counts or raw numbers)
-            string woodLead = ctx.WoodWorkers.Count > 0 ? FirstName(ctx.WoodWorkers[0]) : "";
-            string foodLead = ctx.FoodWorkers.Count > 0 ? FirstName(ctx.FoodWorkers[0]) : "";
-            string scoutLead = ctx.ScoutWorkers.Count > 0 ? FirstName(ctx.ScoutWorkers[0]) : "";
-            string heatLead = ctx.HeatWorkers.Count > 0 ? FirstName(ctx.HeatWorkers[0]) : "";
+            // Contextual work descriptions naming actual people and jobs (use first-person "I" when the author did the job)
+            string woodRaw = ctx.WoodWorkers.Count > 0 ? FirstName(ctx.WoodWorkers[0]) : "";
+            string foodRaw = ctx.FoodWorkers.Count > 0 ? FirstName(ctx.FoodWorkers[0]) : "";
+            string scoutRaw = ctx.ScoutWorkers.Count > 0 ? FirstName(ctx.ScoutWorkers[0]) : "";
+            string heatRaw = ctx.HeatWorkers.Count > 0 ? FirstName(ctx.HeatWorkers[0]) : "";
+            string woodLead = SubjectOrSelf(woodRaw, author);
+            string foodLead = SubjectOrSelf(foodRaw, author);
+            string scoutLead = SubjectOrSelf(scoutRaw, author);
+            string heatLead = SubjectOrSelf(heatRaw, author);
+            string woodObj = ObjectOrSelf(woodRaw, author, "us");
+            string foodObj = ObjectOrSelf(foodRaw, author, "us");
+            string woodPoss = PossessiveOrSelf(woodRaw, author);
 
             if (ctx.ScoutFoundSupplies && scoutLead.Length > 0)
             {
@@ -518,7 +525,7 @@ namespace HardWinterCamp.Simulation
                         wWho + " stacked fresh pine by the wall while " + fWho + " worked the frozen berry slopes until dusk.",
                         "The axe rang out in the timber all morning while " + fWho + " brought back a basket from the creek bed.",
                         wWho + " hauled dry splits into the yard and " + fWho + " kept the smokehouse shelves from going bare.",
-                        "We smelled fresh pitch from " + wWho + "'s woodpile and pine-needle tea simmering on the stove."
+                        "We smelled fresh pitch from " + woodPoss + " woodpile and pine-needle tea simmering on the stove."
                     }
                     : author == "David"
                         ? new[]
@@ -531,7 +538,7 @@ namespace HardWinterCamp.Simulation
                         : new[]
                         {
                             wWho + " hauled split pine back to the porch while " + fWho + " gathered frozen rosehips and roots down the slope.",
-                            "Between " + wWho + " in the timber and " + fWho + " along the ridge brush, we earned our supper before dusk.",
+                            "Between " + woodObj + " in the timber and " + foodObj + " along the ridge brush, we earned our supper before dusk.",
                             wWho + " kept the woodpile honest today while " + fWho + " brought enough back to keep the soup pot thick.",
                             "Everyone came in red-cheeked at twilight—fresh cordwood under the eaves and a warm pot on the grate."
                         };
@@ -545,9 +552,9 @@ namespace HardWinterCamp.Simulation
                     ? new[]
                     {
                         wWho + " spent the whole afternoon splitting pine logs until the snow around the stump turned yellow with chips.",
-                        "You could hear " + wWho + "'s axe echoing off the ridge all day long.",
+                        "You could hear " + woodPoss + " axe echoing off the ridge all day long.",
                         wWho + " dragged two fallen spruce limbs back through the gate and stacked them neat by the porch.",
-                        "Fresh pine resin stuck to " + wWho + "'s mittens after a full shift in the west timber."
+                        "Fresh pine resin stuck to " + woodPoss + " mittens after a full shift in the west timber."
                     }
                     : new[]
                     {
@@ -555,7 +562,7 @@ namespace HardWinterCamp.Simulation
                         wWho + " hauled timber from the west pines all afternoon so the stove won't starve tonight.",
                         wWho + " cleared a downed larch along the fence line and split enough heartwood to carry us through the cold.",
                         wWho + " kept the maul ringing in the pines until sunset, building the woodpile back up to shoulder height.",
-                        "A long shift in the timber for " + wWho + ", but the stack under the tarp finally looks solid again."
+                        "A long shift in the timber for " + woodObj + ", but the stack under the tarp finally looks solid again."
                     };
                 return PickUnused(lines, pick, used);
             }
@@ -802,6 +809,24 @@ namespace HardWinterCamp.Simulation
                 }
             }
             return false;
+        }
+
+        static string SubjectOrSelf(string name, string author)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            return string.Equals(name, author, StringComparison.OrdinalIgnoreCase) ? "I" : name;
+        }
+
+        static string ObjectOrSelf(string name, string author, string fallback)
+        {
+            if (string.IsNullOrEmpty(name)) return fallback;
+            return string.Equals(name, author, StringComparison.OrdinalIgnoreCase) ? "me" : name;
+        }
+
+        static string PossessiveOrSelf(string name, string author)
+        {
+            if (string.IsNullOrEmpty(name)) return "our";
+            return string.Equals(name, author, StringComparison.OrdinalIgnoreCase) ? "my" : (name + "'s");
         }
 
         static string FirstName(string fullName)

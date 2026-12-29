@@ -56,3 +56,12 @@ Run `tools/HardWinterCamp.Balance` (200 seeds per strategy) to verify win rates 
 - Family-first play: ~50.0% wins (Home Together + Empty Chair).
 - Hardliner play: ~47.0% wins (Hard Bargain + Empty Chair).
 - Careless play: 0% wins (Lost to the Pass).
+
+## Cold Open
+New stories open with a skippable 4-card pixel-illustrated sequence (`ColdOpenCatalog.cs` / `ColdOpenView.cs`) showing the storm closing in on Ironwood Pass, the truck throwing a rod two miles below the summit, the family's walk up the logging spur by lantern light, and their arrival at the abandoned camp. `Continue` skips straight back into the camp.
+
+## Atmosphere: Audio & Visuals
+- **Procedural Audio (`CampAudioModel.cs` / `CampAudioEngine.cs`):** Synthesizes all clips in code at startup (22,050 Hz mono PCM) with zero external audio assets: a gusting wind bed driven by storms, cold, and act escalation; a hearth crackle scaled to warmth; a sparse 16-second D-minor ambient loop; soft UI clicks; and a resonant chime for chapters, story scenes, and nightly journal entries.
+- **Settings Panel:** Opened from the Title Menu, storing Master, Music, and Ambience & SFX volumes, Mute, and Fullscreen/Windowed display preference in `PlayerPrefs` (separate from run saves). Automated playtest mode (`-hwc-auto`) defaults to muted and never writes to `PlayerPrefs`.
+- **Day-to-Night & Weather Visuals:** Ending a day eases through amber dusk into a starry night scene with glowing cabin windows, porch/lookout lanterns, and warmth-scaled firelight held behind the Night Journal until morning. Snowfall density scales from gentle Act 1 flakes to driving blizzards, and outdoor survivors puff visible breath in the cold.
+- **UX Polish:** Top-bar `Bond` explains itself on hover, a dismissible Day 1 Guide introduces the five job icons plus Morale and Bond, and Restart asks for confirmation before discarding the current run.
