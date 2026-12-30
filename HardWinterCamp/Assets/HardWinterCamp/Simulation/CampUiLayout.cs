@@ -384,6 +384,26 @@ namespace HardWinterCamp.Simulation
             return "Day " + state.Day + " — " + SeasonCalendar.Get(state.Season).Name + " Day " + SeasonCalendar.DayOfSeason(state.Day);
         }
 
+        /// <summary>Right-panel rectangle for the Camp Build/Craft drawer, aligned to the assignment column.</summary>
+        public static UiRect BuildDrawerRect(PlayLayout l)
+        {
+            float dy = l.ContentTop;
+            float dh = Math.Max(340f, l.BottomBarY - dy - 10f);
+            return new UiRect(l.PanelX, dy, l.PanelW, dh);
+        }
+
+        /// <summary>Assignments sit behind the Camp drawer and must not render or capture input while it is open.</summary>
+        public static bool ShouldRenderAssignments(bool buildDrawerOpen)
+        {
+            return !buildDrawerOpen;
+        }
+
+        /// <summary>Bottom-bar controls must be non-interactive whenever a modal overlay is open.</summary>
+        public static bool BottomBarInteractive(bool modal)
+        {
+            return !modal;
+        }
+
         public static bool IsStaleLogLine(string line, int currentDay)
         {
             if (string.IsNullOrWhiteSpace(line) || currentDay <= 1) return false;

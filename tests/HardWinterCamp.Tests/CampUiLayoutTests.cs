@@ -386,5 +386,29 @@ namespace HardWinterCamp.Tests
             sim.State.Journal.Add(new JournalEntry { Day = 54, Act = 5, Author = "Clara", Title = "Night 54 — Pine Smoke", Body = "Haze along the ridge." });
             Assert.Equal("Night 54 — Pine Smoke (Clara)", CampUiLayout.FooterLabel(sim.State, "", false));
         }
+
+        [Theory]
+        [InlineData(1280, 720)]
+        [InlineData(1920, 1080)]
+        [InlineData(2560, 1440)]
+        public void Build_drawer_fits_right_panel_without_overlapping_scene_or_bottom_bar(int w, int h)
+        {
+            PlayLayout l = CampUiLayout.Compute(w, h);
+            UiRect drawer = CampUiLayout.BuildDrawerRect(l);
+            UiRect scene = new UiRect(l.SceneX, l.SceneY, l.SceneW, l.SceneH);
+            Assert.False(drawer.Overlaps(scene));
+            Assert.True(drawer.X >= l.PanelX - 0.01f);
+            Assert.True(drawer.Right <= l.VirtualW - CampUiLayout.Margin + 0.01f);
+            Assert.True(drawer.Bottom <= l.BottomBarY - 8f);
+        }
+
+        [Fact]
+        public void Camp_drawer_suppresses_underlying_assignments_and_modals_disable_bottom_bar()
+        {
+            Assert.False(CampUiLayout.ShouldRenderAssignments(true));
+            Assert.True(CampUiLayout.ShouldRenderAssignments(false));
+            Assert.False(CampUiLayout.BottomBarInteractive(true));
+            Assert.True(CampUiLayout.BottomBarInteractive(false));
+        }
     }
 }

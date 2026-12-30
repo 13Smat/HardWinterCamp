@@ -837,6 +837,8 @@ namespace HardWinterCamp.Presentation
         bool _logOpen;
         bool _buildOpen;
         bool _craftTab;
+        Vector2 _buildScroll;
+        Vector2 _craftScroll;
         DifficultyMode _selectedDifficulty = DifficultyMode.Ironwood;
         bool _showChoiceEffects;
         bool _confirmRestart;
@@ -892,7 +894,10 @@ namespace HardWinterCamp.Presentation
             {
                 _jobTooltip = null;
             }
-            DrawAssignments(state);
+            if (CampUiLayout.ShouldRenderAssignments(_buildOpen))
+            {
+                DrawAssignments(state);
+            }
             float duskWarmth, nightAmount;
             bool transitioning;
             ComputeCampNight(state, out duskWarmth, out nightAmount, out transitioning);
@@ -1138,7 +1143,8 @@ namespace HardWinterCamp.Presentation
         {
             float by = _vh - 46f;
             Fill(new Rect(16, by - 8, _vw - 32, 1), new Color(1f, 1f, 1f, 0.08f));
-            GUI.enabled = wasEnabled;
+            bool barInteractive = wasEnabled && CampUiLayout.BottomBarInteractive(modal);
+            GUI.enabled = barInteractive;
             if (GUI.Button(new Rect(16, by, 96, 34), "Save"))
             {
                 PlayClick();
@@ -1424,7 +1430,7 @@ namespace HardWinterCamp.Presentation
                 Color prev = GUI.color;
                 GUI.color = s.Alive ? Color.white : new Color(0.55f, 0.56f, 0.60f);
                 GUI.skin.label.fontSize = Fs(14);
-                GUI.Label(ToRect(r.Name), new GUIContent(s.Name, tip));
+                GUI.Label(ToRect(r.Name), new GUIContent(s.Name, (GUI.enabled && !LogCovers(mouse)) ? tip : ""));
                 GUI.skin.label.fontSize = size;
                 GUI.color = prev;
 
@@ -1866,49 +1872,71 @@ namespace HardWinterCamp.Presentation
 
         void DrawBuildDrawer(GameState state, float bottomBarTop)
         {
-            float dw = Mathf.Max(420f, _panelW);
-            float dx = _panelX;
-            float dy = _layout.ContentTop;
-            float dh = Mathf.Max(340f, bottomBarTop - dy - 10f);
+            UiRect dr = CampUiLayout.BuildDrawerRect(_layout);
+            float dx = dr.X;
+            float dy = dr.Y;
+            float dw = dr.W;
+            float dh = dr.H;
             DrawOpaquePanel(new Rect(dx, dy, dw, dh), _craftTab ? "WORKSHOP CRAFTING" : "CAMP BUILDINGS & UPGRADES");
 
             int prevSize = GUI.skin.label.fontSize;
+            int prevBtnSize = GUI.skin.button.fontSize;
             float cy = dy + 38f;
             float innerX = dx + 14f;
             float innerW = dw - 28f;
 
             // Calm 2-tab switcher: Build | Craft
             EnsureSelectedStyle();
-            if (GUI.Button(new Rect(innerX, cy, 110f, 26f), "Build", !_craftTab ? _selectedJob : GUI.skin.button))
+            GUI.skin.button.fontSize = Fs(14);
+            int prevSelSize = _selectedJob.fontSize;
+            _selectedJob.fontSize = Fs(14);
+            if (GUI.Button(new Rect(innerX, cy, 110f, 28f), "Build", !_craftTab ? _selectedJob : GUI.skin.button))
             {
                 PlayClick();
                 _craftTab = false;
             }
             string craftTabLabel = state.MedicineStock > 0 ? ("Craft (" + state.MedicineStock + " med)") : "Craft";
-            if (GUI.Button(new Rect(innerX + 116f, cy, 130f, 26f), craftTabLabel, _craftTab ? _selectedJob : GUI.skin.button))
+            if (GUI.Button(new Rect(innerX + 116f, cy, 140f, 28f), craftTabLabel, _craftTab ? _selectedJob : GUI.skin.button))
             {
                 PlayClick();
                 _craftTab = true;
             }
-            cy += 32f;
+            cy += 34f;
 
+            float listBottom = dy + dh - 10f;
             if (_craftTab)
             {
-                DrawCraftTabContent(state, innerX, cy, innerW);
+                DrawCraftTabContent(state, innerX, cy, innerW, listBottom - cy);
+                _selectedJob.fontSize = prevSelSize;
+                GUI.skin.button.fontSize = prevBtnSize;
                 GUI.skin.label.fontSize = prevSize;
                 return;
             }
 
             BuildingDef active = BuildingCatalog.ActiveProject(state);
-            GUI.skin.label.fontSize = 13;
+            GUI.skin.label.fontSize = Fs(12);
             string headerNote = active != null
                 ? ("Active project: " + active.Name + " (" + (BuildingCatalog.GetProgress(state, active.Id)?.DaysDone ?? 0) + "/" + active.LaborDays + " work days)")
                 : "Select a structure to build, then assign someone to Build.";
-            DrawTinted(new Rect(innerX, cy, innerW, 20f), headerNote, new Color(0.95f, 0.80f, 0.45f));
-            cy += 24f;
+            float hdrH = _textSize == TextSizeMode.Large ? 34f : 24f;
+            DrawTinted(new Rect(innerX, cy, innerW, hdrH), headerNote, new Color(0.95f, 0.80f, 0.45f));
+            cy += hdrH + 4f;
 
             IReadOnlyList<BuildingDef> all = BuildingCatalog.All;
-            float rowH = 42f;
+            float rowH = _textSize == TextSizeMode.Large ? 50f : 44f;
+            float builderBarH = (active != null && state.Phase == DayPhase.Planning) ? 58f : 0f;
+            float viewH = Mathf.Max(80f, listBottom - cy - builderBarH);
+            float contentH = all.Count * rowH + 4f;
+            bool needsScroll = contentH > viewH + 1f;
+            float rowW = needsScroll ? (innerW - 18f) : innerW;
+
+            Rect viewRect = new Rect(innerX, cy, innerW, viewH);
+            Rect contentRect = new Rect(0f, 0f, rowW, contentH);
+            Vector2 localMouse = GuiMouse();
+            bool inView = viewRect.Contains(localMouse);
+
+            _buildScroll = GUI.BeginScrollView(viewRect, _buildScroll, contentRect);
+            float ry = 0f;
             for (int i = 0; i < all.Count; i++)
             {
                 BuildingDef def = all[i];
@@ -1916,21 +1944,26 @@ namespace HardWinterCamp.Presentation
                 bool built = prog != null && prog.Built;
                 bool inProg = state.ActiveBuildId == (int)def.Id && !built;
 
-                Fill(new Rect(innerX, cy, innerW, rowH - 4f), inProg ? new Color(0.24f, 0.21f, 0.14f, 0.92f) : new Color(0.14f, 0.16f, 0.21f, 0.88f));
+                Color rowBg = built
+                    ? new Color(0.16f, 0.22f, 0.17f, 0.90f)
+                    : (inProg ? new Color(0.24f, 0.20f, 0.12f, 0.92f) : new Color(0.14f, 0.16f, 0.21f, 0.88f));
+                Fill(new Rect(0f, ry, rowW, rowH - 4f), rowBg);
 
-                GUI.skin.label.fontSize = 14;
+                GUI.skin.label.fontSize = Fs(13);
                 string costText = def.FoodCost > 0 ? (def.WoodCost + "w, " + def.FoodCost + "f · " + def.LaborDays + "d") : (def.WoodCost + "w · " + def.LaborDays + "d");
-                DrawTinted(new Rect(innerX + 8f, cy + 2f, innerW - 110f, 20f), def.Name + "  (" + costText + ")", built ? new Color(0.58f, 0.88f, 0.56f) : Color.white);
-                GUI.skin.label.fontSize = 12;
-                DrawTinted(new Rect(innerX + 8f, cy + 20f, innerW - 110f, 18f), def.EffectSummary, new Color(0.74f, 0.78f, 0.84f));
+                DrawTinted(new Rect(8f, ry + 2f, rowW - 106f, 22f), def.Name + "  (" + costText + ")", built ? new Color(0.58f, 0.88f, 0.56f) : Color.white);
+                GUI.skin.label.fontSize = Fs(11);
+                DrawTinted(new Rect(8f, ry + (_textSize == TextSizeMode.Large ? 24f : 21f), rowW - 106f, 20f), def.EffectSummary, new Color(0.74f, 0.78f, 0.84f));
 
-                Rect btnR = new Rect(innerX + innerW - 96f, cy + 6f, 88f, 28f);
+                Rect btnR = new Rect(rowW - 92f, ry + (rowH - 32f) * 0.5f, 84f, 28f);
                 if (built)
                 {
+                    GUI.skin.label.fontSize = Fs(12);
                     DrawTinted(btnR, "Built", new Color(0.56f, 0.88f, 0.54f));
                 }
                 else if (inProg)
                 {
+                    GUI.skin.label.fontSize = Fs(12);
                     DrawTinted(btnR, (prog != null ? prog.DaysDone : 0) + "/" + def.LaborDays + " days", new Color(0.96f, 0.78f, 0.36f));
                 }
                 else
@@ -1940,7 +1973,7 @@ namespace HardWinterCamp.Presentation
                     bool prevEn = GUI.enabled;
                     GUI.enabled = prevEn && ok;
                     string label = def.SpringOnly && state.Season == Season.Winter ? "Spring" : "Start";
-                    if (GUI.Button(btnR, new GUIContent(label, ok ? ("Start " + def.Name) : reason)))
+                    if (GUI.Button(btnR, label))
                     {
                         PlayClick();
                         try
@@ -1952,65 +1985,92 @@ namespace HardWinterCamp.Presentation
                         catch (Exception ex) { _status = ex.Message; }
                     }
                     GUI.enabled = prevEn;
+                    if (prevEn && inView && btnR.Contains(Event.current.mousePosition))
+                    {
+                        _jobTooltip = ok ? ("Start " + def.Name + " (" + costText + ")") : reason;
+                    }
                 }
-                cy += rowH;
+                ry += rowH;
             }
+            GUI.EndScrollView();
 
             if (active != null && state.Phase == DayPhase.Planning)
             {
-                cy += 4f;
-                GUI.skin.label.fontSize = 13;
-                DrawTinted(new Rect(innerX, cy, innerW, 20f), "Assign builder today:", new Color(0.90f, 0.85f, 0.72f));
-                cy += 22f;
+                float bTop = cy + viewH + 6f;
+                GUI.skin.label.fontSize = Fs(12);
+                DrawTinted(new Rect(innerX, bTop, innerW, 20f), "Assign builder today:", new Color(0.90f, 0.85f, 0.72f));
+                bTop += 22f;
                 float bx = innerX;
+                int living = 0;
+                for (int i = 0; i < state.Survivors.Count; i++)
+                {
+                    if (state.Survivors[i].Alive && !state.Survivors[i].ForcedRestToday) living++;
+                }
+                float btnW = living > 4 ? Mathf.Floor((innerW - (living - 1) * 6f) / living) : 78f;
+                if (btnW < 62f) btnW = 62f;
                 for (int i = 0; i < state.Survivors.Count; i++)
                 {
                     Survivor s = state.Survivors[i];
                     if (!s.Alive || s.ForcedRestToday) continue;
                     string shortName = s.Name.IndexOf(' ') > 0 ? s.Name.Substring(0, s.Name.IndexOf(' ')) : s.Name;
                     bool assigned = s.Job == Job.Build;
-                    if (GUI.Button(new Rect(bx, cy, 78f, 28f), assigned ? (shortName + "*") : shortName))
+                    if (GUI.Button(new Rect(bx, bTop, btnW, 28f), assigned ? (shortName + "*") : shortName, assigned ? _selectedJob : GUI.skin.button))
                     {
                         PlayClick();
                         _sim.Assign(s.Id, Job.Build);
                         _status = s.Name + " assigned to build " + active.Name + ".";
                         SaveNow();
                     }
-                    bx += 84f;
-                    if (bx + 78f > innerX + innerW) break;
+                    bx += btnW + 6f;
+                    if (bx + btnW > innerX + innerW + 2f) break;
                 }
             }
 
+            _selectedJob.fontSize = prevSelSize;
+            GUI.skin.button.fontSize = prevBtnSize;
             GUI.skin.label.fontSize = prevSize;
         }
 
-        void DrawCraftTabContent(GameState state, float innerX, float cy, float innerW)
+        void DrawCraftTabContent(GameState state, float innerX, float cy, float innerW, float availH)
         {
             bool hasWorkshop = state.HasBuilding(BuildingId.Workshop);
-            GUI.skin.label.fontSize = 13;
+            GUI.skin.label.fontSize = Fs(12);
             string note = hasWorkshop
                 ? ("Workshop ready  ·  Medicine poultices: " + state.MedicineStock)
                 : "Build the Workshop on the Build tab to unlock tool and medicine crafting.";
-            DrawTinted(new Rect(innerX, cy, innerW, 20f), note, hasWorkshop ? new Color(0.62f, 0.90f, 0.60f) : new Color(0.95f, 0.78f, 0.42f));
-            cy += 26f;
+            float noteH = _textSize == TextSizeMode.Large ? 36f : 26f;
+            DrawTinted(new Rect(innerX, cy, innerW, noteH), note, hasWorkshop ? new Color(0.62f, 0.90f, 0.60f) : new Color(0.95f, 0.78f, 0.42f));
+            cy += noteH + 4f;
 
             IReadOnlyList<CraftRecipeDef> all = CraftCatalog.All;
-            float rowH = 46f;
+            float rowH = _textSize == TextSizeMode.Large ? 52f : 46f;
+            float viewH = Mathf.Max(80f, availH - noteH - 4f);
+            float contentH = all.Count * rowH + 4f;
+            bool needsScroll = contentH > viewH + 1f;
+            float rowW = needsScroll ? (innerW - 18f) : innerW;
+
+            Rect viewRect = new Rect(innerX, cy, innerW, viewH);
+            Rect contentRect = new Rect(0f, 0f, rowW, contentH);
+            bool inView = viewRect.Contains(GuiMouse());
+
+            _craftScroll = GUI.BeginScrollView(viewRect, _craftScroll, contentRect);
+            float ry = 0f;
             for (int i = 0; i < all.Count; i++)
             {
                 CraftRecipeDef def = all[i];
                 bool owned = !def.IsConsumable && state.HasTool(def.Id);
-                Fill(new Rect(innerX, cy, innerW, rowH - 4f), owned ? new Color(0.16f, 0.22f, 0.17f, 0.90f) : new Color(0.14f, 0.16f, 0.21f, 0.88f));
+                Fill(new Rect(0f, ry, rowW, rowH - 4f), owned ? new Color(0.16f, 0.22f, 0.17f, 0.90f) : new Color(0.14f, 0.16f, 0.21f, 0.88f));
 
-                GUI.skin.label.fontSize = 14;
+                GUI.skin.label.fontSize = Fs(13);
                 string costText = def.FoodCost > 0 ? (def.WoodCost + "w, " + def.FoodCost + "f") : (def.WoodCost + "w");
-                DrawTinted(new Rect(innerX + 8f, cy + 3f, innerW - 108f, 20f), def.Name + "  (" + costText + ")", owned ? new Color(0.60f, 0.90f, 0.58f) : Color.white);
-                GUI.skin.label.fontSize = 12;
-                DrawTinted(new Rect(innerX + 8f, cy + 23f, innerW - 108f, 18f), def.EffectSummary, new Color(0.74f, 0.78f, 0.84f));
+                DrawTinted(new Rect(8f, ry + 3f, rowW - 104f, 22f), def.Name + "  (" + costText + ")", owned ? new Color(0.60f, 0.90f, 0.58f) : Color.white);
+                GUI.skin.label.fontSize = Fs(11);
+                DrawTinted(new Rect(8f, ry + (_textSize == TextSizeMode.Large ? 25f : 23f), rowW - 104f, 20f), def.EffectSummary, new Color(0.74f, 0.78f, 0.84f));
 
-                Rect btnR = new Rect(innerX + innerW - 94f, cy + 8f, 86f, 28f);
+                Rect btnR = new Rect(rowW - 90f, ry + (rowH - 32f) * 0.5f, 82f, 28f);
                 if (owned)
                 {
+                    GUI.skin.label.fontSize = Fs(12);
                     DrawTinted(btnR, "Owned", new Color(0.56f, 0.88f, 0.54f));
                 }
                 else
@@ -2019,7 +2079,7 @@ namespace HardWinterCamp.Presentation
                     bool ok = CraftCatalog.CanCraft(state, def.Id, out reason);
                     bool prevEn = GUI.enabled;
                     GUI.enabled = prevEn && ok;
-                    if (GUI.Button(btnR, new GUIContent("Craft", ok ? ("Craft " + def.Name) : reason)))
+                    if (GUI.Button(btnR, "Craft"))
                     {
                         PlayClick();
                         try
@@ -2031,9 +2091,14 @@ namespace HardWinterCamp.Presentation
                         catch (Exception ex) { _status = ex.Message; }
                     }
                     GUI.enabled = prevEn;
+                    if (prevEn && inView && btnR.Contains(Event.current.mousePosition))
+                    {
+                        _jobTooltip = ok ? ("Craft " + def.Name + " (" + costText + ")") : reason;
+                    }
                 }
-                cy += rowH;
+                ry += rowH;
             }
+            GUI.EndScrollView();
         }
 
         void DrawLogDrawer(GameState state, float bottomBarTop)
@@ -3459,8 +3524,12 @@ namespace HardWinterCamp.Presentation
             GUI.skin.label.alignment = prevAlign;
             GUI.skin.label.fontSize = prevSize;
 
-            // Hover tooltip across the entire gauge
-            GUI.Label(ToRect(slot), new GUIContent("", tip));
+            // Hover tooltip across the entire gauge (gated so drawers/modals never leak)
+            Vector2 gMouse = GuiMouse();
+            if (GUI.enabled && !LogCovers(gMouse) && ToRect(slot).Contains(gMouse))
+            {
+                _jobTooltip = tip;
+            }
         }
 
         void DrawBadge(Rect rect, string text, Color fill)
