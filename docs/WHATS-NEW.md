@@ -43,3 +43,11 @@ Two travelers can join along the way depending on your choices:
 - **Day-to-Night & Weather:** Ending a day eases through amber dusk into a starry midnight-indigo night with soft radial glows from the hearth, cabin windows, lanterns, and sick tent, set against layered snow-capped peaks.
 - **Procedural Audio:** All sound is synthesized in code at startup—gusting mountain wind, hearth crackle scaled to warmth, a sparse D-minor ambient score, soft UI clicks, and story/journal chimes.
 - **Pause Menu & Settings (`Esc` or Title Menu):** Adjust Master, Music, and Ambience & SFX volumes, Mute, Fullscreen/Windowed mode, and **Text Size (Normal / Large)**.
+
+---
+
+## Replay, Endings Gallery & Polish
+- **Endings Gallery:** Open **Endings (X/5)** from the title screen to see which of the 5 endings you have discovered across runs, how many times you reached each one, and vague hints for any locked endings still waiting on the pass. Newly earned endings are highlighted on the epilogue screen.
+- **Run-to-Run Variety:** Starting a new winter with a fresh seed now draws alternate openings on key story scenes across Acts 1–3 and varied expedition field reports so second playthroughs read differently.
+- **Family Bond Survival Weight:** Family Bond now bites during the winter itself—keeping the Mercers close steadies nightly morale and improves rest recovery, while letting Bond drop below 40 (or fracture below 20) erodes morale, trims hearth output, and slows healing, making cold-hearted play viable without outperforming generous or family-first survival.
+- **Native 2560x1440 Mouse & Tooltip Verification:** Fixed a scaled-UI hover/tooltip offset bug at 1920x1080 and 2560x1440, prevented background tooltips and scout buttons from bleeding through open story/pause modals, and verified real cursor clicks, slider drags, and hovers across 2560x1440 fullscreen, 1920x1080, 1280x720, and Large text mode.
