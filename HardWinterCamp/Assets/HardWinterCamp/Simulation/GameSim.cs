@@ -237,6 +237,10 @@ namespace HardWinterCamp.Simulation
                     State.Survivors[i].ForcedRestToday = false;
                 }
             }
+            if (day > 1)
+            {
+                AddLog("Day " + day + ". " + SeasonCalendar.Get(State.Season).Name + " Day " + SeasonCalendar.DayOfSeason(day) + " on Ironwood Pass.");
+            }
             CaptureDayStartSnapshot();
         }
 

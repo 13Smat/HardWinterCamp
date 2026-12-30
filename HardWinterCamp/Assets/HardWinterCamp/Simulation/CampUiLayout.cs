@@ -375,9 +375,43 @@ namespace HardWinterCamp.Simulation
             }
             if (state.Log != null && state.Log.Count > 0)
             {
-                return state.Log[state.Log.Count - 1];
+                string latestLog = state.Log[state.Log.Count - 1];
+                if (!IsStaleLogLine(latestLog, state.Day))
+                {
+                    return latestLog;
+                }
             }
-            return "Day " + state.Day + " — " + SeasonCalendar.Get(state.Season).Name;
+            return "Day " + state.Day + " — " + SeasonCalendar.Get(state.Season).Name + " Day " + SeasonCalendar.DayOfSeason(state.Day);
+        }
+
+        public static bool IsStaleLogLine(string line, int currentDay)
+        {
+            if (string.IsNullOrWhiteSpace(line) || currentDay <= 1) return false;
+            string trimmed = line.TrimStart();
+            if (currentDay > 2 && trimmed.IndexOf("Ironwood Pass is closed", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+            int prefixLen = 0;
+            if (trimmed.StartsWith("Day ", StringComparison.OrdinalIgnoreCase)) prefixLen = 4;
+            else if (trimmed.StartsWith("Night ", StringComparison.OrdinalIgnoreCase)) prefixLen = 6;
+            if (prefixLen > 0)
+            {
+                int idx = prefixLen;
+                int num = 0;
+                bool hasDigit = false;
+                while (idx < trimmed.Length && trimmed[idx] >= '0' && trimmed[idx] <= '9')
+                {
+                    num = num * 10 + (trimmed[idx] - '0');
+                    hasDigit = true;
+                    idx++;
+                }
+                if (hasDigit && num < currentDay - 1)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         static float Clamp(float v, float min, float max)

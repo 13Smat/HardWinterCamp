@@ -171,5 +171,26 @@ namespace HardWinterCamp.Tests
                 Assert.DoesNotContain("rain barrel", v, StringComparison.OrdinalIgnoreCase);
             }
         }
+
+        [Fact]
+        public void Full_year_epilogue_subtitle_omits_winter_milestone_label()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.JumpToDayForPlaytest(SeasonCalendar.AutumnEndDay);
+            sim.State.Phase = DayPhase.Won;
+            sim.State.Ending = EndingId.HomeTogether;
+            sim.State.WinterEnding = EndingId.HomeTogether;
+            sim.State.AddFlag("autumn_stayed_ironwood");
+
+            SpringEpilogueInfo same = AutumnStoryCatalog.BuildCampaignEpilogue(sim.State);
+            Assert.DoesNotContain("Winter Milestone", same.WinterMilestone);
+            Assert.DoesNotContain("Winter Milestone", same.Subtitle);
+            Assert.Contains("All Four Seasons", same.WinterMilestone);
+
+            sim.State.WinterEnding = EndingId.TheOpenDoor;
+            SpringEpilogueInfo changed = AutumnStoryCatalog.BuildCampaignEpilogue(sim.State);
+            Assert.DoesNotContain("Winter Milestone", changed.WinterMilestone);
+            Assert.Contains("Winter: The Open Door", changed.WinterMilestone);
+        }
     }
 }

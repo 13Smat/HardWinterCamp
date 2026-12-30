@@ -355,5 +355,36 @@ namespace HardWinterCamp.Tests
             string label = CampUiLayout.FooterLabel(sim.State, "", false);
             Assert.DoesNotContain("Night 45", label);
         }
+
+        [Fact]
+        public void Footer_label_never_shows_stale_day1_log_on_mid_summer_day55()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.JumpToDayForPlaytest(55);
+
+            string jumpedLabel = CampUiLayout.FooterLabel(sim.State, "", false);
+            Assert.DoesNotContain("Day 1.", jumpedLabel);
+            Assert.DoesNotContain("hold 20 days", jumpedLabel);
+            Assert.Contains("Day 55", jumpedLabel);
+            Assert.Contains("Summer", jumpedLabel);
+
+            // Simulate loading a save whose Log only contains the stale Day 1 opening banner.
+            sim.State.Journal.Clear();
+            sim.State.Log.Clear();
+            sim.State.Log.Add("Day 1. Ironwood Pass is closed—hold 20 days. Milo spots old timber.");
+
+            string staleLogLabel = CampUiLayout.FooterLabel(sim.State, "", false);
+            Assert.DoesNotContain("Day 1.", staleLogLabel);
+            Assert.DoesNotContain("hold 20 days", staleLogLabel);
+            Assert.Contains("Day 55", staleLogLabel);
+            Assert.Contains("Summer", staleLogLabel);
+
+            // A fresh Night 54 log line or Day 54 journal entry should still surface cleanly.
+            sim.State.Log.Add("Night 54. Food 16, wood 14, warmth 74.");
+            Assert.Equal("Night 54. Food 16, wood 14, warmth 74.", CampUiLayout.FooterLabel(sim.State, "", false));
+
+            sim.State.Journal.Add(new JournalEntry { Day = 54, Act = 5, Author = "Clara", Title = "Night 54 — Pine Smoke", Body = "Haze along the ridge." });
+            Assert.Equal("Night 54 — Pine Smoke (Clara)", CampUiLayout.FooterLabel(sim.State, "", false));
+        }
     }
 }

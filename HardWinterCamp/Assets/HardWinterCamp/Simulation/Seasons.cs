@@ -1419,8 +1419,15 @@ namespace HardWinterCamp.Simulation
             }
             info.Subtitle = fateTag;
 
-            EndingId winterEnd = (state != null && state.WinterEnding != EndingId.None) ? state.WinterEnding : endId;
-            info.WinterMilestone = "Winter Milestone: " + StoryCatalog.FindEnding(winterEnd).Title;
+            string diffLabel = (state != null && state.Difficulty == DifficultyMode.Story) ? "Story" : "Ironwood";
+            if (state != null && state.WinterEnding != EndingId.None && state.WinterEnding != endId)
+            {
+                info.WinterMilestone = "Winter: " + StoryCatalog.FindEnding(state.WinterEnding).Title + "  •  " + diffLabel;
+            }
+            else
+            {
+                info.WinterMilestone = "All Four Seasons  •  " + diffLabel;
+            }
 
             int living = state != null ? state.LivingCount() : 0;
             int built = BuildingCatalog.BuiltCount(state);
