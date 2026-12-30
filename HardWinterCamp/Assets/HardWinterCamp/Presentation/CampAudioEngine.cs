@@ -26,6 +26,8 @@ namespace HardWinterCamp.Presentation
         AudioClip _musicClip;
         AudioClip _clickClip;
         AudioClip _chimeClip;
+        AudioClip _unlockClip;
+        AudioClip _lossClip;
 
         bool _initialized;
 
@@ -51,6 +53,8 @@ namespace HardWinterCamp.Presentation
             _musicClip = MakeClip("HWC_Music", AudioSynth.GenerateMusicLoop(16f));
             _clickClip = MakeClip("HWC_Click", AudioSynth.GenerateUiClick());
             _chimeClip = MakeClip("HWC_Chime", AudioSynth.GenerateStoryChime());
+            _unlockClip = MakeClip("HWC_EndingUnlock", AudioSynth.GenerateEndingUnlock());
+            _lossClip = MakeClip("HWC_LossTone", AudioSynth.GenerateLossTone());
 
             _windSource = CreateLoopSource(_windClip);
             _fireSource = CreateLoopSource(_fireClip);
@@ -72,6 +76,8 @@ namespace HardWinterCamp.Presentation
             DestroyClip(ref _musicClip);
             DestroyClip(ref _clickClip);
             DestroyClip(ref _chimeClip);
+            DestroyClip(ref _unlockClip);
+            DestroyClip(ref _lossClip);
         }
 
         void LoadSettings()
@@ -145,6 +151,22 @@ namespace HardWinterCamp.Presentation
             float gain = _settings.EffectiveSfxGain();
             if (gain <= 0.001f) return;
             _sfxSource.PlayOneShot(_chimeClip, gain * 0.50f);
+        }
+
+        public void PlayEndingUnlock()
+        {
+            if (!_initialized || _unlockClip == null) return;
+            float gain = _settings.EffectiveSfxGain();
+            if (gain <= 0.001f) return;
+            _sfxSource.PlayOneShot(_unlockClip, gain * 0.45f);
+        }
+
+        public void PlayLossTone()
+        {
+            if (!_initialized || _lossClip == null) return;
+            float gain = _settings.EffectiveSfxGain();
+            if (gain <= 0.001f) return;
+            _sfxSource.PlayOneShot(_lossClip, gain * 0.40f);
         }
 
         void ApplyImmediateMute()

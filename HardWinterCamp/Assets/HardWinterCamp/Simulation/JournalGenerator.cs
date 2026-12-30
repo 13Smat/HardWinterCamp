@@ -333,6 +333,17 @@ namespace HardWinterCamp.Simulation
             sb.Append(' ');
             sb.Append(BuildClosing(state, ctx, author, pick + 13, used));
 
+            // 4. Later nights remember anyone who has been buried by the fence.
+            if (string.IsNullOrEmpty(ctx.DiedName))
+            {
+                string memory = FarewellCatalog.RemembranceLine(state, ctx.Day, author);
+                if (!string.IsNullOrEmpty(memory))
+                {
+                    sb.Append(' ');
+                    sb.Append(memory);
+                }
+            }
+
             return sb.ToString();
         }
 

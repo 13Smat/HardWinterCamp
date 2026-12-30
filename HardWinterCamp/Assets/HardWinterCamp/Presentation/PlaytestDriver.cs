@@ -202,6 +202,11 @@ namespace HardWinterCamp.Presentation
                         _game.Sim.DismissChapter();
                         _game.SaveNow();
                     }
+                    else if (_game.Sim.FarewellPending())
+                    {
+                        _game.Sim.DismissFarewell();
+                        _game.SaveNow();
+                    }
                     return false;
                 case PlaytestVerb.Repeat:
                     RequirePlay();

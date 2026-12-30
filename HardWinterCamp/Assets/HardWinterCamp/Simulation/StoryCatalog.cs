@@ -150,6 +150,43 @@ namespace HardWinterCamp.Simulation
             }
             return DefaultBody;
         }
+
+        /// <summary>Body for display, plus any quiet payoff lines from later expedition discoveries.</summary>
+        public string ResolveDisplayBody(GameState state)
+        {
+            string body = ResolveBody(state);
+            string payoff = state != null ? ExpeditionPayoffs.ForBeat(Id, state) : "";
+            return string.IsNullOrEmpty(payoff) ? body : body + "\n\n" + payoff;
+        }
+    }
+
+    /// <summary>
+    /// Narrative-only payoffs for the optional later discoveries at the Lodge and the Mine.
+    /// These never change resources, so balance is unaffected.
+    /// </summary>
+    public static class ExpeditionPayoffs
+    {
+        public const string LodgeLedger = "exp_lodge_ledger";
+        public const string LodgeSkis = "exp_lodge_skis";
+        public const string MineLetter = "exp_mine_letter";
+
+        public static string ForBeat(string beatId, GameState state)
+        {
+            var parts = new List<string>();
+            if (beatId == "act3_debt" && state.HasFlag(LodgeLedger))
+            {
+                parts.Add("On the shelf sits the lodge register, its last page reading: 'If you find this, keep the fire lit. Someone always comes up the pass.' David reads it twice before he closes the book.");
+            }
+            if (beatId == "act3_whiteout" && state.HasFlag(LodgeSkis))
+            {
+                parts.Add("The old wooden skis from the lodge lean by the door, waxed and ready, in case someone has to go out into the white.");
+            }
+            if (beatId == "act3_couple_reckoning" && state.HasFlag(MineLetter))
+            {
+                parts.Add("The miner's letter from the lunch pail lies folded beside the lantern. 'Tell her I kept working so she could be warm.' Neither of them has to say why they kept it.");
+            }
+            return string.Join("\n\n", parts.ToArray());
+        }
     }
 
     public sealed class RandomEventNarrative
@@ -570,6 +607,10 @@ namespace HardWinterCamp.Simulation
                 Speaker = "Elias Vance",
                 RequiresSurvivorName = "Elias",
                 DefaultBody = "Elias sets his brass calipers on the table beside his oilskin notebook. \"I paced the drift depth at the north switchback,\" he says, tapping a penciled contour line. \"There's a logging culvert half a mile east where the wind scours the pine deadfall bare. It's a hard march in knee-deep crust, and my knees aren't forty anymore—but it could keep your stove fed through the worst of the pass.\"",
+                SeedAlternates = new List<string>
+                {
+                    "Elias spreads his oilskin notebook across the table and weights the corners with his brass calipers. \"The north switchback is drifted past the fence posts,\" he says, tapping a penciled line, \"but half a mile east there's a logging culvert where the wind keeps the deadfall swept bare. My knees won't thank me for the march, but that timber could keep the stove fed through the worst of it.\""
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -619,6 +660,10 @@ namespace HardWinterCamp.Simulation
                 Title = "The Unmarked Ridge",
                 Speaker = "David Mercer",
                 DefaultBody = "From the lookout loft, the whiteout finally lifts enough to show three miles of buried logging roads, every landmark smoothed into identical swells of snow. Without a local surveyor's eye, every trip past the palisade is guesswork. David spots a weathered forestry blaze on a leaning spruce across the ravine—maybe a supply shed, maybe an empty lean-to—and wonders whether to gamble the daylight.",
+                SeedAlternates = new List<string>
+                {
+                    "By midmorning the clouds thin enough for David to climb the lookout ladder and study the buried valley. Every logging road looks like every other, a long white fold between the pines. Across the ravine a faded orange forestry blaze shows on a leaning spruce, half hidden by drift. It might mark a supply shed or nothing at all, and the daylight is already short."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -665,6 +710,10 @@ namespace HardWinterCamp.Simulation
                 Title = "Voice on the Ridge",
                 Speaker = "Clara Mercer",
                 DefaultBody = "Just before dusk, a deep diesel thrum rolls down Ironwood Pass—a snowcat or a county scout rig testing the lower switchback, then fading behind the ridge. The forestry radio sits dark on the table. Even without a voice on the band, a tall pine flare on the lookout platform might cut through the haze if you dare burn the wood.",
+                SeedAlternates = new List<string>
+                {
+                    "Near dusk a low engine note carries up the valley, a plow or a snowcat working somewhere below the ridge, and then the wind swallows it. The forestry radio sits silent on the table. If anyone is down there, a tall pine flare on the lookout platform might be the only thing they could see through the haze, if you can spare the wood to burn."
+                },
                 Variants = new List<BodyVariant>
                 {
                     new BodyVariant
@@ -731,6 +780,10 @@ namespace HardWinterCamp.Simulation
                 Title = "The Cracked Flue",
                 Speaker = "David Mercer",
                 DefaultBody = "At noon, acrid blue smoke curls back into the bunkroom instead of rising through the roof. Outside, the deep freeze has split the mortar seam around the stone flue wide enough to slip a mitten through. Every hour you leave it open bleeds heat into the sky and fills the cabin with coughs—yet climbing the ice-glazed pitch to reset the stone risks a hard fall.",
+                SeedAlternates = new List<string>
+                {
+                    "Just after noon the bunkroom begins to fill with a thin blue haze, and Milo starts coughing into his sleeve. Outside, the cold has opened the mortar around the stone flue into a gap wide enough for a mitten, and every gust pushes smoke back down into the cabin. Climbing the ice-glazed roof to pack the seam is dangerous, but leaving it open means bleeding warmth all night."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -779,6 +832,10 @@ namespace HardWinterCamp.Simulation
                 Title = "The Trapper's Sled",
                 Speaker = "Nora Hale",
                 DefaultBody = "Before noon a woman drags a lashed ash sled up to the palisade, coughing hard into a wool cuff. \"Nora Hale,\" she says, steadying herself on a snare pole. \"Cabin roof gave way up on Alder Creek. I've got wire snares and dried venison, but this chest cold has me beat.\" Take her in and you gain a skilled forager—along with a sick bunk to nurse.",
+                SeedAlternates = new List<string>
+                {
+                    "A dogged figure hauls a lashed ash sled through the drifts to the palisade gate and leans on it, coughing. \"Name's Nora Hale,\" she says. \"My cabin roof came down on Alder Creek two nights back. I've got snare wire and some dried venison to trade, but this cold in my chest won't quit.\" Taking her in means another mouth and a sickbed; turning her away means leaving her to the ridge."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -835,6 +892,10 @@ namespace HardWinterCamp.Simulation
                 Title = "Milo's Snare Line",
                 Speaker = "Milo Mercer",
                 DefaultBody = "Just before dusk, Milo bursts through the cabin door with snow plastered to his knees and a plump snowshoe hare held out in both mittens. He set a bent-alder loop beside the berry thicket yesterday morning after watching the tracks, without telling anyone. His cheeks are bright red, his boots are soaked through, and he is waiting to see whether you are proud of him or angry he slipped past the fence.",
+                SeedAlternates = new List<string>
+                {
+                    "The door bangs open just before dark and Milo stands there grinning, snow to his knees, holding up a fat snowshoe hare by its hind legs. He had bent an alder loop by the berry thicket yesterday and checked it alone, without asking. His mittens are soaked and his lips are a little blue, and he is watching your faces to see whether this is a triumph or trouble."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -884,6 +945,10 @@ namespace HardWinterCamp.Simulation
                 Title = "The Boy Who Didn't Flinch",
                 Speaker = "Milo Mercer",
                 DefaultBody = "A heavy roof slide jars the cabin beam after sundown and knocks the stovepipe collar loose. Grey smoke curls into the bunkroom while sparks hiss across the hearthstone. Someone has to hold the brass lantern steady and pass the iron wedges while the hot pipe is hammered back into place—and Milo is standing right beside the bricks, eyes wide.",
+                SeedAlternates = new List<string>
+                {
+                    "Just after sundown a slab of roof snow lets go and thuds against the cabin wall, and the stovepipe collar pops loose with a clang. Smoke rolls along the bunkroom ceiling while sparks spit across the hearthstone. Someone has to hold the lantern steady and hand over the iron wedges while the hot pipe is driven back into place, and Milo is already standing by the bricks."
+                },
                 Variants = new List<BodyVariant>
                 {
                     new BodyVariant
@@ -927,6 +992,10 @@ namespace HardWinterCamp.Simulation
                 Title = "The Debt of Winter",
                 Speaker = "David Mercer",
                 DefaultBody = "Two weeks of freezing nights have hollowed out the camp. Everyone's cheeks are gaunt, the woodpile looks too small for five more nights, and every chore takes twice the breath it did on Day 1. David sets the last ledger tally on the table. You can risk a brutal haul to the upper timberline, cook a real meal to lift spirits, or tighten the belts and pray the fire holds.",
+                SeedAlternates = new List<string>
+                {
+                    "Fifteen days in, the cold has worn everyone thin. Wrists look bony, the woodpile seems smaller every morning, and each chore costs twice the breath it did at the start. David chalks the last tally on the tabletop. You can gamble on a hard haul up to the timberline, spend stores on one real supper to lift everyone's spirits, or cut back and hope the fire holds."
+                },
                 Variants = new List<BodyVariant>
                 {
                     new BodyVariant
@@ -995,6 +1064,10 @@ namespace HardWinterCamp.Simulation
                 Speaker = "Nora Hale",
                 RequiresSurvivorName = "Nora",
                 DefaultBody = "Nora sits by the door waxing a bowstring with steady fingers. \"I didn't tell you the whole reason I was on Alder Creek,\" she says without looking up. \"My brother's cabin is a mile north of the ridge. He left a sealed crate of pemmican and lamp oil in the loft before he went south for surgery. If we make it out, I'll pay him back—if we don't, neither of us will care.\"",
+                SeedAlternates = new List<string>
+                {
+                    "Nora sits near the door rubbing wax into a bowstring, her hands steady now that the fever has passed. \"There's something I didn't tell you about Alder Creek,\" she says, eyes on her work. \"My brother's place is a mile north over the ridge. Before he went south for surgery he left a sealed crate of pemmican and lamp oil up in the loft. If we get out, I'll settle with him. If we don't, it won't matter.\""
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -1044,6 +1117,10 @@ namespace HardWinterCamp.Simulation
                 Title = "The Cold Table",
                 Speaker = "Clara Mercer",
                 DefaultBody = "Four nights from the plow, the cabin feels half its size. A tin cup spills on the hearthstone and David snaps at Milo before catching himself, knuckles white on the table edge. Clara stands very still with the dishcloth in her hand. Nobody has slept a full night since the first storm, and the mountain isn't the only thing testing whether this family comes down the pass intact.",
+                SeedAlternates = new List<string>
+                {
+                    "With four nights left, every sound in the cabin seems too loud. Milo drops a tin cup and it rings on the hearthstone, and David snaps at him before he can stop himself. Clara goes still with the dishcloth in her hands. Nobody has slept through a night since the first storm, and the cold outside is no longer the only thing that could break this family."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -1092,6 +1169,10 @@ namespace HardWinterCamp.Simulation
                 Title = "The Padlocked Larder",
                 Speaker = "Clara Mercer",
                 DefaultBody = "With three nights left, the smokehouse shelves are down to measured cups. David holds up the rusted brass padlock from the tool chest. \"If I lock the larder and measure every spoon myself, the math guarantees we don't starve before Day 20,\" he says. It is the safest plan on paper—yet locking food away from your own wife and child changes the air inside the cabin.",
+                SeedAlternates = new List<string>
+                {
+                    "Three nights from the plow, the smokehouse holds little more than a few measured cups of beans and meal. David turns the rusted brass padlock from the tool chest over in his hands. \"If the larder is locked and I measure every spoon, the numbers say nobody starves before the road opens,\" he says. On paper it is the safest plan there is, but locking food away from your own wife and child would change something in this cabin."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -1190,6 +1271,10 @@ namespace HardWinterCamp.Simulation
                 Title = "Before the Plow",
                 Speaker = "Clara Mercer",
                 DefaultBody = "Once Milo is breathing evenly in his bunk, David and Clara sit across the rough plank table with the lantern turned low. Nineteen days of rationing, cold arguments, and counting sticks have worn every nerve thin. Tomorrow the pass is supposed to open—and tonight is the last quiet hour to decide what kind of silence you carry down the mountain.",
+                SeedAlternates = new List<string>
+                {
+                    "After Milo's breathing slows in the bunk, David and Clara sit across from each other at the plank table with the lantern wick turned low. Nineteen days of counting sticks, short rations, and hard words hang between them. Tomorrow the plow is supposed to come, and tonight is the last quiet hour to decide what they will carry down the mountain together."
+                },
                 Variants = new List<BodyVariant>
                 {
                     new BodyVariant

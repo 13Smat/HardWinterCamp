@@ -282,6 +282,59 @@ namespace HardWinterCamp.Simulation
             return buf;
         }
 
+        /// <summary>Soft rising three-note figure (F4, A4, C5) for a newly unlocked ending.</summary>
+        public static float[] GenerateEndingUnlock()
+        {
+            int n = (int)(SampleRate * 2.2f);
+            var buf = new float[n];
+            double[] freqs = { 349.23, 440.00, 523.25 };
+            double[] starts = { 0.0, 0.28, 0.56 };
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / SampleRate;
+                double sum = 0.0;
+                for (int k = 0; k < freqs.Length; k++)
+                {
+                    double dt = t - starts[k];
+                    if (dt < 0.0) continue;
+                    double attack = dt < 0.02 ? dt / 0.02 : 1.0;
+                    double env = attack * Math.Exp(-dt / 0.55);
+                    sum += (Math.Sin(TwoPi * freqs[k] * dt) + 0.18 * Math.Sin(TwoPi * freqs[k] * 2.0 * dt)) * env;
+                }
+                buf[i] = (float)sum;
+            }
+            NormalizePeak(buf, 0.34f);
+            return buf;
+        }
+
+        /// <summary>Muffled heartbeat: pairs of soft low thumps, for the morning farewell after a loss.</summary>
+        public static float[] GenerateLossTone()
+        {
+            int n = (int)(SampleRate * 3.2f);
+            var buf = new float[n];
+            double[] beats = { 0.05, 0.38, 1.05, 1.38, 2.05, 2.38 };
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / SampleRate;
+                double sum = 0.0;
+                for (int b = 0; b < beats.Length; b++)
+                {
+                    double dt = t - beats[b];
+                    if (dt < 0.0 || dt > 0.6) continue;
+                    double attack = dt < 0.012 ? dt / 0.012 : 1.0;
+                    double env = attack * Math.Exp(-dt / 0.09);
+                    double fade = b >= 4 ? 0.7 : 1.0;
+                    // Low fundamentals only, so the thump sounds muffled rather than sharp.
+                    sum += (Math.Sin(TwoPi * 52.0 * dt) + 0.35 * Math.Sin(TwoPi * 78.0 * dt)) * env * fade;
+                }
+                // A faint low drone underneath.
+                double drone = 0.10 * Math.Sin(TwoPi * 65.41 * t) * Math.Min(1.0, t / 0.6) * Math.Min(1.0, (3.2 - t) / 0.8);
+                buf[i] = (float)(sum * 0.8 + drone);
+            }
+            NormalizePeak(buf, 0.36f);
+            return buf;
+        }
+
         /// <summary>Renders an 18-second preview mix (wind, fire crackle, winter pad, and one chime).</summary>
         public static float[] GenerateAmbientPreview(float seconds = 18f)
         {

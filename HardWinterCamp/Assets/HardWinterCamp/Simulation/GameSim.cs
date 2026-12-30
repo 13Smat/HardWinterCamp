@@ -60,6 +60,23 @@ namespace HardWinterCamp.Simulation
             State.PendingJournal = false;
         }
 
+        /// <summary>True when the morning after a death should open with the farewell scene.</summary>
+        public bool FarewellPending()
+        {
+            if (State.PendingJournal || State.PendingChapter > 0) return false;
+            return FarewellCatalog.IsPending(State);
+        }
+
+        public FarewellScene CurrentFarewell()
+        {
+            return FarewellPending() ? FarewellCatalog.Build(State) : null;
+        }
+
+        public void DismissFarewell()
+        {
+            FarewellCatalog.Dismiss(State);
+        }
+
         public void Assign(int survivorId, Job job)
         {
             RequirePhase(DayPhase.Planning);
@@ -693,6 +710,12 @@ namespace HardWinterCamp.Simulation
                     if (exp.MoraleDelta != 0) ShiftAllMorale(exp.MoraleDelta);
                     if (exp.BondDelta != 0) State.FamilyBond = Clamp(State.FamilyBond + exp.BondDelta, 0, 100);
                     if (!string.IsNullOrEmpty(exp.DiscoveryFlag)) State.AddFlag(exp.DiscoveryFlag);
+                    string laterFlag = ExpeditionCatalog.TryLaterDiscovery(targetSite, State, exp, s.Name);
+                    if (!string.IsNullOrEmpty(laterFlag))
+                    {
+                        State.AddFlag(laterFlag);
+                        State.LastExpeditionReport = exp.ReportText;
+                    }
                     if (exp.HealSick)
                     {
                         Survivor patient = null;

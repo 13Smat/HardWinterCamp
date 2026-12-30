@@ -859,7 +859,7 @@ namespace HardWinterCamp.Presentation
             TrackDusk(state);
             DrawTopBar(state);
 
-            bool modal = _pauseOpen || _settingsOpen || _confirmRestart || ((state.PendingJournal || state.PendingChapter > 0) && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
+            bool modal = _pauseOpen || _settingsOpen || _confirmRestart || ((state.PendingJournal || state.PendingChapter > 0 || _sim.FarewellPending()) && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
             _modalOpen = modal;
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !modal;
@@ -885,6 +885,10 @@ namespace HardWinterCamp.Presentation
             {
                 DrawChapterCard(state);
             }
+            else if (state.Phase == DayPhase.Planning && _sim.FarewellPending())
+            {
+                DrawFarewell(state);
+            }
             else if (state.Phase == DayPhase.AwaitingEvent)
             {
                 if (state.PendingEvent == EventKind.Story)
@@ -899,6 +903,11 @@ namespace HardWinterCamp.Presentation
             else if (state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost)
             {
                 DrawOutcome(state);
+                if (_pendingUnlockCue && _audio != null)
+                {
+                    _pendingUnlockCue = false;
+                    _audio.PlayEndingUnlock();
+                }
             }
             if (_confirmRestart)
             {
@@ -2144,6 +2153,60 @@ namespace HardWinterCamp.Presentation
             GUI.color = prevColor;
         }
 
+        bool _pendingUnlockCue;
+
+        void DrawFarewell(GameState state)
+        {
+            FarewellScene scene = _sim.CurrentFarewell();
+            if (scene == null)
+            {
+                return;
+            }
+            string key = "farewell_" + state.Day;
+            foreach (int id in scene.DeadIds) key += "_" + id;
+            if (_lastModalKey != key && _audio != null)
+            {
+                _audio.PlayLossTone();
+            }
+            float alpha = ModalAlpha(key);
+            float w = Mathf.Min(_vw - 80f, 720f);
+            float h = Mathf.Min(_vh - 40f, 372f);
+            float x = (_vw - w) * 0.5f;
+            float y = (_vh - h) * 0.5f;
+
+            DrawModalBackdrop(0.46f);
+            Color prevColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 0.35f + 0.65f * alpha);
+
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+            Color accent = new Color(0.62f, 0.68f, 0.78f);
+            Fill(new Rect(x + 2, y + 2, w - 4, 4), accent);
+            DrawPortrait(new Rect(x + 28, y + 24, 52, 52), scene.Speaker);
+
+            int prevSize = GUI.skin.label.fontSize;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+
+            GUI.skin.label.fontSize = Fs(13);
+            DrawTinted(new Rect(x + 94, y + 26, w - 124, 20), scene.Speaker.ToUpperInvariant() + "   •   MORNING OF DAY " + state.Day, accent);
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = Fs(22);
+            DrawTinted(new Rect(x + 94, y + 48, w - 124, 30), scene.Title, new Color(0.93f, 0.94f, 0.96f));
+            GUI.skin.label.fontStyle = prevStyle;
+
+            Fill(new Rect(x + 28, y + 88, w - 56, 1), new Color(1f, 1f, 1f, 0.12f));
+            GUI.skin.label.fontSize = Fs(16);
+            DrawTinted(new Rect(x + 32, y + 100, w - 64, h - 176f), scene.Body, new Color(0.88f, 0.90f, 0.93f));
+            GUI.skin.label.fontSize = prevSize;
+
+            EnsureSelectedStyle();
+            if (GUI.Button(new Rect(x + (w - 220f) * 0.5f, y + h - 58f, 220f, 42f), "Go back inside", _selectedJob))
+            {
+                _sim.DismissFarewell();
+                SaveNow();
+            }
+            GUI.color = prevColor;
+        }
+
         void DrawStoryScene(GameState state)
         {
             StoryBeatDef beat = StoryCatalog.FindBeat(state.PendingStoryId);
@@ -2190,7 +2253,7 @@ namespace HardWinterCamp.Presentation
             Fill(new Rect(x + 28, y + 88, w - 56, 1), new Color(1f, 1f, 1f, 0.12f));
 
             GUI.skin.label.fontSize = Fs(16);
-            DrawTinted(new Rect(x + 32, y + 98, w - 64, 134), beat.ResolveBody(state), new Color(0.92f, 0.93f, 0.95f));
+            DrawTinted(new Rect(x + 32, y + 98, w - 64, 134), beat.ResolveDisplayBody(state), new Color(0.92f, 0.93f, 0.95f));
             GUI.skin.label.fontSize = prevSize;
 
             float optStart = y + 236f;
@@ -2523,6 +2586,7 @@ namespace HardWinterCamp.Presentation
             if (state == null || _endings == null) return;
             EndingId eid = state.Ending != EndingId.None ? state.Ending : StoryCatalog.EvaluateEnding(state);
             _lastRunNewEnding = _endings.Record(eid);
+            if (_lastRunNewEnding) _pendingUnlockCue = true;
             _endings.Save(_endingsPath);
         }
 

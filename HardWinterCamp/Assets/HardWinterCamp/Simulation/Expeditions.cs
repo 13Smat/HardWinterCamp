@@ -320,6 +320,45 @@ namespace HardWinterCamp.Simulation
             return res;
         }
 
+        /// <summary>
+        /// Optional one-time discoveries on later visits, after a site's first discovery is already found.
+        /// Narrative only: no resource, morale, or bond change, and no RNG consumed, so balance is unchanged.
+        /// Lodge: the guest register, then a pair of old wooden skis. Mine: a miner's letter in a lunch pail.
+        /// Returns the flag granted, or "".
+        /// </summary>
+        public static string TryLaterDiscovery(ExpeditionSite site, GameState state, ExpeditionResult res, string scoutName)
+        {
+            if (state == null || res == null) return "";
+            if (res.FoundDiscovery) return "";
+            string who = FirstName(scoutName ?? "The scout");
+            string flag = "";
+            string text = "";
+            if (site == ExpeditionSite.SkiLodge && state.HasFlag("exp_lodge_signs"))
+            {
+                if (!state.HasFlag(ExpeditionPayoffs.LodgeLedger))
+                {
+                    flag = ExpeditionPayoffs.LodgeLedger;
+                    text = "Under the collapsed front desk " + who + " finds the lodge guest register, swollen with meltwater. The last page, dated the day the pass closed, lists six names and a final line in pencil: 'If you find this, keep the fire lit. Someone always comes up the pass.'";
+                }
+                else if (!state.HasFlag(ExpeditionPayoffs.LodgeSkis))
+                {
+                    flag = ExpeditionPayoffs.LodgeSkis;
+                    text = "In the lodge's buried ski room " + who + " digs out a pair of old wooden skis with cracked leather bindings and a tin of wax. The edges are dull, but the wood is sound. They might matter if anyone has to travel in deep snow.";
+                }
+            }
+            else if (site == ExpeditionSite.OldMine && state.HasFlag("exp_mine_coal"))
+            {
+                if (!state.HasFlag(ExpeditionPayoffs.MineLetter))
+                {
+                    flag = ExpeditionPayoffs.MineLetter;
+                    text = "On a timber shelf inside the adit " + who + " finds a dented lunch pail. Inside, wrapped in oilcloth, is a letter a miner never sent: 'Tell her I kept working so she could be warm.' " + who + " folds it carefully and carries it home.";
+                }
+            }
+            if (flag.Length == 0) return "";
+            res.ReportText = (res.ReportText ?? "") + " " + text;
+            return flag;
+        }
+
         static string NextDiscoveryFlag(ExpeditionSiteDef def, GameState state)
         {
             if (state == null) return "";
