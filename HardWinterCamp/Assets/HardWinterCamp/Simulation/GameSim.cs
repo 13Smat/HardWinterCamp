@@ -448,7 +448,7 @@ namespace HardWinterCamp.Simulation
             }
             else
             {
-                ShiftAllMorale(-3);
+                ShiftAllMorale(-1);
             }
 
             State.PendingEvent = EventKind.None;
@@ -669,6 +669,10 @@ namespace HardWinterCamp.Simulation
                     {
                         gain += 4;
                     }
+                    if (s.Morale <= Rules.LowMoraleThreshold || State.FamilyBond < Rules.FracturedBondThreshold)
+                    {
+                        gain = Math.Max(2, gain - 1);
+                    }
                     if (State.Wood - heatWood >= Rules.HeatWoodCost)
                     {
                         heatWood += Rules.HeatWoodCost;
@@ -730,6 +734,9 @@ namespace HardWinterCamp.Simulation
                 {
                     if (_todayCtx != null) _todayCtx.RestWorkers.Add(s.Name);
                     int heal = s.IsChild ? Rules.ChildRestHeal : Rules.RestHeal;
+                    if (State.FamilyBond >= Rules.HighBondThreshold) heal += 1;
+                    if (s.Morale <= Rules.LowMoraleThreshold) heal = Math.Max(4, heal - 1);
+                    if (State.FamilyBond < Rules.LowBondThreshold) heal = Math.Max(3, heal - 1);
                     s.Health = Clamp(s.Health + heal, 0, 100);
                     s.Morale = Clamp(s.Morale + 4, 0, 100);
                     s.ConsecutiveWorkDays = 0;
@@ -915,6 +922,21 @@ namespace HardWinterCamp.Simulation
             else if (unfed == 0 && rations == RationLevel.Full && State.Warmth >= 55)
             {
                 ShiftAllMorale(2);
+            }
+
+            if (State.FamilyBond < Rules.FracturedBondThreshold)
+            {
+                ShiftAllMorale(-3);
+                AddLog("Silence hangs thick around the stove—no one sleeps well tonight.");
+            }
+            else if (State.FamilyBond < Rules.LowBondThreshold)
+            {
+                ShiftAllMorale(-2);
+                AddLog("Tempers fray under the rafters as trust wears thin.");
+            }
+            else if (State.FamilyBond >= Rules.HighBondThreshold)
+            {
+                ShiftAllMorale(1);
             }
 
             ApplySicknessNight(rng);

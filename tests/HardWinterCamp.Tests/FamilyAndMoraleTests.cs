@@ -103,5 +103,68 @@ namespace HardWinterCamp.Tests
             Assert.True(sensibleWins >= 25, "Expected sensible strategy to win at least 25/40 seeds, won " + sensibleWins);
             Assert.True(carelessWins <= 4, "Expected careless strategy to win at most 4/40 seeds, won " + carelessWins);
         }
+
+        [Fact]
+        public void Low_family_bond_drains_morale_and_slows_rest_recovery()
+        {
+            GameSim low = GameSim.NewRun(42, 1);
+            low.State.FamilyBond = 15; // fractured (< 20)
+            low.State.Survivors[0].Health = 70;
+            low.Assign(1, Job.Rest);
+            low.Assign(2, Job.Wood);
+            low.Assign(3, Job.Food);
+            low.EndDay();
+
+            GameSim high = GameSim.NewRun(42, 1);
+            high.State.FamilyBond = 85; // strong (>= 75)
+            high.State.Survivors[0].Health = 70;
+            high.Assign(1, Job.Rest);
+            high.Assign(2, Job.Wood);
+            high.Assign(3, Job.Food);
+            high.EndDay();
+
+            Assert.True(high.State.Survivors[0].Health > low.State.Survivors[0].Health,
+                "Strong bond should heal more on Rest than fractured bond");
+            Assert.True(high.State.Survivors[1].Morale > low.State.Survivors[1].Morale,
+                "Strong bond should sustain higher morale than fractured bond");
+        }
+
+        [Fact]
+        public void Hardliner_is_viable_but_does_not_beat_sensible_or_family()
+        {
+            int sensibleWins = 0, familyWins = 0, hardlinerWins = 0;
+            var sensible = new SensiblePolicy();
+            var family = new FamilyFirstPolicy();
+            var hardliner = new HardlinerPolicy();
+            for (int seed = 1; seed <= 60; seed++)
+            {
+                if (RunPolicy(seed, sensible) == DayPhase.Won) sensibleWins++;
+                if (RunPolicy(seed, family) == DayPhase.Won) familyWins++;
+                if (RunPolicy(seed, hardliner) == DayPhase.Won) hardlinerWins++;
+            }
+            Assert.True(hardlinerWins >= 20, "Hardliner should remain viable (got " + hardlinerWins + "/60)");
+            Assert.True(hardlinerWins <= sensibleWins, "Hardliner (" + hardlinerWins + ") should not beat sensible (" + sensibleWins + ")");
+            Assert.True(hardlinerWins <= familyWins, "Hardliner (" + hardlinerWins + ") should not beat family (" + familyWins + ")");
+        }
+
+        static DayPhase RunPolicy(int seed, IPlayPolicy policy)
+        {
+            GameSim sim = GameSim.NewRun(seed, 1);
+            int guard = 0;
+            while ((sim.State.Phase == DayPhase.Planning || sim.State.Phase == DayPhase.AwaitingEvent) && guard++ < 200)
+            {
+                if (sim.State.PendingChapter > 0) { sim.DismissChapter(); continue; }
+                if (sim.State.PendingJournal) { sim.DismissJournal(); continue; }
+                if (sim.State.Phase == DayPhase.AwaitingEvent)
+                {
+                    if (sim.State.PendingEvent == EventKind.Story) sim.ChooseStory(policy.ChooseStory(sim));
+                    else sim.ChooseEvent(policy.Choose(sim));
+                    continue;
+                }
+                policy.Assign(sim);
+                sim.EndDay();
+            }
+            return sim.State.Phase;
+        }
     }
 }

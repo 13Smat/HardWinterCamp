@@ -110,6 +110,9 @@ namespace HardWinterCamp.Simulation
         public const int ChildOverworkDamage = 3;
         public const int LowMoraleThreshold = 25;
         public const int HighMoraleThreshold = 80;
+        public const int LowBondThreshold = 40;
+        public const int FracturedBondThreshold = 20;
+        public const int HighBondThreshold = 75;
         public const int HeatWoodCost = 1;
         public const int NightWoodNeed = 2;
         public const int FedWarmthLoss = 7;
