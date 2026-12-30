@@ -1,0 +1,137 @@
+using System;
+using HardWinterCamp.Simulation;
+using Xunit;
+
+namespace HardWinterCamp.Tests
+{
+    public sealed class Camp3DTests
+    {
+        [Fact]
+        public void SceneToWorld_MapsFirepitToOrigin_AndPreservesDirections()
+        {
+            Camp3DCoords.SceneToWorld(160f, 124f, out float fx, out float fz);
+            Assert.Equal(0f, fx, 4);
+            Assert.Equal(0f, fz, 4);
+
+            // West (smaller X) maps to negative world X; North (smaller Y) maps to positive world Z
+            Camp3DCoords.SceneToWorld(60f, 54f, out float wx, out float wz);
+            Assert.True(wx < 0f);
+            Assert.True(wz > 0f);
+        }
+
+        [Fact]
+        public void ResolveJobTarget_FacesExpectedLandmarks()
+        {
+            var chopper = new MapPerson { Id = 1, X = 34f, Y = 90f, Pose = MapPose.Chop };
+            Camp3DCoords.ResolveJobTarget(chopper, out float wx, out float wz, out float fx, out float fz);
+            Assert.Equal(Camp3DCoords.WoodpileX, fx, 3);
+            Assert.Equal(Camp3DCoords.WoodpileZ, fz, 3);
+            Assert.InRange(wx, -18.5f, 18.5f);
+            Assert.InRange(wz, -10.5f, 13.5f);
+
+            var tender = new MapPerson { Id = 2, X = 122f, Y = 120f, Pose = MapPose.Tend };
+            Camp3DCoords.ResolveJobTarget(tender, out _, out _, out float tfx, out float tfz);
+            Assert.Equal(0f, tfx, 3);
+            Assert.Equal(0f, tfz, 3);
+        }
+
+        [Fact]
+        public void OrbitCamera_ClampsPitchDistanceAndPan()
+        {
+            var s = OrbitCameraState.DefaultOverview();
+            s = OrbitCameraMath.ApplyOrbit(s, 725f, 200f);
+            Assert.InRange(s.YawDeg, -180f, 180f);
+            Assert.Equal(OrbitCameraMath.MaxPitchDeg, s.PitchDeg, 3);
+
+            s = OrbitCameraMath.ApplyOrbit(s, 0f, -200f);
+            Assert.Equal(OrbitCameraMath.MinPitchDeg, s.PitchDeg, 3);
+
+            s = OrbitCameraMath.ApplyZoom(s, 50f);
+            Assert.Equal(OrbitCameraMath.MinDistance, s.Distance, 3);
+
+            s = OrbitCameraMath.ApplyZoom(s, -50f);
+            Assert.Equal(OrbitCameraMath.MaxDistance, s.Distance, 3);
+
+            s = OrbitCameraMath.ApplyPan(s, 100f, 100f, 10f, 5f);
+            Assert.InRange(s.TargetX, -OrbitCameraMath.MaxTargetX, OrbitCameraMath.MaxTargetX);
+            Assert.InRange(s.TargetZ, OrbitCameraMath.MinTargetZ, OrbitCameraMath.MaxTargetZ);
+        }
+
+        [Fact]
+        public void OrbitCamera_StepSmooth_UsesShortestYawWrapAndConverges()
+        {
+            var cur = new OrbitCameraState { YawDeg = 170f, PitchDeg = 30f, Distance = 20f };
+            var tgt = new OrbitCameraState { YawDeg = -170f, PitchDeg = 40f, Distance = 28f };
+            var step = OrbitCameraMath.StepSmooth(cur, tgt, 0.1f, 8.5f);
+            // Shortest delta from 170 to -170 is +20 deg, so it should cross 180/-180 rather than going back toward 0
+            Assert.True(Math.Abs(step.YawDeg) > 165f);
+            Assert.True(step.PitchDeg > 30f && step.PitchDeg < 40f);
+            Assert.True(step.Distance > 20f && step.Distance < 28f);
+        }
+
+        [Fact]
+        public void OrbitCamera_ComputeEyePosition_StaysAboveGroundAtExpectedDistance()
+        {
+            var s = OrbitCameraState.DefaultOverview();
+            OrbitCameraMath.ComputeEyePosition(s, out float ex, out float ey, out float ez);
+            Assert.True(ey > 5f);
+            float dx = ex - s.TargetX;
+            float dy = ey - 1.2f;
+            float dz = ez - s.TargetZ;
+            float dist = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            Assert.Equal(s.Distance, dist, 2);
+        }
+
+        [Fact]
+        public void AnimationMapping_MatchesSpeedAndPose()
+        {
+            Assert.Equal(CampAnimState.Walk, Camp3DMovement.MapPoseToAnimState(MapPose.Chop, 1.4f, false, false));
+            Assert.Equal(CampAnimState.Run, Camp3DMovement.MapPoseToAnimState(MapPose.Scout, 3.0f, false, false));
+            Assert.Equal(CampAnimState.Chop, Camp3DMovement.MapPoseToAnimState(MapPose.Chop, 0.0f, false, false));
+            Assert.Equal(CampAnimState.Forage, Camp3DMovement.MapPoseToAnimState(MapPose.Forage, 0.0f, false, false));
+            Assert.Equal(CampAnimState.TendFire, Camp3DMovement.MapPoseToAnimState(MapPose.Tend, 0.0f, false, false));
+            Assert.Equal(CampAnimState.Scout, Camp3DMovement.MapPoseToAnimState(MapPose.Scout, 0.0f, false, false));
+            Assert.Equal(CampAnimState.SickRest, Camp3DMovement.MapPoseToAnimState(MapPose.Chop, 0.0f, true, false));
+            Assert.Equal(CampAnimState.Idle, Camp3DMovement.MapPoseToAnimState(MapPose.Idle, 0.0f, false, false));
+        }
+
+        [Fact]
+        public void StridePhaseAndGait_PreventFootSlidingAndStaggerSurvivors()
+        {
+            float stride = Camp3DMovement.StrideLengthMeters(false);
+            float p = Camp3DMovement.AdvanceStridePhase(0f, stride * 0.5f, stride);
+            Assert.Equal(0.5f, p, 3);
+            p = Camp3DMovement.AdvanceStridePhase(p, stride * 0.75f, stride);
+            Assert.Equal(0.25f, p, 3);
+
+            var gait = Camp3DMovement.ComputeGait(0.25f, 1f, false);
+            Assert.True(gait.LeftThighDeg > 20f);
+            Assert.True(gait.RightThighDeg < -20f);
+            // Counter-phase arm swing
+            Assert.True(gait.LeftArmDeg < -10f);
+            Assert.True(gait.RightArmDeg > 10f);
+
+            // Stagger delays differ for David, Clara, Milo
+            float d1 = Camp3DMovement.StaggerDelaySeconds(1);
+            float d2 = Camp3DMovement.StaggerDelaySeconds(2);
+            float d3 = Camp3DMovement.StaggerDelaySeconds(3);
+            Assert.NotEqual(d1, d2);
+            Assert.NotEqual(d2, d3);
+        }
+
+        [Fact]
+        public void PlaytestCommandParser_Parses3DViewCameraAndNightCommands()
+        {
+            Assert.True(PlaytestCommandParser.TryParse("view 3d", out var c1, out _));
+            Assert.Equal(PlaytestVerb.ViewMode, c1.Verb);
+            Assert.Equal("3d", c1.Argument1);
+
+            Assert.True(PlaytestCommandParser.TryParse("cam -45 30 22", out var c2, out _));
+            Assert.Equal(PlaytestVerb.Camera, c2.Verb);
+            Assert.Equal("-45 30 22", c2.Argument1);
+
+            Assert.True(PlaytestCommandParser.TryParse("night 0.95", out var c3, out _));
+            Assert.Equal(PlaytestVerb.NightPreview, c3.Verb);
+        }
+    }
+}

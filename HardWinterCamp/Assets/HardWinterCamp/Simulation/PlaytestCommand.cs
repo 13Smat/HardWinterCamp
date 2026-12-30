@@ -30,6 +30,9 @@ namespace HardWinterCamp.Simulation
         Build,
         Drawer,
         Craft,
+        ViewMode,
+        Camera,
+        NightPreview,
         Help
     }
 
@@ -249,6 +252,21 @@ namespace HardWinterCamp.Simulation
                 case "drawer":
                     parsed.Verb = PlaytestVerb.Drawer;
                     parsed.Argument1 = parts.Length >= 2 ? parts[1].ToLowerInvariant() : "close";
+                    break;
+                case "view":
+                    parsed.Verb = PlaytestVerb.ViewMode;
+                    if (parts.Length != 2) { error = "Usage: view <2d|3d>"; return false; }
+                    parsed.Argument1 = parts[1].ToLowerInvariant();
+                    if (parsed.Argument1 != "2d" && parsed.Argument1 != "3d") { error = "Usage: view <2d|3d>"; return false; }
+                    break;
+                case "cam":
+                case "camera":
+                    parsed.Verb = PlaytestVerb.Camera;
+                    parsed.Argument1 = parts.Length >= 2 ? string.Join(" ", parts, 1, parts.Length - 1) : "reset";
+                    break;
+                case "night":
+                    parsed.Verb = PlaytestVerb.NightPreview;
+                    parsed.Argument1 = parts.Length >= 2 ? parts[1] : "0.9";
                     break;
                 case "help":
                     parsed.Verb = PlaytestVerb.Help;
