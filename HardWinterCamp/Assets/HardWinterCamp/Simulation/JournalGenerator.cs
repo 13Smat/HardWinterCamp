@@ -780,20 +780,34 @@ namespace HardWinterCamp.Simulation
                 return PickUnused(dLines, pick, used);
             }
 
+            Season curSeason = SeasonCalendar.SeasonForDay(ctx.Day);
+
             if (ctx.ScoutFoundSupplies && scoutLead.Length > 0)
             {
                 string place = string.IsNullOrEmpty(ctx.ExpeditionSiteName) ? "the ridge" : "the " + ctx.ExpeditionSiteName;
-                string[] lines = author == "Milo"
-                    ? new[]
-                    {
-                        scoutLead + " came back from " + place + " with a full pack and snow caked up to the knees.",
-                        scoutLead + " spotted a sheltered cache out past the lookout and hauled it home before dark."
-                    }
-                    : new[]
-                    {
-                        scoutLead + " worked the upper ridge and brought back extra stores before the light gave out.",
-                        scoutLead + " returned from the tree line grinning through frostbite cream with salvage strapped to the pack."
-                    };
+                string[] lines = curSeason == Season.Winter
+                    ? (author == "Milo"
+                        ? new[]
+                        {
+                            scoutLead + " came back from " + place + " with a full pack and snow caked up to the knees.",
+                            scoutLead + " spotted a sheltered cache out past the lookout and hauled it home before dark."
+                        }
+                        : new[]
+                        {
+                            scoutLead + " worked the upper ridge and brought back extra stores before the light gave out.",
+                            scoutLead + " returned from the tree line grinning through frostbite cream with salvage strapped to the pack."
+                        })
+                    : (author == "Milo"
+                        ? new[]
+                        {
+                            scoutLead + " came back from " + place + " with a full pack and boots dusted from the trail.",
+                            scoutLead + " spotted a sheltered cache out past the lookout and hauled it home before dark."
+                        }
+                        : new[]
+                        {
+                            scoutLead + " worked the upper ridge and brought back extra stores before the light gave out.",
+                            scoutLead + " returned from the tree line sun-weathered and steady with salvage strapped to the pack."
+                        });
                 return PickUnused(lines, pick, used);
             }
 
@@ -801,73 +815,204 @@ namespace HardWinterCamp.Simulation
             {
                 string wWho = woodLead.Length > 0 ? woodLead : "we";
                 string fWho = foodLead.Length > 0 ? foodLead : "we";
-                string[] lines = author == "Milo"
-                    ? new[]
-                    {
-                        wWho + " stacked fresh pine by the wall while " + fWho + " worked the frozen berry slopes until dusk.",
-                        "The axe rang out in the timber all morning while " + fWho + " brought back a basket from the creek bed.",
-                        wWho + " hauled dry splits into the yard and " + fWho + " kept the smokehouse shelves from going bare.",
-                        "We smelled fresh pitch from " + woodPoss + " woodpile and pine-needle tea simmering on the stove."
-                    }
-                    : author == "David"
+                string[] lines;
+                if (curSeason == Season.Spring)
+                {
+                    lines = author == "Milo"
                         ? new[]
                         {
-                            wWho + " felled deadfall along the west slope while " + fWho + " combed the brush for anything edible.",
-                            "Kept the axe moving on the timberline while " + fWho + " worked the snow-crusted brambles before dark.",
-                            wWho + " brought in solid heartwood for the stove and " + fWho + " filled the pot for another night.",
-                            "Good honest work between the pines and the creek—wood stacked high enough to breathe, supper on the coals."
+                            wWho + " hauled wet windfall from the mud trail while " + fWho + " gathered wild greens by the thawed creek.",
+                            "The axe rang out in the damp pines while " + fWho + " brought back a basket from the creek bend.",
+                            wWho + " stacked fresh splits to dry under the eaves and " + fWho + " kept the supper pot full."
                         }
                         : new[]
                         {
-                            wWho + " hauled split pine back to the porch while " + fWho + " gathered frozen rosehips and roots down the slope.",
-                            "Between " + woodObj + " in the timber and " + foodObj + " along the ridge brush, we earned our supper before dusk.",
-                            wWho + " kept the woodpile honest today while " + fWho + " brought enough back to keep the soup pot thick.",
-                            "Everyone came in red-cheeked at twilight—fresh cordwood under the eaves and a warm pot on the grate."
+                            wWho + " cleared winter deadfall off the thawed slope while " + fWho + " worked the creek bank for ramps and roots.",
+                            "Between " + woodObj + " in the wet timber and " + foodObj + " along the open creek, we earned a warm supper.",
+                            wWho + " brought in fresh birch for the stove while " + fWho + " filled the canvas sack before dusk.",
+                            "Good honest spring work between the timberline and the creek—dry wood under the porch, fresh greens in the pot."
                         };
+                }
+                else if (curSeason == Season.Summer)
+                {
+                    lines = author == "Milo"
+                        ? new[]
+                        {
+                            wWho + " stacked sun-seasoned cedar in the yard while " + fWho + " came back with berries and trout from the creek.",
+                            "The maul rang out in the dry timber all morning while " + fWho + " filled the basket along the shady bend.",
+                            wWho + " hauled dry splits into the yard and " + fWho + " brought in enough for a proper summer supper."
+                        }
+                        : new[]
+                        {
+                            wWho + " felled standing deadfall on the west ridge while " + fWho + " worked the creek pools and berry thickets.",
+                            "Between " + woodObj + " in the sunlit pines and " + foodObj + " down by the water, we put away real stores before dusk.",
+                            wWho + " stacked seasoned timber for autumn while " + fWho + " kept the larder growing through the heat.",
+                            "Long, dusty work between the timber yard and the creek—planks drying straight and supper on the skillet."
+                        };
+                }
+                else if (curSeason == Season.Autumn)
+                {
+                    lines = author == "Milo"
+                        ? new[]
+                        {
+                            wWho + " stacked winter cordwood along the cabin wall while " + fWho + " brought in roots and late berries.",
+                            "Yellow birch leaves drifted over the stump while " + wWho + " split pine and " + fWho + " worked the creek bend.",
+                            wWho + " hauled dry heartwood into the yard and " + fWho + " kept the autumn larder climbing."
+                        }
+                        : new[]
+                        {
+                            wWho + " built up the winter woodpile along the west fence while " + fWho + " combed the clearing and ridge for late food.",
+                            "Between " + woodObj + " splitting cordwood and " + foodObj + " gathering autumn stores, every hour counted before frost.",
+                            wWho + " stacked dry oak and birch under the eaves while " + fWho + " brought in enough to pack away for winter.",
+                            "Crisp autumn air made the work fly—cordwood stacked shoulder-high and another pot simmering on the stove."
+                        };
+                }
+                else
+                {
+                    lines = author == "Milo"
+                        ? new[]
+                        {
+                            wWho + " stacked fresh pine by the wall while " + fWho + " worked the frozen berry slopes until dusk.",
+                            "The axe rang out in the timber all morning while " + fWho + " brought back a basket from the creek bed.",
+                            wWho + " hauled dry splits into the yard and " + fWho + " kept the smokehouse shelves from going bare.",
+                            "We smelled fresh pitch from " + woodPoss + " woodpile and pine-needle tea simmering on the stove."
+                        }
+                        : author == "David"
+                            ? new[]
+                            {
+                                wWho + " felled deadfall along the west slope while " + fWho + " combed the brush for anything edible.",
+                                "Kept the axe moving on the timberline while " + fWho + " worked the snow-crusted brambles before dark.",
+                                wWho + " brought in solid heartwood for the stove and " + fWho + " filled the pot for another night.",
+                                "Good honest work between the pines and the creek—wood stacked high enough to breathe, supper on the coals."
+                            }
+                            : new[]
+                            {
+                                wWho + " hauled split pine back to the porch while " + fWho + " gathered frozen rosehips and roots down the slope.",
+                                "Between " + woodObj + " in the timber and " + foodObj + " along the ridge brush, we earned our supper before dusk.",
+                                wWho + " kept the woodpile honest today while " + fWho + " brought enough back to keep the soup pot thick.",
+                                "Everyone came in red-cheeked at twilight—fresh cordwood under the eaves and a warm pot on the grate."
+                            };
+                }
                 return PickUnused(lines, pick, used);
             }
 
             if (ctx.WoodGathered > 0)
             {
                 string wWho = woodLead.Length > 0 ? woodLead : "We";
-                string[] lines = author == "Milo"
-                    ? new[]
-                    {
-                        wWho + " spent the whole afternoon splitting pine logs until the snow around the stump turned yellow with chips.",
-                        "You could hear " + woodPoss + " axe echoing off the ridge all day long.",
-                        wWho + " dragged two fallen spruce limbs back through the gate and stacked them neat by the porch.",
-                        "Fresh pine resin stuck to " + woodPoss + " mittens after a full shift in the west timber."
-                    }
-                    : new[]
-                    {
-                        wWho + " worked the deadfall until dusk, stacking dry splits under the cabin eaves for the cold ahead.",
-                        wWho + " hauled timber from the west pines all afternoon so the stove won't starve tonight.",
-                        wWho + " cleared a downed larch along the fence line and split enough heartwood to carry us through the cold.",
-                        wWho + " kept the maul ringing in the pines until sunset, building the woodpile back up to shoulder height.",
-                        "A long shift in the timber for " + woodObj + ", but the stack under the tarp finally looks solid again."
-                    };
+                string[] lines;
+                if (curSeason == Season.Winter)
+                {
+                    lines = author == "Milo"
+                        ? new[]
+                        {
+                            wWho + " spent the whole afternoon splitting pine logs until the snow around the stump turned yellow with chips.",
+                            "You could hear " + woodPoss + " axe echoing off the ridge all day long.",
+                            wWho + " dragged two fallen spruce limbs back through the gate and stacked them neat by the porch.",
+                            "Fresh pine resin stuck to " + woodPoss + " mittens after a full shift in the west timber."
+                        }
+                        : new[]
+                        {
+                            wWho + " worked the deadfall until dusk, stacking dry splits under the cabin eaves for the cold ahead.",
+                            wWho + " hauled timber from the west pines all afternoon so the stove won't starve tonight.",
+                            wWho + " cleared a downed larch along the fence line and split enough heartwood to carry us through the cold.",
+                            wWho + " kept the maul ringing in the pines until sunset, building the woodpile back up to shoulder height.",
+                            "A long shift in the timber for " + woodObj + ", but the stack under the tarp finally looks solid again."
+                        };
+                }
+                else
+                {
+                    lines = author == "Milo"
+                        ? new[]
+                        {
+                            wWho + " spent the afternoon splitting pine logs until the dirt around the stump was bright with woodchips.",
+                            "You could hear " + woodPoss + " axe echoing across the clearing all afternoon.",
+                            wWho + " dragged two fallen spruce limbs back through the gate and stacked them neat to season."
+                        }
+                        : new[]
+                        {
+                            wWho + " worked the timberline until dusk, stacking fresh splits to season under the eaves.",
+                            wWho + " hauled solid deadfall from the west pines all afternoon to build up our reserves.",
+                            wWho + " cleared a downed larch along the ridge road and split enough heartwood to keep the yard stocked.",
+                            "A long shift in the timber for " + woodObj + ", and the stack beside the cabin finally looks solid."
+                        };
+                }
                 return PickUnused(lines, pick, used);
             }
 
             if (ctx.FoodGathered > 0)
             {
                 string fWho = foodLead.Length > 0 ? foodLead : "We";
-                string[] lines = author == "Milo"
-                    ? new[]
-                    {
-                        fWho + " dug through the snow crust along the creek and came back with a full basket.",
-                        "We followed rabbit tracks past the berry bushes while " + fWho + " filled the canvas sack.",
-                        fWho + " found frozen rosehips and dry pine nuts along the south ridge before the shadows got long.",
-                        "The smokehouse smells better tonight after " + fWho + " spent all afternoon working the creek bends."
-                    }
-                    : new[]
-                    {
-                        fWho + " combed the frozen brambles and creek bank until twilight to keep the pantry ahead of hunger.",
-                        fWho + " worked the lee side of the slope all afternoon and brought back enough for a proper stew.",
-                        fWho + " checked the snare line along the alder thicket and came back with supper before dark.",
-                        fWho + " scraped through the crusted drifts below the ridge and kept the soup pot honest for another night.",
-                        "Cold hands and wet cuffs for " + fWho + ", but the canvas pack came home heavy enough to matter."
-                    };
+                string[] lines;
+                if (curSeason == Season.Spring)
+                {
+                    lines = author == "Milo"
+                        ? new[]
+                        {
+                            fWho + " followed the thawed creek bend and came back with a basket of wild ramps and trout.",
+                            "Mud up to the ankles, yet " + fWho + " still hauled home a full canvas sack from the south bank.",
+                            fWho + " checked the brush lines after the rain and brought back enough for a hot stew."
+                        }
+                        : new[]
+                        {
+                            fWho + " worked the muddy creek flats until dusk, gathering wild greens and checking the lines.",
+                            fWho + " combed the thawed south slope all afternoon and kept the supper pot full.",
+                            fWho + " brought back fresh creek catch and spring roots before the evening chill settled in.",
+                            "Muddy boots and wet cuffs for " + foodObj + ", but the canvas pack came home heavy enough to matter."
+                        };
+                }
+                else if (curSeason == Season.Summer)
+                {
+                    lines = author == "Milo"
+                        ? new[]
+                        {
+                            fWho + " worked the shady creek pools and came back with a basket of trout and wild berries.",
+                            "We followed the berry thickets past the lower bend while " + fWho + " filled the canvas sack.",
+                            fWho + " stayed out by the cool gravel bars until sundown and brought home a real summer supper."
+                        }
+                        : new[]
+                        {
+                            fWho + " worked the creek pools and sunlit berry slopes until dusk to keep the larder ahead.",
+                            fWho + " combed the shaded hollows all afternoon and brought back enough for a proper meal.",
+                            fWho + " checked the lines along the alder bend and returned with a full pack before twilight.",
+                            "Dusty boots and sunburned wrists for " + foodObj + ", but the canvas pack came home heavy enough to matter."
+                        };
+                }
+                else if (curSeason == Season.Autumn)
+                {
+                    lines = author == "Milo"
+                        ? new[]
+                        {
+                            fWho + " worked the golden creek bank and came back with a heavy basket for the winter larder.",
+                            "We followed deer sign along the ridge edge while " + fWho + " filled the canvas sack with late roots and nuts.",
+                            fWho + " combed the orchard trail before dusk and hauled back enough to put away for November."
+                        }
+                        : new[]
+                        {
+                            fWho + " worked the crisp autumn hollows until twilight, gathering every late root and berry left on the ridge.",
+                            fWho + " checked the snare line through the yellow birches and brought back supper before dark.",
+                            fWho + " combed the creek bends and high brush all afternoon to pad our winter stores.",
+                            "Chilled fingers and heavy boots for " + foodObj + ", yet the pack came home full enough to matter."
+                        };
+                }
+                else
+                {
+                    lines = author == "Milo"
+                        ? new[]
+                        {
+                            fWho + " dug through the snow crust along the creek and came back with a full basket.",
+                            "We followed rabbit tracks past the berry bushes while " + fWho + " filled the canvas sack.",
+                            fWho + " found frozen rosehips and dry pine nuts along the south ridge before the shadows got long.",
+                            "The larder smells better tonight after " + fWho + " spent all afternoon working the creek bends."
+                        }
+                        : new[]
+                        {
+                            fWho + " combed the frozen brambles and creek bank until twilight to keep the pantry ahead of hunger.",
+                            fWho + " worked the lee side of the slope all afternoon and brought back enough for a proper stew.",
+                            fWho + " checked the snare line along the alder thicket and came back with supper before dark.",
+                            fWho + " scraped through the crusted drifts below the ridge and kept the soup pot honest for another night.",
+                            "Cold hands and wet cuffs for " + foodObj + ", but the canvas pack came home heavy enough to matter."
+                        };
+                }
                 return PickUnused(lines, pick, used);
             }
 
@@ -887,17 +1032,29 @@ namespace HardWinterCamp.Simulation
                 return PickUnused(lines, pick, used);
             }
 
-            string[] quietLines = author == "Milo"
-                ? new[]
-                {
-                    "We stayed inside most of the day mending mittens and listening to the wind in the chimney.",
-                    "A slow, quiet afternoon by the fire—nobody even had to shovel the porch step."
-                }
-                : new[]
-                {
-                    "A quiet day spent tending the coals, patching torn cuffs, and catching our breath.",
-                    "We took the afternoon slow inside the walls and let the camp recover its strength."
-                };
+            string[] quietLines = curSeason == Season.Winter
+                ? (author == "Milo"
+                    ? new[]
+                    {
+                        "We stayed inside most of the day mending mittens and listening to the wind in the chimney.",
+                        "A slow, quiet afternoon by the fire—nobody even had to shovel the porch step."
+                    }
+                    : new[]
+                    {
+                        "A quiet day spent tending the coals, patching torn cuffs, and catching our breath.",
+                        "We took the afternoon slow inside the walls and let the camp recover its strength."
+                    })
+                : (author == "Milo"
+                    ? new[]
+                    {
+                        "We took a quiet afternoon on the porch mending packs and listening to the wind in the pines.",
+                        "A slow, steady day around the clearing—just sharpening tools and letting sore feet rest."
+                    }
+                    : new[]
+                    {
+                        "A quiet day spent mending gear, sorting stores, and catching our breath.",
+                        "We took the afternoon slow around the yard and let the camp recover its strength."
+                    });
             return PickUnused(quietLines, pick, used);
         }
 
@@ -915,13 +1072,40 @@ namespace HardWinterCamp.Simulation
                     : new[] { "Twenty nights behind us. If the county plow broke through the switchbacks, we'll hear diesel at first light." };
                 return PickUnused(finalLines, pick, used);
             }
+            if (ctx.Day >= SeasonCalendar.AutumnStartDay)
+            {
+                string[] autumnLines =
+                {
+                    "Gold birch leaves drift across the clearing all afternoon, reminding us how fast November climbs the pass.",
+                    "Crisp air sits sharp in the lungs at dusk; woodsmoke smells sweeter once the frost starts coming back.",
+                    "Every cord we stack and every jar we seal now is one less night we have to fear when the road closes.",
+                    "Geese crossed high over Ironwood Peak before sunset, flying straight down-valley ahead of the cold.",
+                    "The sun drops behind the west ridge an hour earlier every week now, and we light the lantern before supper.",
+                    "Frost silvered the palisade rails at dawn, though the noon sun still warmed the south cabin wall.",
+                    "We checked every window latch and roof shingle before dark—this time the mountain won't catch us flat-footed.",
+                    "Dry pine needles crunch underfoot in the timber yard while the stove ticks warm behind the bunkhouse door.",
+                    "Autumn up here is short and honest: work hard while the pass stays open, and winter treats you fair.",
+                    "The creek runs clear and bitter cold over dark stones, shrinking back toward its winter channel.",
+                    "After supper we counted stores by lantern light and felt steadier than we ever did last January.",
+                    "A low bank of slate clouds rolled along the summit ridge at twilight, smelling faintly of early snow.",
+                    "Red maple leaves collect along the porch steps faster than anyone bothers to sweep them clear.",
+                    "Down below the switchbacks, the valley lights twinkle clear through the cold October dark.",
+                    "The woodpile leans shoulder-high against the bunkhouse wall, smelling of seasoned cedar and pitch.",
+                    "Everyone moves with quiet purpose now—we know what Ironwood Pass costs, and we know what it gives back.",
+                    "Harlan's tire tracks in the gravel remind us the county gate closes soon, one way or another.",
+                    "First frost turns the clearing brittle before sunrise, and hot coffee around the stove tastes better than ever.",
+                    "We have lasted nearly a full turn of the calendar on this ridge, and the cabins finally feel like ours.",
+                    "Night air bites clean through wool shirts now, yet the hearth answers back with steady orange light."
+                };
+                return PickUnused(autumnLines, pick + ctx.Day, used);
+            }
             if (ctx.Day >= SeasonCalendar.SummerStartDay)
             {
                 string[] summerLines =
                 {
                     "Long June light makes the whole clearing feel twice as wide as it did under snow.",
                     "Dry heat has its own stubborn weight, yet I'll trade a blizzard for shade and creek water any day.",
-                    "The garden rows along the south fence are finally paying back every blister from spring.",
+                    "The clearing along the south fence is green and buzzing—worth every blister from spring.",
                     "Dust settles slow on the pass road at twilight while the pines cool down around us.",
                     "Creek trout and wild berries make supper feel like a real mountain summer instead of survival rations.",
                     "We keep the water barrels topped off before dusk—up on this ridge, dry weather turns fast.",
@@ -930,15 +1114,15 @@ namespace HardWinterCamp.Simulation
                     "The timber yard smells of warm resin and fresh cedar shavings stacked straight for autumn.",
                     "Hikers and valley pickups mean Ironwood Pass isn't cut off from the world anymore.",
                     "Milo's shoulders have browned in the July sun; he knows every bend of the creek by heart now.",
-                    "Even on the hottest afternoon, the gravel pools below the weir stay cold enough to numb your toes.",
+                    "Even on the hottest afternoon, the gravel pools below the creek bend stay cold enough to numb your toes.",
                     "Dry lightning on a far ridge is a quieter threat than frost, yet it keeps us sharp.",
                     "Every jar we pack and every plank we season brings us closer to a real homestead.",
                     "The smell of woodsmoke in summer means cooking fire—and a watchful eye on the ridge.",
-                    "We sat on the porch rail watching bats dip over the garden until the stars filled in.",
+                    "We sat on the porch rail watching bats dip over the clearing until the stars filled in.",
                     "Cool mountain air drops off the peaks after nine, washing the afternoon glare right out of the cabins.",
                     "With the road open below the gate, staying here feels like a decision we made with open eyes.",
                     "Ash on the porch rail makes you grateful for a full cistern and neighbors who look out for one another.",
-                    "The workshop bench gets more use every week; good tools turn hard days into steady ones.",
+                    "The timber bench gets more use every week; steady hands turn hard days into good ones.",
                     "Warm wind through the lookout slats sounds nothing like January's gale, and nobody misses the ice.",
                     "Fresh turnips and skillet bread around the trestle table beat any tin we pried open in winter.",
                     "A sudden summer shower cleans the dust off the cedar shakes and leaves the whole pass smelling green.",

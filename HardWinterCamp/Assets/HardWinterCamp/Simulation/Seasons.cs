@@ -1016,6 +1016,47 @@ namespace HardWinterCamp.Simulation
             // Day 58: Chapter 6 - Wildfire smoke over Pine Ridge
             list.Add(new StoryBeatDef
             {
+                Id = "summer_dry_creek",
+                Day = 55,
+                Act = 5,
+                Title = "Low Water at the Bend",
+                Speaker = "Clara Mercer",
+                DefaultBody = "Two weeks without a real rain have dropped Ironwood Creek to a thin silver thread over warm gravel. Along the shaded north cut, wild blackberries hang heavy and dark, while downstream a dry beaver dam has left clean cedar poles stranded on the bank. Clara sets two tin buckets on the porch rail. 'We can use the dry spell while it lasts, or keep everyone resting in the shade.'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "pick_blackberries",
+                        Label = "Pick the north-cut blackberries",
+                        Hint = "+5 food, +3 morale",
+                        FoodDelta = 5,
+                        MoraleDelta = 3,
+                        SetFlag = "summer_berry_harvest",
+                        OutcomeText = "Everyone comes back at dusk with purple-stained fingers and two brimming buckets of wild blackberries for jam and supper."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "haul_stranded_cedar",
+                        Label = "Haul the stranded cedar poles",
+                        Hint = "+5 wood, +2 morale",
+                        WoodDelta = 5,
+                        MoraleDelta = 2,
+                        OutcomeText = "You drag half a dozen sun-dried cedar poles off the gravel bar before the afternoon glare peaks—ready for framing or autumn firewood."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "shade_rest_afternoon",
+                        Label = "Keep the camp in the shade and save water",
+                        Hint = "+4 bond, +5 morale, eases heat",
+                        BondDelta = 4,
+                        MoraleDelta = 5,
+                        OutcomeText = "You soak bandanas in cold spring water, prop the bunkhouse shutters wide, and let the worst of the July heat pass without burning anyone out."
+                    }
+                }
+            });
+
+            list.Add(new StoryBeatDef
+            {
                 Id = "summer_smoke_ridge",
                 Day = 58,
                 Act = 6,
