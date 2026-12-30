@@ -18,15 +18,21 @@ namespace HardWinterCamp.Presentation
 
     /// <summary>
     /// Builds the semi-realistic 3D winter camp at Ironwood Pass using Poly Haven CC0 PBR materials,
-    /// sculpted terrain, detailed timber structures, pine forest ring, distant mountains, and NavMesh.
+    /// sculpted terrain, pitched timber cabins, procedural spruce cones, soft particles, and NavMesh.
     /// </summary>
     public static class Camp3DEnvironmentBuilder
     {
+        static Mesh _spruceConeMesh;
+        static Texture2D _softCircleTex;
+
         public static Camp3DEnvironment Build(Camp3DAssets assets)
         {
             var env = new Camp3DEnvironment();
             var root = new GameObject("Camp3D_Root");
             env.Root = root;
+
+            EnsureProceduralAssets();
+            Material softParticleMat = CreateSoftParticleMaterial(assets.ParticleSoft);
 
             // 1. Sculpted snow terrain mesh (flat clearing in center, gentle drifts and hills outside)
             GameObject ground = BuildTerrainMesh(root.transform, assets.SnowGround);
@@ -39,13 +45,13 @@ namespace HardWinterCamp.Presentation
             BuildDistantMountains(root.transform, assets);
 
             // 3. Central Firepit at (0, 0, 0)
-            BuildFirepit(root.transform, assets, env);
+            BuildFirepit(root.transform, assets, softParticleMat, env);
 
             // 4. Camp buildings matching CampSceneLayout positions
             var winList = new System.Collections.Generic.List<Renderer>();
-            BuildCabin(root.transform, "MainCabin", new Vector3(-7.4f, 0f, 5.4f), 14f, 5.2f, 4.0f, 2.7f, assets, winList, true);
-            BuildCabin(root.transform, "SecondCabin", new Vector3(7.6f, 0f, 5.4f), -12f, 4.6f, 3.6f, 2.5f, assets, winList, false);
-            BuildSmokehouse(root.transform, new Vector3(10.2f, 0f, -1.6f), -22f, assets);
+            BuildCabin(root.transform, "MainCabin", new Vector3(-7.4f, 0f, 5.4f), 14f, 5.2f, 4.0f, 2.65f, assets, softParticleMat, winList, true);
+            BuildCabin(root.transform, "SecondCabin", new Vector3(7.6f, 0f, 5.4f), -12f, 4.6f, 3.6f, 2.45f, assets, softParticleMat, winList, false);
+            BuildSmokehouse(root.transform, new Vector3(10.2f, 0f, -1.6f), -22f, assets, softParticleMat);
             BuildMedicalTent(root.transform, new Vector3(-10.2f, 0f, -1.8f), 20f, assets, winList);
             BuildLookoutTower(root.transform, new Vector3(0f, 0f, 12.2f), assets);
             BuildWoodpileAndStump(root.transform, new Vector3(-15.4f, 0f, 1.6f), assets);
@@ -71,12 +77,96 @@ namespace HardWinterCamp.Presentation
             env.SunLight = sun;
 
             // 7. Falling snow particle system
-            env.SnowParticles = BuildSnowfall(root.transform, assets);
+            env.SnowParticles = BuildSnowfall(root.transform, softParticleMat);
 
             // 8. Bake runtime NavMesh over the ground & obstacles
             navSurface.BuildNavMesh();
 
             return env;
+        }
+
+        static void EnsureProceduralAssets()
+        {
+            if (_spruceConeMesh == null)
+            {
+                _spruceConeMesh = BuildSpruceConeMesh(14);
+            }
+            if (_softCircleTex == null)
+            {
+                _softCircleTex = BuildSoftCircleTexture(64);
+            }
+        }
+
+        static Material CreateSoftParticleMaterial(Material baseMat)
+        {
+            var mat = new Material(baseMat);
+            mat.SetTexture("_BaseMap", _softCircleTex);
+            mat.mainTexture = _softCircleTex;
+            return mat;
+        }
+
+        static Texture2D BuildSoftCircleTexture(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float half = (size - 1) * 0.5f;
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - r);
+                    a = a * a * (3f - 2f * a); // smoothstep radial falloff
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            return tex;
+        }
+
+        static Mesh BuildSpruceConeMesh(int segments)
+        {
+            var mesh = new Mesh { name = "SpruceCone" };
+            int vertCount = segments + 2; // apex + ring + bottom center
+            var verts = new Vector3[vertCount];
+            var uvs = new Vector2[vertCount];
+            var tris = new int[segments * 6];
+
+            verts[0] = new Vector3(0f, 1f, 0f); // apex
+            uvs[0] = new Vector2(0.5f, 1f);
+            verts[segments + 1] = new Vector3(0f, 0f, 0f); // bottom center
+            uvs[segments + 1] = new Vector2(0.5f, 0f);
+
+            for (int i = 0; i < segments; i++)
+            {
+                float a = (i / (float)segments) * Mathf.PI * 2f;
+                // Slight organic bough scalloping so trees read as natural evergreens
+                float r = 1f + ((i % 2 == 0) ? 0.08f : -0.07f);
+                verts[i + 1] = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                uvs[i + 1] = new Vector2(i / (float)segments, 0f);
+            }
+
+            int ti = 0;
+            for (int i = 0; i < segments; i++)
+            {
+                int cur = i + 1;
+                int next = (i + 1) % segments + 1;
+                // Outer cone face (clockwise from outside)
+                tris[ti++] = 0; tris[ti++] = next; tris[ti++] = cur;
+                // Bottom cap
+                tris[ti++] = segments + 1; tris[ti++] = cur; tris[ti++] = next;
+            }
+
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         static GameObject BuildTerrainMesh(Transform parent, Material snowMat)
@@ -102,21 +192,19 @@ namespace HardWinterCamp.Presentation
                     float wz = ((float)z / res) * size - half;
                     float dist = Mathf.Sqrt(wx * wx + wz * wz);
 
-                    // Keep the central camp clearing flat for crisp foot placement and NavMesh
                     float h = 0f;
                     if (dist > 20f)
                     {
                         float t = Mathf.Clamp01((dist - 20f) / 36f);
                         float ridge = Mathf.PerlinNoise(wx * 0.045f + 13.7f, wz * 0.045f + 9.2f) * 6.5f;
                         float detail = Mathf.PerlinNoise(wx * 0.14f + 4.1f, wz * 0.14f + 2.3f) * 1.1f;
-                        // Higher pass walls to the north (+Z)
                         float northBias = Mathf.Clamp01((wz - 12f) / 45f) * 7.5f;
                         h = (ridge + detail + northBias) * (t * t);
                     }
                     else if (dist > 14f)
                     {
                         float t = Mathf.Clamp01((dist - 14f) / 6f);
-                        h = Mathf.PerlinNoise(wx * 0.18f + 5f, wz * 0.18f + 3f) * 0.18f * t;
+                        h = Mathf.PerlinNoise(wx * 0.18f + 5f, wz * 0.18f + 3f) * 0.16f * t;
                     }
 
                     verts[idx] = new Vector3(wx, h, wz);
@@ -161,40 +249,34 @@ namespace HardWinterCamp.Presentation
             group.transform.SetParent(parent, false);
             var rng = new System.Random(4211);
 
-            for (int i = 0; i < 22; i++)
+            for (int i = 0; i < 24; i++)
             {
-                float angle = (i / 22f) * Mathf.PI * 2f + (float)(rng.NextDouble() * 0.18 - 0.09);
+                float angle = (i / 24f) * Mathf.PI * 2f + (float)(rng.NextDouble() * 0.16 - 0.08);
                 float radius = 64f + (float)rng.NextDouble() * 18f;
                 float x = Mathf.Sin(angle) * radius;
                 float z = Mathf.Cos(angle) * radius;
-                float northBoost = z > 0f ? 1.35f : 0.82f;
-                float w = (18f + (float)rng.NextDouble() * 16f);
-                float h = (14f + (float)rng.NextDouble() * 15f) * northBoost;
+                float northBoost = z > 0f ? 1.40f : 0.85f;
+                float w = 16f + (float)rng.NextDouble() * 14f;
+                float h = (16f + (float)rng.NextDouble() * 16f) * northBoost;
 
-                var peak = CreatePrimitive(PrimitiveType.Cube, "Peak_" + i, group.transform,
-                    new Vector3(x, h * 0.35f - 1f, z),
-                    Quaternion.Euler(8f, angle * Mathf.Rad2Deg + 45f, 12f),
-                    new Vector3(w, h, w * 0.85f),
-                    assets.Stone, false);
+                var peak = CreateCone("Peak_" + i, group.transform,
+                    new Vector3(x, -1.5f, z), Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f),
+                    new Vector3(w, h, w * 0.9f), assets.Stone);
                 peak.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-                // Snow cap ridge
-                var cap = CreatePrimitive(PrimitiveType.Cube, "PeakCap_" + i, group.transform,
-                    new Vector3(x, h * 0.72f, z),
-                    Quaternion.Euler(10f, angle * Mathf.Rad2Deg + 38f, 10f),
-                    new Vector3(w * 0.68f, h * 0.32f, w * 0.58f),
-                    assets.SnowRoof, false);
+                var cap = CreateCone("PeakCap_" + i, group.transform,
+                    new Vector3(x, h * 0.45f - 1.5f, z), Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f),
+                    new Vector3(w * 0.56f, h * 0.56f, w * 0.52f), assets.SnowRoof);
                 cap.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
         }
 
-        static void BuildFirepit(Transform parent, Camp3DAssets assets, Camp3DEnvironment env)
+        static void BuildFirepit(Transform parent, Camp3DAssets assets, Material softParticleMat, Camp3DEnvironment env)
         {
             var fp = new GameObject("Firepit");
             fp.transform.SetParent(parent, false);
             fp.transform.position = Vector3.zero;
 
-            // Stone ring
             for (int i = 0; i < 11; i++)
             {
                 float a = (i / 11f) * Mathf.PI * 2f;
@@ -205,12 +287,10 @@ namespace HardWinterCamp.Presentation
                     new Vector3(0.42f, 0.28f, 0.36f), assets.Stone, false);
             }
 
-            // Ember bed
             CreatePrimitive(PrimitiveType.Cylinder, "EmberBed", fp.transform,
                 new Vector3(0f, 0.06f, 0f), Quaternion.identity,
                 new Vector3(1.55f, 0.08f, 1.55f), assets.CharcoalEmbers, false);
 
-            // Crossed logs
             for (int i = 0; i < 4; i++)
             {
                 float a = i * 45f + 15f;
@@ -219,14 +299,12 @@ namespace HardWinterCamp.Presentation
                     new Vector3(0.14f, 0.62f, 0.14f), assets.PineBark, false);
             }
 
-            // NavMesh obstacle so survivors walk around the firepit rather than through flames
             var obs = fp.AddComponent<NavMeshObstacle>();
             obs.shape = NavMeshObstacleShape.Capsule;
             obs.radius = 1.45f;
             obs.height = 1.6f;
             obs.carving = true;
 
-            // Warm fire point light
             var lightGo = new GameObject("FireLight");
             lightGo.transform.SetParent(fp.transform, false);
             lightGo.transform.localPosition = new Vector3(0f, 1.35f, 0f);
@@ -234,14 +312,13 @@ namespace HardWinterCamp.Presentation
             fl.type = LightType.Point;
             fl.color = new Color(1.0f, 0.56f, 0.20f);
             fl.intensity = 2.6f;
-            fl.range = 19f;
+            fl.range = 20f;
             fl.shadows = LightShadows.Soft;
             fl.shadowStrength = 0.72f;
             env.FireLight = fl;
 
-            // Flame particles
-            env.FireFlames = BuildFireParticles(fp.transform, assets.ParticleSoft, false);
-            env.FireEmbers = BuildFireParticles(fp.transform, assets.ParticleSoft, true);
+            env.FireFlames = BuildFireParticles(fp.transform, softParticleMat, false);
+            env.FireEmbers = BuildFireParticles(fp.transform, softParticleMat, true);
         }
 
         static ParticleSystem BuildFireParticles(Transform parent, Material mat, bool embers)
@@ -253,19 +330,23 @@ namespace HardWinterCamp.Presentation
             var main = ps.main;
             main.loop = true;
             main.startLifetime = embers ? new ParticleSystem.MinMaxCurve(1.4f, 2.6f) : new ParticleSystem.MinMaxCurve(0.45f, 0.85f);
-            main.startSpeed = embers ? new ParticleSystem.MinMaxCurve(1.1f, 2.0f) : new ParticleSystem.MinMaxCurve(0.9f, 1.6f);
-            main.startSize = embers ? new ParticleSystem.MinMaxCurve(0.05f, 0.11f) : new ParticleSystem.MinMaxCurve(0.32f, 0.62f);
-            main.startColor = embers ? new Color(1.0f, 0.72f, 0.26f, 0.95f) : new Color(1.0f, 0.48f, 0.12f, 0.85f);
+            main.startSpeed = embers ? new ParticleSystem.MinMaxCurve(1.1f, 2.0f) : new ParticleSystem.MinMaxCurve(0.85f, 1.45f);
+            main.startSize = embers ? new ParticleSystem.MinMaxCurve(0.08f, 0.16f) : new ParticleSystem.MinMaxCurve(0.42f, 0.78f);
+            main.startColor = embers ? new Color(1.0f, 0.76f, 0.28f, 0.95f) : new Color(1.0f, 0.52f, 0.14f, 0.88f);
             main.maxParticles = embers ? 40 : 60;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
 
             var emission = ps.emission;
-            emission.rateOverTime = embers ? 12f : 32f;
+            emission.rateOverTime = embers ? 14f : 34f;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = embers ? 22f : 12f;
+            shape.angle = embers ? 22f : 10f;
             shape.radius = embers ? 0.35f : 0.28f;
+
+            var sol = ps.sizeOverLifetime;
+            sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.9f), new Keyframe(1f, 0.15f)));
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
@@ -273,23 +354,22 @@ namespace HardWinterCamp.Presentation
             if (embers)
             {
                 grad.SetKeys(
-                    new[] { new GradientColorKey(new Color(1f, 0.82f, 0.32f), 0f), new GradientColorKey(new Color(0.95f, 0.28f, 0.06f), 1f) },
+                    new[] { new GradientColorKey(new Color(1f, 0.86f, 0.36f), 0f), new GradientColorKey(new Color(0.95f, 0.28f, 0.06f), 1f) },
                     new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0f, 1f) });
             }
             else
             {
                 grad.SetKeys(
-                    new[] { new GradientColorKey(new Color(1f, 0.86f, 0.38f), 0f), new GradientColorKey(new Color(0.96f, 0.36f, 0.08f), 0.55f), new GradientColorKey(new Color(0.28f, 0.24f, 0.22f), 1f) },
-                    new[] { new GradientAlphaKey(0.88f, 0f), new GradientAlphaKey(0.55f, 0.6f), new GradientAlphaKey(0f, 1f) });
+                    new[] { new GradientColorKey(new Color(1f, 0.90f, 0.44f), 0f), new GradientColorKey(new Color(0.96f, 0.38f, 0.08f), 0.55f), new GradientColorKey(new Color(0.28f, 0.24f, 0.22f), 1f) },
+                    new[] { new GradientAlphaKey(0.92f, 0f), new GradientAlphaKey(0.55f, 0.6f), new GradientAlphaKey(0f, 1f) });
             }
             col.color = grad;
 
-            var rend = go.GetComponent<ParticleSystemRenderer>();
-            rend.sharedMaterial = mat;
+            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
             return ps;
         }
 
-        static void BuildCabin(Transform parent, string name, Vector3 pos, float yawDeg, float w, float d, float wallH, Camp3DAssets assets, System.Collections.Generic.List<Renderer> windows, bool hasChimney)
+        static void BuildCabin(Transform parent, string name, Vector3 pos, float yawDeg, float w, float d, float wallH, Camp3DAssets assets, Material softParticleMat, System.Collections.Generic.List<Renderer> windows, bool hasChimney)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -319,28 +399,45 @@ namespace HardWinterCamp.Presentation
                 }
             }
 
-            // Pitched gable roof (two angled slopes + snow cap)
-            float roofY = 0.36f + wallH + 0.65f;
-            float slopeLen = d * 0.64f;
+            // Properly pitched ^ gable roof (front slopes down toward -Z, back slopes down toward +Z)
+            float eaveY = 0.36f + wallH;
+            float pitchDeg = 28f;
+            float pitchRad = pitchDeg * Mathf.Deg2Rad;
+            float halfSpan = d * 0.5f + 0.45f;
+            float slopeLen = halfSpan / Mathf.Cos(pitchRad);
+            float ridgeHeight = halfSpan * Mathf.Tan(pitchRad);
+            float midY = eaveY + ridgeHeight * 0.5f;
+            float midZ = halfSpan * 0.5f;
+
+            // Gable end fill under the ridge so there's no hollow triangle gap
+            CreatePrimitive(PrimitiveType.Cube, "GableFill", go.transform,
+                new Vector3(0f, eaveY + ridgeHeight * 0.36f, 0f), Quaternion.identity,
+                new Vector3(w - 0.08f, ridgeHeight * 0.72f, d * 0.52f), assets.CabinPlanks, false);
+
+            // Front slope (-Z): +pitchDeg rotates +Z down, so -pitchDeg tilts front (-Z) downward!
             CreatePrimitive(PrimitiveType.Cube, "RoofFront", go.transform,
-                new Vector3(0f, roofY, -d * 0.26f), Quaternion.Euler(26f, 0f, 0f),
-                new Vector3(w + 0.85f, 0.18f, slopeLen), assets.DarkTimber, false);
+                new Vector3(0f, midY, -midZ), Quaternion.Euler(-pitchDeg, 0f, 0f),
+                new Vector3(w + 0.90f, 0.18f, slopeLen), assets.DarkTimber, false);
             CreatePrimitive(PrimitiveType.Cube, "RoofBack", go.transform,
-                new Vector3(0f, roofY, d * 0.26f), Quaternion.Euler(-26f, 0f, 0f),
-                new Vector3(w + 0.85f, 0.18f, slopeLen), assets.DarkTimber, false);
+                new Vector3(0f, midY, midZ), Quaternion.Euler(pitchDeg, 0f, 0f),
+                new Vector3(w + 0.90f, 0.18f, slopeLen), assets.DarkTimber, false);
+
+            // Snow layer resting cleanly on top of each pitched slope
+            float snowOffY = 0.14f * Mathf.Cos(pitchRad);
+            float snowOffZ = 0.14f * Mathf.Sin(pitchRad);
             CreatePrimitive(PrimitiveType.Cube, "RoofSnowFront", go.transform,
-                new Vector3(0f, roofY + 0.12f, -d * 0.26f), Quaternion.Euler(26f, 0f, 0f),
-                new Vector3(w + 0.90f, 0.14f, slopeLen + 0.05f), assets.SnowRoof, false);
+                new Vector3(0f, midY + snowOffY, -midZ - snowOffZ), Quaternion.Euler(-pitchDeg, 0f, 0f),
+                new Vector3(w + 0.94f, 0.14f, slopeLen + 0.04f), assets.SnowRoof, false);
             CreatePrimitive(PrimitiveType.Cube, "RoofSnowBack", go.transform,
-                new Vector3(0f, roofY + 0.12f, d * 0.26f), Quaternion.Euler(-26f, 0f, 0f),
-                new Vector3(w + 0.90f, 0.14f, slopeLen + 0.05f), assets.SnowRoof, false);
+                new Vector3(0f, midY + snowOffY, midZ + snowOffZ), Quaternion.Euler(pitchDeg, 0f, 0f),
+                new Vector3(w + 0.94f, 0.14f, slopeLen + 0.04f), assets.SnowRoof, false);
 
-            // Ridge beam
+            // Ridge beam along the peak
             CreatePrimitive(PrimitiveType.Cube, "RidgeBeam", go.transform,
-                new Vector3(0f, roofY + 0.58f, 0f), Quaternion.identity,
-                new Vector3(w + 0.95f, 0.22f, 0.22f), assets.DarkTimber, false);
+                new Vector3(0f, eaveY + ridgeHeight + 0.04f, 0f), Quaternion.identity,
+                new Vector3(w + 0.98f, 0.22f, 0.24f), assets.DarkTimber, false);
 
-            // Front door & porch step (facing -Z toward firepit)
+            // Front door & porch step
             CreatePrimitive(PrimitiveType.Cube, "Door", go.transform,
                 new Vector3(0f, 1.30f, -d * 0.5f - 0.03f), Quaternion.identity,
                 new Vector3(1.02f, 1.88f, 0.08f), assets.DarkTimber, false);
@@ -348,7 +445,7 @@ namespace HardWinterCamp.Presentation
                 new Vector3(0f, 0.14f, -d * 0.5f - 0.48f), Quaternion.identity,
                 new Vector3(1.65f, 0.26f, 0.85f), assets.DarkTimber, false);
 
-            // Glowing windows on front & side
+            // Framed glowing windows
             var win1 = CreatePrimitive(PrimitiveType.Cube, "WindowL", go.transform,
                 new Vector3(-w * 0.30f, 1.65f, -d * 0.5f - 0.03f), Quaternion.identity,
                 new Vector3(0.76f, 0.72f, 0.06f), assets.WarmWindow, false);
@@ -360,10 +457,11 @@ namespace HardWinterCamp.Presentation
 
             if (hasChimney)
             {
+                float chimY = eaveY + ridgeHeight + 0.35f;
                 CreatePrimitive(PrimitiveType.Cube, "Chimney", go.transform,
-                    new Vector3(w * 0.32f, roofY + 0.75f, d * 0.18f), Quaternion.identity,
-                    new Vector3(0.72f, 2.4f, 0.72f), assets.Stone, false);
-                BuildChimneySmoke(go.transform, new Vector3(w * 0.32f, roofY + 2.0f, d * 0.18f), assets.ParticleSoft);
+                    new Vector3(w * 0.32f, chimY, d * 0.16f), Quaternion.identity,
+                    new Vector3(0.72f, 2.2f, 0.72f), assets.Stone, false);
+                BuildChimneySmoke(go.transform, new Vector3(w * 0.32f, chimY + 1.15f, d * 0.16f), softParticleMat);
             }
 
             var obs = go.AddComponent<NavMeshObstacle>();
@@ -383,13 +481,13 @@ namespace HardWinterCamp.Presentation
             main.loop = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(3.2f, 4.8f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.55f, 0.95f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.45f, 0.95f);
-            main.startColor = new Color(0.82f, 0.85f, 0.90f, 0.28f);
-            main.maxParticles = 30;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.55f, 1.05f);
+            main.startColor = new Color(0.84f, 0.87f, 0.92f, 0.24f);
+            main.maxParticles = 28;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
 
             var em = ps.emission;
-            em.rateOverTime = 5.5f;
+            em.rateOverTime = 5f;
 
             var vel = ps.velocityOverLifetime;
             vel.enabled = true;
@@ -397,20 +495,20 @@ namespace HardWinterCamp.Presentation
 
             var sol = ps.sizeOverLifetime;
             sol.enabled = true;
-            sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(1f, 2.2f)));
+            sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(1f, 2.3f)));
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
             var g = new Gradient();
             g.SetKeys(
-                new[] { new GradientColorKey(new Color(0.82f, 0.85f, 0.90f), 0f), new GradientColorKey(new Color(0.88f, 0.90f, 0.94f), 1f) },
-                new[] { new GradientAlphaKey(0.28f, 0f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientColorKey(new Color(0.84f, 0.87f, 0.92f), 0f), new GradientColorKey(new Color(0.90f, 0.92f, 0.95f), 1f) },
+                new[] { new GradientAlphaKey(0.24f, 0f), new GradientAlphaKey(0f, 1f) });
             col.color = g;
 
             go.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
         }
 
-        static void BuildSmokehouse(Transform parent, Vector3 pos, float yawDeg, Camp3DAssets assets)
+        static void BuildSmokehouse(Transform parent, Vector3 pos, float yawDeg, Camp3DAssets assets, Material softParticleMat)
         {
             var go = new GameObject("Smokehouse");
             go.transform.SetParent(parent, false);
@@ -419,11 +517,11 @@ namespace HardWinterCamp.Presentation
 
             CreatePrimitive(PrimitiveType.Cube, "Base", go.transform, new Vector3(0f, 0.16f, 0f), Quaternion.identity, new Vector3(2.8f, 0.32f, 2.6f), assets.Stone, false);
             CreatePrimitive(PrimitiveType.Cube, "Body", go.transform, new Vector3(0f, 1.56f, 0f), Quaternion.identity, new Vector3(2.5f, 2.5f, 2.3f), assets.DarkTimber, false);
-            CreatePrimitive(PrimitiveType.Cube, "Roof", go.transform, new Vector3(0f, 3.05f, 0f), Quaternion.Euler(14f, 0f, 0f), new Vector3(3.0f, 0.16f, 2.85f), assets.DarkTimber, false);
-            CreatePrimitive(PrimitiveType.Cube, "RoofSnow", go.transform, new Vector3(0f, 3.16f, 0f), Quaternion.Euler(14f, 0f, 0f), new Vector3(3.04f, 0.12f, 2.88f), assets.SnowRoof, false);
+            CreatePrimitive(PrimitiveType.Cube, "Roof", go.transform, new Vector3(0f, 3.05f, 0f), Quaternion.Euler(-14f, 0f, 0f), new Vector3(3.0f, 0.16f, 2.85f), assets.DarkTimber, false);
+            CreatePrimitive(PrimitiveType.Cube, "RoofSnow", go.transform, new Vector3(0f, 3.16f, 0f), Quaternion.Euler(-14f, 0f, 0f), new Vector3(3.04f, 0.12f, 2.88f), assets.SnowRoof, false);
             CreatePrimitive(PrimitiveType.Cube, "Door", go.transform, new Vector3(-1.26f, 1.15f, 0f), Quaternion.identity, new Vector3(0.08f, 1.75f, 0.92f), assets.CabinPlanks, false);
 
-            BuildChimneySmoke(go.transform, new Vector3(0f, 3.4f, 0f), assets.ParticleSoft);
+            BuildChimneySmoke(go.transform, new Vector3(0f, 3.4f, 0f), softParticleMat);
 
             var obs = go.AddComponent<NavMeshObstacle>();
             obs.shape = NavMeshObstacleShape.Box;
@@ -439,14 +537,15 @@ namespace HardWinterCamp.Presentation
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
 
-            // A-frame canvas tent
-            CreatePrimitive(PrimitiveType.Cube, "LeftSlope", go.transform, new Vector3(-0.78f, 1.18f, 0f), Quaternion.Euler(0f, 0f, -34f), new Vector3(0.10f, 2.65f, 3.6f), assets.CanvasTent, false);
-            CreatePrimitive(PrimitiveType.Cube, "RightSlope", go.transform, new Vector3(0.78f, 1.18f, 0f), Quaternion.Euler(0f, 0f, 34f), new Vector3(0.10f, 2.65f, 3.6f), assets.CanvasTent, false);
-            CreatePrimitive(PrimitiveType.Cube, "BackWall", go.transform, new Vector3(0f, 1.05f, 1.76f), Quaternion.identity, new Vector3(2.4f, 2.0f, 0.08f), assets.CanvasTent, false);
-            CreatePrimitive(PrimitiveType.Cylinder, "RidgePole", go.transform, new Vector3(0f, 2.30f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.10f, 1.95f, 0.10f), assets.PineBark, false);
-            CreatePrimitive(PrimitiveType.Cylinder, "FrontPole", go.transform, new Vector3(0f, 1.18f, -1.85f), Quaternion.identity, new Vector3(0.09f, 1.18f, 0.09f), assets.PineBark, false);
+            var warmCanvas = new Material(assets.CanvasTent);
+            warmCanvas.SetColor("_BaseColor", new Color(0.78f, 0.72f, 0.62f));
 
-            // Warm interior lantern glow visible at entrance
+            CreatePrimitive(PrimitiveType.Cube, "LeftSlope", go.transform, new Vector3(-0.78f, 1.18f, 0f), Quaternion.Euler(0f, 0f, -34f), new Vector3(0.10f, 2.65f, 3.6f), warmCanvas, false);
+            CreatePrimitive(PrimitiveType.Cube, "RightSlope", go.transform, new Vector3(0.78f, 1.18f, 0f), Quaternion.Euler(0f, 0f, 34f), new Vector3(0.10f, 2.65f, 3.6f), warmCanvas, false);
+            CreatePrimitive(PrimitiveType.Cube, "BackWall", go.transform, new Vector3(0f, 1.05f, 1.76f), Quaternion.identity, new Vector3(2.4f, 2.0f, 0.08f), warmCanvas, false);
+            CreatePrimitive(PrimitiveType.Cylinder, "RidgePole", go.transform, new Vector3(0f, 2.30f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.11f, 1.98f, 0.11f), assets.PineBark, false);
+            CreatePrimitive(PrimitiveType.Cylinder, "FrontPole", go.transform, new Vector3(0f, 1.18f, -1.85f), Quaternion.identity, new Vector3(0.10f, 1.18f, 0.10f), assets.PineBark, false);
+
             var lantern = CreatePrimitive(PrimitiveType.Sphere, "TentLantern", go.transform, new Vector3(0f, 1.55f, -0.6f), Quaternion.identity, new Vector3(0.26f, 0.34f, 0.26f), assets.WarmWindow, false);
             windows.Add(lantern.GetComponent<Renderer>());
 
@@ -478,20 +577,17 @@ namespace HardWinterCamp.Presentation
                 }
             }
 
-            // Cross braces
             CreatePrimitive(PrimitiveType.Cube, "BraceF", go.transform, new Vector3(0f, 2.0f, -half), Quaternion.Euler(0f, 0f, 38f), new Vector3(3.6f, 0.12f, 0.12f), assets.DarkTimber, false);
             CreatePrimitive(PrimitiveType.Cube, "BraceF2", go.transform, new Vector3(0f, 2.0f, -half), Quaternion.Euler(0f, 0f, -38f), new Vector3(3.6f, 0.12f, 0.12f), assets.DarkTimber, false);
 
-            // Deck & railings
             CreatePrimitive(PrimitiveType.Cube, "Deck", go.transform, new Vector3(0f, deckY, 0f), Quaternion.identity, new Vector3(3.1f, 0.18f, 3.1f), assets.DarkTimber, false);
             CreatePrimitive(PrimitiveType.Cube, "RailN", go.transform, new Vector3(0f, deckY + 0.95f, half), Quaternion.identity, new Vector3(2.8f, 0.12f, 0.12f), assets.CabinPlanks, false);
             CreatePrimitive(PrimitiveType.Cube, "RailS", go.transform, new Vector3(0f, deckY + 0.95f, -half), Quaternion.identity, new Vector3(2.8f, 0.12f, 0.12f), assets.CabinPlanks, false);
             CreatePrimitive(PrimitiveType.Cube, "RailW", go.transform, new Vector3(-half, deckY + 0.95f, 0f), Quaternion.identity, new Vector3(0.12f, 0.12f, 2.8f), assets.CabinPlanks, false);
             CreatePrimitive(PrimitiveType.Cube, "RailE", go.transform, new Vector3(half, deckY + 0.95f, 0f), Quaternion.identity, new Vector3(0.12f, 0.12f, 2.8f), assets.CabinPlanks, false);
 
-            // Roof + snow cap
-            CreatePrimitive(PrimitiveType.Cube, "Roof", go.transform, new Vector3(0f, deckY + 2.38f, 0f), Quaternion.Euler(10f, 0f, 0f), new Vector3(3.5f, 0.16f, 3.5f), assets.DarkTimber, false);
-            CreatePrimitive(PrimitiveType.Cube, "RoofSnow", go.transform, new Vector3(0f, deckY + 2.50f, 0f), Quaternion.Euler(10f, 0f, 0f), new Vector3(3.55f, 0.14f, 3.55f), assets.SnowRoof, false);
+            CreatePrimitive(PrimitiveType.Cube, "Roof", go.transform, new Vector3(0f, deckY + 2.38f, 0f), Quaternion.Euler(-10f, 0f, 0f), new Vector3(3.5f, 0.16f, 3.5f), assets.DarkTimber, false);
+            CreatePrimitive(PrimitiveType.Cube, "RoofSnow", go.transform, new Vector3(0f, deckY + 2.50f, 0f), Quaternion.Euler(-10f, 0f, 0f), new Vector3(3.55f, 0.14f, 3.55f), assets.SnowRoof, false);
 
             var obs = go.AddComponent<NavMeshObstacle>();
             obs.shape = NavMeshObstacleShape.Box;
@@ -506,7 +602,6 @@ namespace HardWinterCamp.Presentation
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
 
-            // Stacked firewood logs
             for (int row = 0; row < 4; row++)
             {
                 int count = 5 - row;
@@ -519,7 +614,6 @@ namespace HardWinterCamp.Presentation
                 }
             }
 
-            // Chopping stump + wedged axe
             CreatePrimitive(PrimitiveType.Cylinder, "ChoppingStump", go.transform,
                 new Vector3(1.1f, 0.38f, 0.2f), Quaternion.identity,
                 new Vector3(0.74f, 0.38f, 0.74f), assets.PineBark, false);
@@ -543,7 +637,6 @@ namespace HardWinterCamp.Presentation
             go.transform.SetParent(parent, false);
             float z = -8.6f;
 
-            // Left & right fence segments leaving a 4.4m wide central gate
             for (int side = -1; side <= 1; side += 2)
             {
                 for (int i = 0; i < 6; i++)
@@ -561,7 +654,6 @@ namespace HardWinterCamp.Presentation
                     new Vector3(railCenter, 0.65f, z), Quaternion.identity,
                     new Vector3(10.8f, 0.14f, 0.14f), assets.DarkTimber, false);
 
-                // Gate pillar + hanging lantern
                 float gx = side * 2.35f;
                 CreatePrimitive(PrimitiveType.Cylinder, "GatePillar", go.transform,
                     new Vector3(gx, 1.45f, z), Quaternion.identity,
@@ -572,7 +664,6 @@ namespace HardWinterCamp.Presentation
                 windows.Add(lantern.GetComponent<Renderer>());
             }
 
-            // Overhead timber gate lintel
             CreatePrimitive(PrimitiveType.Cube, "GateBeam", go.transform,
                 new Vector3(0f, 2.90f, z), Quaternion.identity,
                 new Vector3(5.6f, 0.26f, 0.32f), assets.DarkTimber, false);
@@ -584,21 +675,18 @@ namespace HardWinterCamp.Presentation
             forest.transform.SetParent(parent, false);
             var rng = new System.Random(1887);
 
-            // 68 multi-tier snow-dusted spruce/pine trees ringing the clearing
-            for (int i = 0; i < 68; i++)
+            for (int i = 0; i < 72; i++)
             {
-                float angle = (i / 68f) * Mathf.PI * 2f + (float)(rng.NextDouble() * 0.12 - 0.06);
-                // Keep south gate entrance slightly open
+                float angle = (i / 72f) * Mathf.PI * 2f + (float)(rng.NextDouble() * 0.12 - 0.06);
                 float deg = angle * Mathf.Rad2Deg;
                 float minR = (Mathf.Abs(Mathf.DeltaAngle(deg, 180f)) < 16f) ? 25f : 19.5f;
-                float radius = minR + (float)rng.NextDouble() * 22f;
+                float radius = minR + (float)rng.NextDouble() * 23f;
                 float x = Mathf.Sin(angle) * radius;
                 float z = Mathf.Cos(angle) * radius;
-                float scale = 0.85f + (float)rng.NextDouble() * 0.85f;
-                BuildPineTree(forest.transform, "Pine_" + i, new Vector3(x, 0f, z), scale, assets);
+                float scale = 0.85f + (float)rng.NextDouble() * 0.90f;
+                BuildSpruceTree(forest.transform, "Spruce_" + i, new Vector3(x, 0f, z), scale, (float)rng.NextDouble() * 360f, assets);
             }
 
-            // Poly Haven CC0 Boulder 01 FBX scattered around camp edges
             if (assets.BoulderPrefab != null)
             {
                 var rocks = new GameObject("Boulders");
@@ -621,34 +709,49 @@ namespace HardWinterCamp.Presentation
             }
         }
 
-        static void BuildPineTree(Transform parent, string name, Vector3 pos, float scale, Camp3DAssets assets)
+        static void BuildSpruceTree(Transform parent, string name, Vector3 pos, float scale, float baseYaw, Camp3DAssets assets)
         {
             var tree = new GameObject(name);
             tree.transform.SetParent(parent, false);
             tree.transform.position = pos;
             tree.transform.localScale = Vector3.one * scale;
 
-            // Trunk
             CreatePrimitive(PrimitiveType.Cylinder, "Trunk", tree.transform,
-                new Vector3(0f, 1.4f, 0f), Quaternion.identity,
-                new Vector3(0.36f, 1.4f, 0.36f), assets.PineBark, false);
+                new Vector3(0f, 1.5f, 0f), Quaternion.identity,
+                new Vector3(0.32f, 1.5f, 0.32f), assets.PineBark, false);
 
-            // 4 stacked foliage tiers (wide at bottom, narrow at top) with snow-dusted tops
-            float[] heights = { 2.0f, 3.2f, 4.3f, 5.2f };
-            float[] widths = { 2.45f, 1.95f, 1.40f, 0.85f };
-            for (int t = 0; t < heights.Length; t++)
+            // 4 overlapping pointed evergreen bough cones with snow-laden tips
+            float[] baseYs = { 1.35f, 2.55f, 3.65f, 4.65f };
+            float[] radii = { 1.95f, 1.55f, 1.15f, 0.75f };
+            float[] heights = { 2.0f, 1.85f, 1.65f, 1.55f };
+            for (int t = 0; t < baseYs.Length; t++)
             {
-                float rotY = t * 37f;
-                CreatePrimitive(PrimitiveType.Cylinder, "Tier_" + t, tree.transform,
-                    new Vector3(0f, heights[t], 0f), Quaternion.Euler(0f, rotY, 0f),
-                    new Vector3(widths[t], 0.52f, widths[t]), assets.PineNeedles, false);
-                CreatePrimitive(PrimitiveType.Cylinder, "TierSnow_" + t, tree.transform,
-                    new Vector3(0f, heights[t] + 0.34f, 0f), Quaternion.Euler(0f, rotY + 18f, 0f),
-                    new Vector3(widths[t] * 0.82f, 0.14f, widths[t] * 0.82f), assets.SnowRoof, false);
+                float rotY = baseYaw + t * 41f;
+                CreateCone("Bough_" + t, tree.transform,
+                    new Vector3(0f, baseYs[t], 0f), Quaternion.Euler(0f, rotY, 0f),
+                    new Vector3(radii[t], heights[t], radii[t]), assets.PineNeedles);
+                CreateCone("BoughSnow_" + t, tree.transform,
+                    new Vector3(0f, baseYs[t] + heights[t] * 0.42f, 0f), Quaternion.Euler(0f, rotY + 15f, 0f),
+                    new Vector3(radii[t] * 0.62f, heights[t] * 0.62f, radii[t] * 0.62f), assets.SnowRoof);
             }
         }
 
-        static ParticleSystem BuildSnowfall(Transform parent, Camp3DAssets assets)
+        static GameObject CreateCone(string name, Transform parent, Vector3 localPos, Quaternion localRot, Vector3 localScale, Material mat)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot;
+            go.transform.localScale = localScale;
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = _spruceConeMesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.receiveShadows = true;
+            return go;
+        }
+
+        static ParticleSystem BuildSnowfall(Transform parent, Material mat)
         {
             var go = new GameObject("Snowfall");
             go.transform.SetParent(parent, false);
@@ -658,14 +761,14 @@ namespace HardWinterCamp.Presentation
             main.loop = true;
             main.prewarm = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(6.5f, 9.5f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 3.2f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.14f);
-            main.startColor = new Color(0.95f, 0.97f, 1.0f, 0.78f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 3.0f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.16f);
+            main.startColor = new Color(0.95f, 0.97f, 1.0f, 0.80f);
             main.maxParticles = 650;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
 
             var em = ps.emission;
-            em.rateOverTime = 65f;
+            em.rateOverTime = 70f;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
@@ -677,7 +780,7 @@ namespace HardWinterCamp.Presentation
             vel.x = new ParticleSystem.MinMaxCurve(-0.8f, -0.2f);
             vel.y = new ParticleSystem.MinMaxCurve(-2.4f, -1.6f);
 
-            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = assets.ParticleSoft;
+            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
             return ps;
         }
 

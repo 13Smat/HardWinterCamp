@@ -377,7 +377,7 @@ namespace HardWinterCamp.Presentation
         /// <summary>
         /// Draws crisp IMGUI name tags over each 3D survivor and returns the survivor ID under the mouse cursor (-1 if none).
         /// </summary>
-        public int DrawNameTagsAndPickHover(Texture2D pixel, int externalHoverId, float uiScale)
+        public int DrawNameTagsAndPickHover(Texture2D pixel, int externalHoverId, float uiScale, float maxGuiX)
         {
             if (!_active3D || _cam == null || pixel == null) return -1;
 
@@ -402,6 +402,7 @@ namespace HardWinterCamp.Presentation
                 float invScale = uiScale > 0.01f ? (1f / uiScale) : 1f;
                 float gx = sp.x * invScale;
                 float gy = (Screen.height - sp.y) * invScale;
+                if (gx > maxGuiX || gy < 54f || gy > (Screen.height * invScale) - 62f) continue;
                 float w = Mathf.Max(56f, av.DisplayName.Length * 7.8f + 16f);
                 float h = 20f;
                 Rect r = new Rect(gx - w * 0.5f, gy - h, w, h);

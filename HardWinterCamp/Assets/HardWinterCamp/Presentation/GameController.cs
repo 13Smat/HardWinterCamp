@@ -978,6 +978,16 @@ namespace HardWinterCamp.Presentation
             GameState state = _sim.State;
             ComputeLayout();
             TrackDusk(state);
+            if (_use3DView && _camp3D != null && _camp3D.IsActive3D)
+            {
+                Color hudScrim = new Color(0.05f, 0.07f, 0.11f, 0.80f);
+                Fill(new Rect(0f, 0f, _vw, 48f), hudScrim);
+                Fill(new Rect(0f, _vh - 58f, _vw, 58f), hudScrim);
+                if (CampUiLayout.ShouldRenderAssignments(_buildOpen))
+                {
+                    Fill(new Rect(_panelX - 12f, 54f, _panelW + 20f, _vh - 118f), new Color(0.05f, 0.07f, 0.11f, 0.78f));
+                }
+            }
             DrawTopBar(state);
 
             bool modal = _pauseOpen || _settingsOpen || _confirmRestart || ((state.PendingJournal || state.PendingChapter > 0 || _sim.FarewellPending()) && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
@@ -998,7 +1008,7 @@ namespace HardWinterCamp.Presentation
             ComputeCampNight(state, out duskWarmth, out nightAmount, out transitioning);
             if (_use3DView && _camp3D != null && _camp3D.IsActive3D)
             {
-                int hover3D = _camp3D.DrawNameTagsAndPickHover(_pixel, _hoverSurvivor, _uiScale);
+                int hover3D = _camp3D.DrawNameTagsAndPickHover(_pixel, _hoverSurvivor, _uiScale, CampUiLayout.ShouldRenderAssignments(_buildOpen) ? (_panelX - 24f) : (_vw - 16f));
                 if (hover3D >= 0) _hoverSurvivor = hover3D;
             }
             else
