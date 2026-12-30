@@ -468,7 +468,7 @@ namespace HardWinterCamp.Editor
             }
 
             // Load David's Humanoid Avatar as shared source avatar for all 9 animation FBXs
-            string[] animNames = { "Anim_Idle", "Anim_Walk", "Anim_Run", "Anim_Chop", "Anim_Forage", "Anim_TendFire", "Anim_Scout", "Anim_Rest", "Anim_SickRest" };
+            string[] animNames = { "Anim_Idle", "Anim_Walk", "Anim_WalkInjured", "Anim_Run", "Anim_Chop", "Anim_Forage", "Anim_TendFire", "Anim_Scout", "Anim_Rest", "Anim_SickRest" };
             foreach (string aname in animNames)
             {
                 string apath = animRoot + "/" + aname + ".fbx";
@@ -490,7 +490,8 @@ namespace HardWinterCamp.Editor
                         clips[i].lockRootRotation = true;
                         clips[i].keepOriginalOrientation = true;
                         clips[i].lockRootHeightY = true;
-                        clips[i].keepOriginalPositionY = true;
+                        clips[i].keepOriginalPositionY = false;
+                        clips[i].heightFromFeet = true; // Ground feet cleanly at Y=0 across all heights (incl. Milo)
                         clips[i].lockRootPositionXZ = true;
                         clips[i].keepOriginalPositionXZ = true;
                     }
@@ -515,6 +516,7 @@ namespace HardWinterCamp.Editor
             var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
             ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
             ctrl.AddParameter("Pose", AnimatorControllerParameterType.Int);
+            ctrl.AddParameter("Injured", AnimatorControllerParameterType.Bool);
             var walkRateParam = new AnimatorControllerParameter { name = "WalkRate", type = AnimatorControllerParameterType.Float, defaultFloat = 1.0f };
             var workRateParam = new AnimatorControllerParameter { name = "WorkRate", type = AnimatorControllerParameterType.Float, defaultFloat = 1.0f };
             ctrl.AddParameter(walkRateParam);
@@ -522,7 +524,7 @@ namespace HardWinterCamp.Editor
 
             var sm = ctrl.layers[0].stateMachine;
 
-            // Locomotion 1D BlendTree driven by Speed (0 = Idle, 1 = Walk, 2 = Run)
+            // Healthy Locomotion 1D BlendTree driven by Speed (0 = Idle, 1 = Walk, 2 = Run)
             var locTree = new BlendTree
             {
                 name = "LocomotionBlend",
@@ -537,15 +539,43 @@ namespace HardWinterCamp.Editor
 
             var locState = sm.AddState("Locomotion", new Vector3(320f, 0f, 0f));
             locState.motion = locTree;
+            locState.iKOnFeet = true;
             locState.speedParameterActive = true;
             locState.speedParameter = "WalkRate";
             sm.defaultState = locState;
 
             var locTr = sm.AddAnyStateTransition(locState);
             locTr.hasExitTime = false;
-            locTr.duration = 0.18f;
+            locTr.duration = 0.26f;
             locTr.canTransitionToSelf = false;
             locTr.AddCondition(AnimatorConditionMode.Less, 3, "Pose");
+            locTr.AddCondition(AnimatorConditionMode.IfNot, 0f, "Injured");
+
+            // Injured Locomotion 1D BlendTree (Idle -> Injured Walk -> Run)
+            var injTree = new BlendTree
+            {
+                name = "LocomotionInjuredBlend",
+                blendType = BlendTreeType.Simple1D,
+                blendParameter = "Speed",
+                useAutomaticThresholds = false
+            };
+            AssetDatabase.AddObjectToAsset(injTree, ctrl);
+            injTree.AddChild(LoadAnimationClip(animRoot + "/Anim_Idle.fbx"), 0.0f);
+            injTree.AddChild(LoadAnimationClip(animRoot + "/Anim_WalkInjured.fbx"), 1.0f);
+            injTree.AddChild(LoadAnimationClip(animRoot + "/Anim_Run.fbx"), 2.0f);
+
+            var injState = sm.AddState("LocomotionInjured", new Vector3(320f, -72f, 0f));
+            injState.motion = injTree;
+            injState.iKOnFeet = true;
+            injState.speedParameterActive = true;
+            injState.speedParameter = "WalkRate";
+
+            var injTr = sm.AddAnyStateTransition(injState);
+            injTr.hasExitTime = false;
+            injTr.duration = 0.26f;
+            injTr.canTransitionToSelf = false;
+            injTr.AddCondition(AnimatorConditionMode.Less, 3, "Pose");
+            injTr.AddCondition(AnimatorConditionMode.If, 0f, "Injured");
 
             var workDefs = new (int poseId, string stateName, string fbxName, string speedParam)[]
             {
@@ -562,6 +592,7 @@ namespace HardWinterCamp.Editor
                 var def = workDefs[i];
                 var st = sm.AddState(def.stateName, new Vector3(320f, (i + 1) * 64f, 0f));
                 st.motion = LoadAnimationClip(animRoot + "/" + def.fbxName + ".fbx");
+                st.iKOnFeet = def.poseId <= 6;
                 if (!string.IsNullOrEmpty(def.speedParam))
                 {
                     st.speedParameterActive = true;
@@ -570,7 +601,7 @@ namespace HardWinterCamp.Editor
 
                 var tr = sm.AddAnyStateTransition(st);
                 tr.hasExitTime = false;
-                tr.duration = 0.18f;
+                tr.duration = 0.26f;
                 tr.canTransitionToSelf = false;
                 tr.AddCondition(AnimatorConditionMode.Equals, def.poseId, "Pose");
             }

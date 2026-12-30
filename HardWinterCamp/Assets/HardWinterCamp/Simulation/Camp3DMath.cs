@@ -304,7 +304,8 @@ namespace HardWinterCamp.Simulation
 
         public static float WalkSpeedMps(bool isChild, bool injured, bool cold)
         {
-            float speed = isChild ? 1.68f : 1.92f;
+            // Grounded, weighty winter snow-walking speeds (no frantic power-walking)
+            float speed = isChild ? 1.08f : 1.26f;
             if (injured) speed *= 0.68f;
             else if (cold) speed *= 0.88f;
             return speed;
@@ -312,53 +313,65 @@ namespace HardWinterCamp.Simulation
 
         public static float StrideLengthMeters(bool isChild)
         {
-            return isChild ? 0.84f : 1.18f;
+            // Matches retargeted CMU 02_01 two-step stride (1.32m adult; shorter quicker steps for Milo)
+            return isChild ? 0.94f : 1.32f;
         }
 
-        /// <summary>
-        /// Advances stride phase in [0, 1) strictly from ground distance traveled
-        /// so feet never slide across snow regardless of movement speed.
-        /// </summary>
-        public static float AdvanceStridePhase(float currentPhase, float horizontalDistMeters, float strideLengthMeters)
+        public static float StaggerDelaySeconds(int survivorId)
         {
-            if (horizontalDistMeters <= 0f || strideLengthMeters <= 0.05f)
+            // Small deterministic offset (0.0 .. 0.45s) so people don't march in unison
+            return ((Math.Abs(survivorId) * 37) % 10) * 0.05f;
+        }
+
+        public static float AdvanceStridePhase(float currentPhase, float distanceMeters, float strideLengthMeters)
+        {
+            if (strideLengthMeters <= 0.05f || distanceMeters <= 0f)
             {
                 return currentPhase;
             }
-            float next = (currentPhase + horizontalDistMeters / strideLengthMeters) % 1f;
-            if (next < 0f) next += 1f;
-            return next;
+            float next = (currentPhase + distanceMeters / strideLengthMeters) % 1.0f;
+            return next < 0f ? next + 1.0f : next;
         }
 
         /// <summary>
-        /// Deterministic per-survivor start delay so family members don't walk in robotic lockstep.
+        /// Natural horizontal speed (m/s) baked into our retargeted CMU mocap walk/injured/run clips.
         /// </summary>
-        public static float StaggerDelaySeconds(int survivorId)
-        {
-            int idx = ((survivorId % 6) + 6) % 6;
-            return 0.06f + idx * 0.075f;
-        }
-
-        public const float WalkClipNaturalSpeedMps = 1.42f;
-        public const float RunClipNaturalSpeedMps = 3.63f;
+        public const float WalkClipNaturalSpeedMps = 1.16f;
+        public const float InjuredWalkClipNaturalSpeedMps = 0.94f;
+        public const float RunClipNaturalSpeedMps = 2.45f;
 
         /// <summary>
-        /// Computes Animator Walk/Run playback speed multiplier so foot stride matches NavMesh velocity
-        /// without foot sliding, accounting for Milo's shorter child stride and injured/cold slowdown.
+        /// Slows NavMesh movement when the desired path direction differs sharply from current facing,
+        /// allowing characters to pivot smoothly rather than ice-skating sideways on sharp turns.
+        /// </summary>
+        public static float ComputeTurnSpeedScale(float angleToPathDeg)
+        {
+            float absAngle = Math.Abs(angleToPathDeg);
+            if (absAngle <= 30f) return 1.0f;
+            if (absAngle >= 115f) return 0.22f;
+            float t = (absAngle - 30f) / 85f;
+            return 1.0f - t * 0.78f;
+        }
+
+        /// <summary>
+        /// Computes Animator playback rate so foot contact matches NavMeshAgent ground speed
+        /// without sliding, while reflecting child stride ratio and injured/cold cadence.
         /// </summary>
         public static float ComputeAnimatorWalkRate(float speedMps, bool isChild, bool injured, bool cold)
         {
             if (speedMps <= WalkThresholdMps) return 1.0f;
             float strideRatio = isChild ? (StrideLengthMeters(true) / StrideLengthMeters(false)) : 1.0f;
-            float clipBase = WalkClipNaturalSpeedMps * strideRatio;
-            float rate = speedMps / Math.Max(0.4f, clipBase);
-            if (injured) rate *= 0.86f;
-            else if (cold) rate *= 0.94f;
-            return Camp3DCoords.Clamp(rate, 0.55f, 1.95f);
+            float baseClip = injured ? InjuredWalkClipNaturalSpeedMps : WalkClipNaturalSpeedMps;
+            float clipSpeed = baseClip * strideRatio;
+            float rate = speedMps / Math.Max(0.4f, clipSpeed);
+            if (injured) rate *= 0.92f;
+            else if (cold) rate *= 0.95f;
+            return Camp3DCoords.Clamp(rate, 0.65f, 1.55f);
         }
 
         /// <summary>
         /// Normalized locomotion Speed parameter (0 = Idle, 1 = Walk, 2 = Run) for Animator BlendTrees.
+        /// Holds cleanly at 1.0 across normal walking speeds so normal walking never bleeds into Anim_Run.
         /// </summary>
         public static float ComputeLocomotionBlend(float speedMps, bool isChild)
         {
@@ -366,9 +379,13 @@ namespace HardWinterCamp.Simulation
             float strideRatio = isChild ? (StrideLengthMeters(true) / StrideLengthMeters(false)) : 1.0f;
             float walkRef = WalkClipNaturalSpeedMps * strideRatio;
             float runRef = RunClipNaturalSpeedMps * strideRatio;
-            if (speedMps <= walkRef)
-                return Camp3DCoords.Clamp(speedMps / Math.Max(0.35f, walkRef), 0f, 1f);
-            float t = (speedMps - walkRef) / Math.Max(0.5f, runRef - walkRef);
+            float fullWalkSpeed = walkRef * 0.72f;
+            float runStartSpeed = walkRef * 1.40f;
+            if (speedMps <= fullWalkSpeed)
+                return Camp3DCoords.Clamp(speedMps / Math.Max(0.30f, fullWalkSpeed), 0f, 1f);
+            if (speedMps <= runStartSpeed)
+                return 1f;
+            float t = (speedMps - runStartSpeed) / Math.Max(0.45f, runRef - runStartSpeed);
             return 1f + Camp3DCoords.Clamp(t, 0f, 1f);
         }
 

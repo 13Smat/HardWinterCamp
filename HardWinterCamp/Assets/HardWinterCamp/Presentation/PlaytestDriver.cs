@@ -372,6 +372,9 @@ namespace HardWinterCamp.Presentation
                     }
                     _game.SetNightPreview3D(nVal);
                     return false;
+                case PlaytestVerb.Record:
+                    StartRecordBurst(command.Argument1, command.Argument2);
+                    return false;
                 case PlaytestVerb.Quit:
                     return true;
                 default:
@@ -414,6 +417,45 @@ namespace HardWinterCamp.Presentation
             _game.Sim.Assign(match.Id, job);
             _game.SetStatus("");
             _game.SaveNow();
+        }
+
+        Coroutine _recordRoutine;
+
+        void StartRecordBurst(string subdir, string args)
+        {
+            int count = 120;
+            float fps = 20f;
+            if (!string.IsNullOrEmpty(args))
+            {
+                string[] parts = args.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 1) int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out count);
+                if (parts.Length >= 2) float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out fps);
+            }
+            count = Mathf.Clamp(count, 1, 600);
+            fps = Mathf.Clamp(fps, 5f, 30f);
+            string dir = Path.Combine(_outbox, subdir);
+            Directory.CreateDirectory(dir);
+            if (_recordRoutine != null) StopCoroutine(_recordRoutine);
+            _recordRoutine = StartCoroutine(RecordBurstCoroutine(dir, count, fps));
+        }
+
+        IEnumerator RecordBurstCoroutine(string dir, int count, float fps)
+        {
+            float interval = 1f / fps;
+            float nextAt = Time.realtimeSinceStartup;
+            for (int i = 1; i <= count; i++)
+            {
+                while (Time.realtimeSinceStartup < nextAt)
+                {
+                    yield return null;
+                }
+                nextAt += interval;
+                string fpath = Path.Combine(dir, "f_" + i.ToString("0000", CultureInfo.InvariantCulture) + ".png");
+                ScreenCapture.CaptureScreenshot(fpath);
+                yield return null;
+            }
+            File.WriteAllText(Path.Combine(dir, "done.txt"), count.ToString(CultureInfo.InvariantCulture));
+            _recordRoutine = null;
         }
 
         void RequirePlay()

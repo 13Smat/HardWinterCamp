@@ -33,6 +33,7 @@ namespace HardWinterCamp.Simulation
         ViewMode,
         Camera,
         NightPreview,
+        Record,
         Help
     }
 
@@ -267,6 +268,12 @@ namespace HardWinterCamp.Simulation
                 case "night":
                     parsed.Verb = PlaytestVerb.NightPreview;
                     parsed.Argument1 = parts.Length >= 2 ? parts[1] : "0.9";
+                    break;
+                case "record":
+                    parsed.Verb = PlaytestVerb.Record;
+                    if (parts.Length < 2) { error = "Usage: record <subdir> [frames] [fps]"; return false; }
+                    parsed.Argument1 = parts[1];
+                    parsed.Argument2 = parts.Length >= 3 ? string.Join(" ", parts, 2, parts.Length - 2) : "120 20";
                     break;
                 case "help":
                     parsed.Verb = PlaytestVerb.Help;

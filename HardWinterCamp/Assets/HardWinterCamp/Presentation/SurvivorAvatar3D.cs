@@ -41,6 +41,7 @@ namespace HardWinterCamp.Presentation
         float _moveDelayTimer;
         float _stridePhase;
         float _walkBlend;
+        float _smoothedSpeed;
         float _workTimer;
         float _idleSeed;
         Vector3 _lastPos;
@@ -93,9 +94,9 @@ namespace HardWinterCamp.Presentation
             _agent.radius = 0.36f;
             _agent.height = _headHeight;
             _agent.speed = Camp3DMovement.WalkSpeedMps(_isChild, false, false);
-            _agent.angularSpeed = 0f; // manual smooth Slerp turning
-            _agent.acceleration = 6.0f;
-            _agent.stoppingDistance = 0.22f;
+            _agent.angularSpeed = 0f; // manual smooth Slerp turning with turn-slowdown
+            _agent.acceleration = 2.4f;
+            _agent.stoppingDistance = 0.25f;
             _agent.autoBraking = true;
             _agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
 
@@ -182,46 +183,66 @@ namespace HardWinterCamp.Presentation
             Vector3 delta = curPos - _lastPos;
             delta.y = 0f;
             float distMoved = delta.magnitude;
-            float speedMps = distMoved / dt;
+            float rawSpeedMps = distMoved / dt;
             _lastPos = curPos;
 
-            bool navMoving = _pendingMove || (_agent.isOnNavMesh && (_agent.pathPending || _agent.remainingDistance > _agent.stoppingDistance + 0.08f));
-            IsWalking = navMoving || speedMps > Camp3DMovement.WalkThresholdMps;
+            // Smooth ground speed to avoid frame-to-frame Animator jitter
+            _smoothedSpeed = Mathf.Lerp(_smoothedSpeed, rawSpeedMps, 1f - Mathf.Exp(-9f * dt));
+            if (_smoothedSpeed < 0.02f) _smoothedSpeed = 0f;
 
-            // Smooth turning: face velocity while walking, face job landmark when arrived
-            if (speedMps > 0.12f && delta.sqrMagnitude > 1e-5f)
+            bool activelyNavigating = _agent.isOnNavMesh && !_pendingMove && (_agent.pathPending || _agent.remainingDistance > _agent.stoppingDistance + 0.08f);
+            IsWalking = activelyNavigating || _smoothedSpeed > Camp3DMovement.WalkThresholdMps;
+
+            // Turn-slowdown + smooth turning: pivot cleanly instead of ice-skating sideways on sharp turns
+            float baseSpeed = Camp3DMovement.WalkSpeedMps(_isChild, _injured, _cold);
+            Vector3 desiredVel = _agent.isOnNavMesh ? _agent.desiredVelocity : Vector3.zero;
+            desiredVel.y = 0f;
+            if (activelyNavigating && desiredVel.sqrMagnitude > 0.02f)
             {
-                Quaternion look = Quaternion.LookRotation(delta.normalized, Vector3.up);
-                transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-9f * dt));
+                Vector3 desiredDir = desiredVel.normalized;
+                float angleToPath = Vector3.Angle(transform.forward, desiredDir);
+                _agent.speed = baseSpeed * Camp3DMovement.ComputeTurnSpeedScale(angleToPath);
+
+                Quaternion look = Quaternion.LookRotation(desiredDir, Vector3.up);
+                float turnRate = angleToPath > 45f ? 8.5f : 6.0f;
+                transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-turnRate * dt));
             }
-            else if (!navMoving)
+            else if (_smoothedSpeed > 0.14f && delta.sqrMagnitude > 1e-5f)
             {
+                _agent.speed = baseSpeed;
+                Quaternion look = Quaternion.LookRotation(delta.normalized, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-6.5f * dt));
+            }
+            else if (!activelyNavigating)
+            {
+                _agent.speed = baseSpeed;
                 Vector3 toFace = _faceTarget - curPos;
                 toFace.y = 0f;
                 if (toFace.sqrMagnitude > 0.04f)
                 {
                     Quaternion look = Quaternion.LookRotation(toFace.normalized, Vector3.up);
-                    transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-6f * dt));
+                    transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-5.5f * dt));
                 }
             }
 
             // Speed-matched stride phase & smooth walk blend
-            float targetBlend = Mathf.Clamp01(speedMps / Mathf.Max(0.4f, _agent.speed));
-            _walkBlend = Mathf.Lerp(_walkBlend, targetBlend, 1f - Mathf.Exp(-10f * dt));
+            float targetBlend = Mathf.Clamp01(_smoothedSpeed / Mathf.Max(0.4f, baseSpeed));
+            _walkBlend = Mathf.Lerp(_walkBlend, targetBlend, 1f - Mathf.Exp(-8f * dt));
             _stridePhase = Camp3DMovement.AdvanceStridePhase(_stridePhase, distMoved, Camp3DMovement.StrideLengthMeters(_isChild));
 
-            CurrentAnimState = Camp3DMovement.MapPoseToAnimState(_pose, speedMps, IsSick, _injured);
+            CurrentAnimState = Camp3DMovement.MapPoseToAnimState(_pose, _smoothedSpeed, IsSick, _injured);
             _workTimer += dt;
 
             // Drive Humanoid Animator when using real 3D character models
             if (ExternalAnimator != null)
             {
-                float locBlend = Camp3DMovement.ComputeLocomotionBlend(speedMps, _isChild);
-                float walkRate = Camp3DMovement.ComputeAnimatorWalkRate(speedMps, _isChild, _injured, _cold);
+                float locBlend = Camp3DMovement.ComputeLocomotionBlend(_smoothedSpeed, _isChild);
+                float walkRate = Camp3DMovement.ComputeAnimatorWalkRate(_smoothedSpeed, _isChild, _injured, _cold);
                 float workRate = Camp3DMovement.ComputeWorkSpeedMultiplier(_injured, _cold);
-                ExternalAnimator.SetFloat("Speed", locBlend);
+                ExternalAnimator.SetFloat("Speed", locBlend, 0.14f, dt);
                 ExternalAnimator.SetInteger("Pose", (int)CurrentAnimState);
-                ExternalAnimator.SetFloat("WalkRate", walkRate);
+                ExternalAnimator.SetBool("Injured", _injured);
+                ExternalAnimator.SetFloat("WalkRate", walkRate, 0.10f, dt);
                 ExternalAnimator.SetFloat("WorkRate", workRate);
             }
 

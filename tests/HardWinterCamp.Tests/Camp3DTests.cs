@@ -135,10 +135,18 @@ namespace HardWinterCamp.Tests
             float childRate = Camp3DMovement.ComputeAnimatorWalkRate(Camp3DMovement.WalkClipNaturalSpeedMps, true, false, false);
             Assert.True(childRate > adultRate);
 
-            // Injured and cold visibly slow both walk rate and work animations
-            float injuredRate = Camp3DMovement.ComputeAnimatorWalkRate(1.5f, false, true, false);
-            float healthyRate = Camp3DMovement.ComputeAnimatorWalkRate(1.5f, false, false, false);
-            Assert.True(injuredRate < healthyRate);
+            // Normal walking speed never bleeds into Anim_Run (> 1.0)
+            float adultWalkSpeed = Camp3DMovement.WalkSpeedMps(false, false, false);
+            Assert.Equal(1.0f, Camp3DMovement.ComputeLocomotionBlend(adultWalkSpeed, false), 3);
+
+            // Sharp turns slow down movement cleanly so characters pivot rather than skating sideways
+            Assert.Equal(1.0f, Camp3DMovement.ComputeTurnSpeedScale(15f), 3);
+            Assert.True(Camp3DMovement.ComputeTurnSpeedScale(90f) < 0.6f);
+            Assert.True(Camp3DMovement.ComputeTurnSpeedScale(140f) < 0.3f);
+
+            // Injured and cold visibly slow walk speed and work animations
+            Assert.True(Camp3DMovement.WalkSpeedMps(false, true, false) < Camp3DMovement.WalkSpeedMps(false, false, true));
+            Assert.True(Camp3DMovement.WalkSpeedMps(false, false, true) < Camp3DMovement.WalkSpeedMps(false, false, false));
             Assert.True(Camp3DMovement.ComputeWorkSpeedMultiplier(true, false) < Camp3DMovement.ComputeWorkSpeedMultiplier(false, true));
             Assert.True(Camp3DMovement.ComputeWorkSpeedMultiplier(false, true) < Camp3DMovement.ComputeWorkSpeedMultiplier(false, false));
         }
