@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 94aa8549cf71b6e4e8ad5b5a922c517a, type: 3}
+  m_Name: Camp3DAssets
+  m_EditorClassIdentifier: HardWinterCamp.Presentation::HardWinterCamp.Presentation.Camp3DAssets
+  SnowGround: {fileID: 2100000, guid: f6bae4bbbc4037c45822343395b31e1e, type: 2}
+  CabinPlanks: {fileID: 2100000, guid: 47176d42f1d51ba4cb2442e5cc083188, type: 2}
+  DarkTimber: {fileID: 2100000, guid: c0ade884b623d55428999ca212f0c18a, type: 2}
+  PineBark: {fileID: 2100000, guid: 42adcda8d675c18429c221f4a3dd3edf, type: 2}
+  Stone: {fileID: 2100000, guid: 53c8a03f1073c45448138d0d4cf03665, type: 2}
+  CanvasTent: {fileID: 2100000, guid: f6744780bec041f4c9f4302fb5e13f4d, type: 2}
+  PineNeedles: {fileID: 2100000, guid: 2165aa9981704714287fd91e02f9577b, type: 2}
+  SnowRoof: {fileID: 2100000, guid: 20f3abe317827bd4f8cddb238ddefada, type: 2}
+  WarmWindow: {fileID: 2100000, guid: 143823cb25441af4c870c577233f9313, type: 2}
+  CharcoalEmbers: {fileID: 2100000, guid: 8e3cefa47c358b844abdae723bc61432, type: 2}
+  FabricBase: {fileID: 2100000, guid: 9b83ac5a28903ad4f9dd0bdb5ab10be5, type: 2}
+  SkinBase: {fileID: 2100000, guid: 9bd40574a228ce14f9fbea69ca1ad60d, type: 2}
+  DarkLeather: {fileID: 2100000, guid: c660140b06e200149af9b33a716f48f6, type: 2}
+  MetalTool: {fileID: 2100000, guid: 0157ff89578b04d4a95d42d24a522449, type: 2}
+  SkyboxWinter: {fileID: 2100000, guid: 485558b586a7f9b4587f9c59b3a5fb35, type: 2}
+  ParticleSoft: {fileID: 2100000, guid: 9f807fc5d77702e44bdbcca6685aabb8, type: 2}
+  PostProcessProfile: {fileID: 11400000, guid: 5a27bcba8e1c03f44885471bed9350dd, type: 2}
+  BoulderPrefab: {fileID: 919132149155446097, guid: 27aec26345d732649aadc2fb4ee88fe6, type: 3}
