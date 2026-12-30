@@ -606,6 +606,19 @@ namespace HardWinterCamp.Presentation
             GUI.enabled = menuWasEnabled;
             GUI.skin.label.fontSize = prevSize;
 
+            if (!menuModal)
+            {
+                TipDef menuTip = ContextualTips.ActiveMenuTip(_profile);
+                if (menuTip != null)
+                {
+                    float tipW = Mathf.Min(300f, _vw - (x + w) - 24f);
+                    if (tipW >= 220f)
+                    {
+                        DrawContextualTipCard(menuTip, x + w + 14f, y + (hasRecap ? 286f : 200f), tipW, 118f);
+                    }
+                }
+            }
+
             if (_settingsOpen)
             {
                 DrawSettingsModal();
@@ -722,7 +735,7 @@ namespace HardWinterCamp.Presentation
         {
             DrawModalBackdrop();
             float w = 500f;
-            float h = 486f;
+            float h = 542f;
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
             DrawOpaquePanel(new Rect(x, y, w, h), "");
@@ -793,6 +806,24 @@ namespace HardWinterCamp.Presentation
                 SetTextSize(TextSizeMode.Large);
             }
 
+            ry += 44f;
+            if (_profile != null)
+            {
+                DrawTinted(new Rect(x + 40f, ry + 4f, 140f, 26f), "Guidance tips", new Color(0.90f, 0.92f, 0.95f));
+                if (GUI.Button(new Rect(x + 188f, ry, tBtnW, 32f), _profile.TipsEnabled ? "On" : "Off", _profile.TipsEnabled ? _selectedJob : GUI.skin.button))
+                {
+                    PlayClick();
+                    _profile.TipsEnabled = !_profile.TipsEnabled;
+                    PersistProfile();
+                }
+                if (GUI.Button(new Rect(x + 188f + tBtnW + 8f, ry, tBtnW, 32f), "Reset tips"))
+                {
+                    PlayClick();
+                    _profile.ResetTips();
+                    PersistProfile();
+                }
+            }
+
             GUI.skin.label.fontSize = prevSize;
             GUI.skin.label.alignment = prevAlign;
             GUI.skin.label.fontStyle = prevStyle;
@@ -844,7 +875,6 @@ namespace HardWinterCamp.Presentation
         DifficultyMode _selectedDifficulty = DifficultyMode.Ironwood;
         bool _showChoiceEffects;
         bool _confirmRestart;
-        bool _day1HintsDismissed;
         int _dismissedExpeditionDay = -1;
         int _expeditionToastDay = -1;
         float _expeditionToastStart = -100f;
@@ -1465,9 +1495,10 @@ namespace HardWinterCamp.Presentation
             belowRowsY = DrawRationControl(state, belowRowsY);
             belowRowsY = DrawMorningExpeditionToast(state, belowRowsY);
 
-            if (state.Day == 1 && !_day1HintsDismissed && state.Phase == DayPhase.Planning)
+            TipDef playTip = ContextualTips.ActivePlayTip(state, firstScoutIndex >= 0, _profile);
+            if (playTip != null)
             {
-                DrawDay1Hints(state, belowRowsY + 6f);
+                DrawPlayContextualTip(playTip, belowRowsY + 6f);
             }
         }
 
@@ -1650,41 +1681,58 @@ namespace HardWinterCamp.Presentation
             return startY + h + 12f;
         }
 
-        void DrawDay1Hints(GameState state, float hy)
+        void DrawPlayContextualTip(TipDef tip, float hy)
         {
-            float avail = _layout.ContentBottom - hy - 8f;
-            if (avail < 118f) return;
+            float cardH = _textSize == TextSizeMode.Large ? 116f : 98f;
+            float avail = _layout.ContentBottom - hy - 6f;
+            if (avail >= cardH)
+            {
+                DrawContextualTipCard(tip, _panelX, hy, _panelW, cardH);
+            }
+            else
+            {
+                // When 5 survivors + scout picker fill the right panel, tuck the tip cleanly at bottom-left of the scene.
+                float fw = Mathf.Min(420f, _panelX - 40f);
+                if (fw >= 240f)
+                {
+                    DrawContextualTipCard(tip, 24f, _layout.BottomBarY - cardH - 14f, fw, cardH);
+                }
+            }
+        }
 
-            float w = _panelW;
-            float h = Mathf.Min(156f, avail);
-            float x = _panelX;
-            Fill(new Rect(x, hy, w, h), new Color(0.09f, 0.12f, 0.17f, 0.94f));
-            Fill(new Rect(x, hy, 3f, h), new Color(0.95f, 0.72f, 0.32f));
+        void DrawContextualTipCard(TipDef tip, float x, float y, float w, float h)
+        {
+            if (tip == null) return;
+            Fill(new Rect(x, y, w, h), new Color(0.08f, 0.11f, 0.16f, 0.96f));
+            Fill(new Rect(x, y, 3f, h), new Color(0.95f, 0.72f, 0.32f));
 
             int prevSize = GUI.skin.label.fontSize;
             FontStyle prevStyle = GUI.skin.label.fontStyle;
-            GUI.skin.label.fontSize = 12;
+            bool prevWrap = GUI.skin.label.wordWrap;
+            GUI.skin.label.wordWrap = true;
+
+            GUI.skin.label.fontSize = Fs(11);
             GUI.skin.label.fontStyle = FontStyle.Bold;
-            DrawTinted(new Rect(x + 14f, hy + 8f, w - 96f, 20f), "DAY 1 GUIDE", new Color(0.95f, 0.72f, 0.32f));
+            DrawTinted(new Rect(x + 12f, y + 7f, w - 88f, 18f), tip.Title, new Color(0.95f, 0.72f, 0.32f));
             GUI.skin.label.fontStyle = FontStyle.Normal;
 
-            if (GUI.Button(new Rect(x + w - 74f, hy + 6f, 64f, 22f), "Got it"))
+            int prevBtn = GUI.skin.button.fontSize;
+            GUI.skin.button.fontSize = Fs(12);
+            if (GUI.Button(new Rect(x + w - 70f, y + 5f, 62f, 22f), "Got it"))
             {
                 PlayClick();
-                _day1HintsDismissed = true;
+                if (_profile != null)
+                {
+                    _profile.MarkTipSeen(tip.Id);
+                    PersistProfile();
+                }
             }
+            GUI.skin.button.fontSize = prevBtn;
 
-            GUI.skin.label.fontSize = 13;
-            DrawTinted(new Rect(x + 14f, hy + 32f, w - 24f, 36f),
-                "Job icons: Axe = Wood · Basket = Food · Flame = Heat · Binoculars = Scout · Bed = Rest. Hover any icon or name for details.",
-                new Color(0.86f, 0.90f, 0.94f));
-            DrawTinted(new Rect(x + 14f, hy + 72f, w - 24f, 36f),
-                "Morale (hover a name): Keeps spirits up. Low morale slows work or risks a hard night.",
-                new Color(0.78f, 0.84f, 0.90f));
-            DrawTinted(new Rect(x + 14f, hy + 110f, w - 24f, 36f),
-                "Bond (top bar): How close the Mercers stay under pressure. Shapes story choices and your ending.",
-                new Color(0.78f, 0.84f, 0.90f));
+            GUI.skin.label.fontSize = Fs(12);
+            DrawTinted(new Rect(x + 12f, y + 29f, w - 22f, h - 34f), tip.Body, new Color(0.86f, 0.90f, 0.94f));
 
+            GUI.skin.label.wordWrap = prevWrap;
             GUI.skin.label.fontSize = prevSize;
             GUI.skin.label.fontStyle = prevStyle;
         }
@@ -1906,6 +1954,13 @@ namespace HardWinterCamp.Presentation
             cy += 34f;
 
             float listBottom = dy + dh - 10f;
+            TipDef drawerTip = ContextualTips.ActiveDrawerTip(_craftTab, _profile);
+            if (drawerTip != null)
+            {
+                float dtH = _textSize == TextSizeMode.Large ? 96f : 82f;
+                DrawContextualTipCard(drawerTip, innerX, cy, innerW, dtH);
+                cy += dtH + 6f;
+            }
             if (_craftTab)
             {
                 DrawCraftTabContent(state, innerX, cy, innerW, listBottom - cy);
@@ -3137,7 +3192,6 @@ namespace HardWinterCamp.Presentation
             _profile.RunCount = _telemetry.RunCount;
             _coldOpenIndex = 0;
             _confirmRestart = false;
-            _day1HintsDismissed = false;
             _lastRunNewEnding = false;
             _screen = showColdOpen ? ScreenId.ColdOpen : ScreenId.Play;
             _status = "";

@@ -309,6 +309,24 @@ namespace HardWinterCamp.Simulation
         public bool TrackingEnabled = true;
         public int RunCount;
         public bool HasSave;
+        public bool TipsEnabled = true;
+        public readonly HashSet<string> SeenTips = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public bool ShouldShowTip(TipId id)
+        {
+            return TipsEnabled && !SeenTips.Contains(id.ToString());
+        }
+
+        public void MarkTipSeen(TipId id)
+        {
+            SeenTips.Add(id.ToString());
+        }
+
+        public void ResetTips()
+        {
+            SeenTips.Clear();
+            TipsEnabled = true;
+        }
 
         public static PlayerProfile LoadOrCreate(string path)
         {
@@ -330,6 +348,16 @@ namespace HardWinterCamp.Simulation
                     else if (key == "tracking") profile.TrackingEnabled = value == "1";
                     else if (key == "run_count") profile.RunCount = int.Parse(value, CultureInfo.InvariantCulture);
                     else if (key == "has_save") profile.HasSave = value == "1";
+                    else if (key == "tips_enabled") profile.TipsEnabled = value != "0";
+                    else if (key == "seen_tips" && !string.IsNullOrWhiteSpace(value))
+                    {
+                        string[] parts = value.Split(',');
+                        for (int p = 0; p < parts.Length; p++)
+                        {
+                            string item = parts[p].Trim();
+                            if (item.Length > 0) profile.SeenTips.Add(item);
+                        }
+                    }
                 }
                 if (string.IsNullOrEmpty(profile.InstallId))
                 {
@@ -343,7 +371,8 @@ namespace HardWinterCamp.Simulation
                 InstallId = Guid.NewGuid().ToString("N"),
                 TrackingEnabled = true,
                 RunCount = 0,
-                HasSave = false
+                HasSave = false,
+                TipsEnabled = true
             };
             created.Save(path);
             return created;
@@ -356,6 +385,13 @@ namespace HardWinterCamp.Simulation
             sb.Append("tracking=").Append(TrackingEnabled ? "1" : "0").Append('\n');
             sb.Append("run_count=").Append(RunCount.ToString(CultureInfo.InvariantCulture)).Append('\n');
             sb.Append("has_save=").Append(HasSave ? "1" : "0").Append('\n');
+            sb.Append("tips_enabled=").Append(TipsEnabled ? "1" : "0").Append('\n');
+            if (SeenTips.Count > 0)
+            {
+                var ordered = new List<string>(SeenTips);
+                ordered.Sort(StringComparer.OrdinalIgnoreCase);
+                sb.Append("seen_tips=").Append(string.Join(",", ordered.ToArray())).Append('\n');
+            }
             System.IO.File.WriteAllText(path, sb.ToString());
         }
     }
