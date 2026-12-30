@@ -104,3 +104,24 @@ Based on measured per-run content (43.8 story beats averaging **~6,265 story wor
 - **Random events, chapter transitions, cold open & Day 95 epilogue**: **~15–25 min**
 - **Estimated single full-year playthrough:** **~2.8–4.8 hours** (fast replay: ~2.0–2.5 hrs; thorough first-time player or Story-mode reloads: **~4.0–5.5 hours**; multi-ending replay across 2+ runs: **6–10+ hours**).
 - **Assessment vs. 4–8 hr target:** A thorough first run reaches the lower end of the 4–8 hour target (**~3–5 hrs**). Adding mid-season expedition sites (Spring/Summer/Autumn) and deeper multi-day workshop/homestead projects would comfortably push a single playthrough into the **5–7+ hour** range without filler.
+
+---
+
+## Seasonal Expeditions, Footer/Epilogue Fixes & Live Joiner Art Pass
+
+- **Commits:** `8d0d1a8` (footer & epilogue fixes) and `a054012` (seasonal expeditions).
+- **Automated Checks:** **245/245 tests passing**, **0 C# warnings** in `playtest-output\build-windows.log`.
+- **Full-Campaign Balance (200 seeds, Days 1–95):**
+  - `sensible`: **76.5%** (153/200)
+  - `family`: **77.0%** (154/200)
+  - `hardliner`: **44.0%** (88/200)
+  - `careless`: **0.0%** (0/200)
+- **Winter-Only Balance (200 seeds, Days 1–20):** `sensible` 76.5%, `family` 78.0%, `hardliner` 53.0%, `careless` 0.0%.
+- **Full-Year QA Sweep (`--qa 10`, 30 runs / 26 wins):** 0 exceptions, 0 epilogue bugs, 0 dead-author journals, 0 duplicate full bodies; max quiet beat gaps Winter 2d, Spring 2d, Summer 3d, Autumn 3d.
+- **Live Visual Verification (1920x1080 isolated playtest):**
+  - Confirmed mid-summer Day 55 idle footer shows current-day status/log instead of stale Day 1 text.
+  - Confirmed clean, uncluttered seasonal expedition picker bars in Spring (`Log Rd | Orchard | Bridge`) and Summer (`Lookout | Homestead | Burn Scar`).
+  - Confirmed live seasonal expedition story payoff on Day 58 (*Smoke Over Pine Ridge* referencing the *Fire Lookout* weather log).
+  - Confirmed Elias Vance (surveyor hat, white beard, seasonal coat/sun hat) and Nora Hale (dark hair, purple jacket, fever cue) render distinctly on-map, in row mini-portraits, and in full story-modal portraits with all 5 survivors active.
+  - Confirmed Day 95 full-year epilogue subtitle reads `Ironwood Homestead · Days 1-95 · All Four Seasons · Ironwood` with no `Winter Milestone` label.
+- **Updated Single Full-Year Playtime Estimate:** With 10 new seasonal expedition sites, discoveries, tool synergies, and story callbacks adding ~15–25 minutes of tactical scouting and reading across Spring, Summer, and Autumn, a single 95-day campaign now runs **~3.2–5.3 hours** (fast replay ~2.3–2.8 hrs; thorough first playthrough **~4.2–5.8 hours**; multi-ending replay across 2+ runs **~6.5–11+ hours**), landing squarely inside the 4–8 hour target for a thorough first run.

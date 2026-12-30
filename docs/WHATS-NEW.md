@@ -1,5 +1,21 @@
 # What's New in Hard Winter Camp
 
+## Seasonal Expeditions, Footer & Epilogue Polish
+
+- **10 New Seasonal Expedition Sites (15 Total Across the Year):**
+  - **Spring (Days 21–45):** *Flooded Logging Road* (lumber & culvert tools, mudslide risk), *Abandoned Orchard* (root cellar preserves & wild greens, low risk), and *Washout Bridge* (stranded county van & first-aid crate, high-water ford risk).
+  - **Summer (Days 46–70):** *Fire Lookout* (ridge rations & weather log, heat/smoke exposure), *Downstream Homestead* (river-post produce & curing salt), and *Dry Timber Burn* (seasoned standing pine & crosscut blade, widowmaker hazard).
+  - **Autumn (Days 71–95):** *High-Bench Hunting Grounds* (elk & grouse harvest), *Ski Lodge (Thawed Cellar)* (revisited after thaw with deeper pantry stores and rotted-joist risk), *Old Mine (Dry Adit)* (revisited before freeze-up for deep coal seam with blackdamp risk), and *Pass Road Salt Shed* (county winter crew kit & medicine).
+- **Discoveries, Tool Synergies & Story Payoffs:**
+  - Every seasonal site includes a one-time primary discovery, seasonally tailored tool synergies (*Honed Felling Axe*, *Sun Hat & Canteen*, *Yew Hunting Bow*, *Wool & Fur Gear*), 6 narrative-only later-visit finds, story-beat callbacks (e.g., *Fire Lookout* weather log on *Smoke Over Pine Ridge*), and full-year epilogue mentions.
+  - The inline scout picker automatically shows only the 3–5 sites for the current season, keeping the UI uncluttered.
+- **Footer & Full-Year Epilogue Fixes:**
+  - Fixed a bug where the idle bottom footer could display stale Day 1 text on later days (e.g. mid-summer Day 55 after a save load or day jump); stale day-stamped log lines are now filtered out in favor of current-day context.
+  - Updated the Day 95 full-year epilogue subtitle to show `All Four Seasons · Ironwood` (or `Winter: <ending> · <mode>` when winter differed from the full-year ending) instead of `Winter Milestone: ...`.
+- **Live Joiner Art Verification:** Verified Elias Vance and Nora Hale's distinct portraits and seasonal on-map sprites live in-game with all 5 survivors active.
+
+---
+
 ## Full-Year QA, State-Aware Endings & Seasonal Character Art Pass (Dec 30, 2026)
 
 - **State-Aware Full-Year Epilogues, Arcs & Vignettes:** Day 95 campaign epilogues, character-arc summaries, choices recap, and Spring/Summer/Autumn loss endings now reflect what you actually built, forged, stocked, and decided—no more *"0 structures raised"*, *"0 workshop tools forged"*, phantom smokehouse/root cellar/forestry radio mentions, dead-Milo vignettes, or Day 21 plow epilogues on Day 95.
