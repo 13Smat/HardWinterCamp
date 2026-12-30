@@ -353,6 +353,16 @@ namespace HardWinterCamp.Simulation
         /// Slows NavMesh movement when the desired path direction differs sharply from current facing,
         /// allowing characters to pivot smoothly rather than ice-skating sideways on sharp turns.
         /// </summary>
+        /// <summary>
+        /// Hysteresis gate for in-place pivoting on sharp reversals: enters pivot above 65 deg
+        /// and exits once aligned below 25 deg, preventing corner chatter and sideways foot drag.
+        /// </summary>
+        public static bool ShouldPivotInPlace(bool wasPivoting, float angleToPathDeg)
+        {
+            float absAngle = Math.Abs(angleToPathDeg);
+            return wasPivoting ? absAngle >= 25f : absAngle > 65f;
+        }
+
         public static float ComputeTurnSpeedScale(float angleToPathDeg)
         {
             float absAngle = Math.Abs(angleToPathDeg);

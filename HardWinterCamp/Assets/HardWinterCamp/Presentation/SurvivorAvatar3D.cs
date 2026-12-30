@@ -261,14 +261,7 @@ namespace HardWinterCamp.Presentation
                 {
                     float angleToPath = Vector3.Angle(transform.forward, desiredVel.normalized);
                     float rem = _agent.pathPending ? 2.0f : _agent.remainingDistance;
-                    if (_pivotingInPlace)
-                    {
-                        if (angleToPath < 25f) _pivotingInPlace = false;
-                    }
-                    else
-                    {
-                        if (angleToPath > 65f) _pivotingInPlace = true;
-                    }
+                    _pivotingInPlace = Camp3DMovement.ShouldPivotInPlace(_pivotingInPlace, angleToPath);
                     // Pivot cleanly in place on sharp turns with hysteresis; stride at full cadence once aligned
                     if (!_pivotingInPlace && rem > _agent.stoppingDistance + 0.12f)
                     {

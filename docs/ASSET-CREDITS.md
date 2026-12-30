@@ -31,9 +31,9 @@ Generated with Blender 4.2 + [MPFB2 (MakeHuman Plugin for Blender)](https://gith
 
 ## CMU Graphics Lab Motion Capture Database (Locomotion Clips)
 
-- **Clips used:** `Anim_Walk.fbx` and `Anim_WalkInjured.fbx` (retargeted from CMU Mocap `02_01.bvh`, Subject 02 Trial 01) and `Anim_Run.fbx` (retargeted from CMU Mocap `09_01.bvh`). (Earlier `07_01.bvh` walk retarget was replaced by `02_01.bvh` for a cleaner, more natural winter stride.)
+- **Clips used:** `Anim_Walk.fbx` (CMU Mocap `02_01.bvh`, Subject 02 Trial 01, frames 113–245), `Anim_WalkInjured.fbx` (CMU Mocap `02_01.bvh`, frames 113–245 at 0.78× speed with hunched spine/guarded knee), and `Anim_Run.fbx` (CMU Mocap `09_01.bvh`, Subject 09 Trial 01, frames 57–147), exported on the CMU skeleton via `tools/blender/export_cmu_fbx.py` for Unity Mecanim Humanoid retargeting.
 - **Required citation:** *"The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."*
-- **Keyframed clips (original, CC0 / project-owned):** `Anim_Idle`, `Anim_Chop`, `Anim_Forage`, `Anim_TendFire`, `Anim_Scout`, `Anim_Rest`, `Anim_SickRest` (generated via `tools/blender/generate_animations.py`).
+- **Character T-pose & keyframed work clips (original, CC0 / project-owned):** Character T-pose rest-pose exports via `tools/blender/fix_all_tpose_v2.py`; `Anim_Idle`, `Anim_Chop`, `Anim_Forage`, `Anim_TendFire`, `Anim_Scout`, `Anim_Rest`, `Anim_SickRest` via `tools/blender/generate_work_poses.py`.
 
 ## Original 3D Camp Props (Project-Owned)
 

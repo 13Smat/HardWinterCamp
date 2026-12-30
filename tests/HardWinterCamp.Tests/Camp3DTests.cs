@@ -151,6 +151,12 @@ namespace HardWinterCamp.Tests
             Assert.True(Camp3DMovement.ComputeTurnSpeedScale(90f) < 0.6f);
             Assert.True(Camp3DMovement.ComputeTurnSpeedScale(140f) < 0.3f);
 
+            // Pivot-in-place hysteresis: enter above 65 deg, stay pivoting until below 25 deg
+            Assert.False(Camp3DMovement.ShouldPivotInPlace(false, 50f));
+            Assert.True(Camp3DMovement.ShouldPivotInPlace(false, 70f));
+            Assert.True(Camp3DMovement.ShouldPivotInPlace(true, 40f));
+            Assert.False(Camp3DMovement.ShouldPivotInPlace(true, 20f));
+
             // Injured and cold visibly slow walk speed and work animations
             Assert.True(Camp3DMovement.WalkSpeedMps(false, true, false) < Camp3DMovement.WalkSpeedMps(false, false, true));
             Assert.True(Camp3DMovement.WalkSpeedMps(false, false, true) < Camp3DMovement.WalkSpeedMps(false, false, false));
