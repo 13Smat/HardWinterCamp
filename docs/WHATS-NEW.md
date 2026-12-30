@@ -1,5 +1,21 @@
 # What's New in Hard Winter Camp
 
+## Season IV: Autumn Harvest (Days 71–95), Polish Pass & Full-Year Campaign (Dec 30, 2026)
+
+- **Full 4-Season Campaign (Days 1–95):** High Summer now rolls into **Autumn (Days 71–95)** across **Chapter 7: The Turning Leaves** (Days 71–85) and **Chapter 8: First Frost** (Days 86–95). The real campaign ending now resolves on Day 95 (*The Gate Before the Snow*), letting you choose whether to winter at Ironwood Homestead, ride down-valley for winter and return in spring, or stay on as Ironwood's official winter waystation.
+- **8 Grounded Autumn Story Beats & Journal Voices:** *The Squash & Bean Harvest* (Day 73), *Elk on the High Bench* (Day 76), *The Forestry Warden's Notice* (Day 79), *Windfall Apples at the Old Orchard* (Day 82), *White Rime on the Porch* (Day 86), *Harlan's Last Run Up the Pass* (Day 89), *Taking Stock of the Cellar* (Day 92), and *The Gate Before the Snow* (Day 95), plus fresh autumn journal openers for David, Clara, and Milo.
+- **Autumn Systems, Structure & Crafting:**
+  - **Garden Plot Autumn Harvest** yields +3 passive food/day (+4 with Rain Barrel & Well) through Day 85 before tapering to +1 after First Frost.
+  - **Root Cellar & Larder** (Autumn structure, 6 wood, 2 work days): +2 preserved food/day and steadier cabin warmth in Autumn, with a timber hillside cellar sprite beside the smokehouse.
+  - **Salt & Smoke Rack** (4 wood, 2 food: +1 food per forager in Autumn) and **Yew Hunting Bow** (5 wood: +2 food when foraging or scouting in Autumn).
+  - Returning cold & shorter days after Day 86 (higher stove wood draw, crisp frost winds, and biting cold if warmth drops).
+- **Visual & UI Polish:**
+  - **Seasonal mountain snow line & foliage:** heavy snow caps in Winter, receding snow in Spring, bare rocky granite peaks in High Summer (and bare pine/bush/cabin/lookout roofs), golden/russet foliage and leaf litter in Early Autumn, and an early snow dusting + organic morning rime frost in Late Autumn.
+  - **Wildfire smoke haze:** Summer smoke days (Days 58–66 and Summer storms) now render warm amber-ochre haze bands and drifting ash/embers both on the camp scene and behind story/event modals without hurting legibility.
+  - **Weir & Canopy sprites:** upgraded Creek Fishing Weir (stepped creek bank, animated ripples, V-stakes & trap basket) and Shade Canopy & Cistern (pitched canvas roof, guy-lines, hooped water barrel).
+  - **Active-event footer fix:** bottom bar now displays the active story/event or chapter title when a modal is open and never displays stale journal entries from skipped days.
+- **Campaign Balance (200 seeds):** Fixed an unfair Spring/Summer freeze cliff where Warmth 0 dealt deep-winter freeze damage and +20/+28 Cold in mild seasons. Full 95-day campaign win rates: **Sensible 74.5%**, **Family 75.0%**, **Hardliner 44.0%** (up from 26%), **Careless 0.0%**. Winter balance unchanged (**74.5% / 77.0% / 52.5% / 0.0%**).
+
 ## Overnight Update — Legible Need Gauges, Full Spring (Days 36–45) & Season III: High Summer (Days 46–70)
 
 The playable campaign now runs **70 in-game days** across three full seasons (**Winter Days 1–20**, **Spring Days 21–45**, and **Summer Days 46–70**), ending in an honest *End of Summer — Autumn Awaits* epilogue.

@@ -51,3 +51,20 @@ Two full playthroughs were run through the live Windows build via `scripts/hwc-p
 ### 4. Balance Snapshot (100 seeds each, commit `5dfda5d`)
 - **Winter (Days 1–20):** sensible 78%, family 85%, hardliner 58%, careless 0%.
 - **Full Campaign (Days 1–70, Winter + Spring + Summer):** sensible 76%, family 77%, hardliner 28%, careless 0%.
+
+---
+
+## Season IV: Autumn & Balance Verification Pass (Dec 30, 2026 — Days 1–95)
+
+### 1. [Fixed] Hardliner campaign cliff (26% → 44.0%)
+- **Root cause:** Tracing failing Hardliner seeds (e.g., Seeds 6 and 8) showed that small 1–2 person Hardliner camps entering Spring after an Empty Chair winter were hitting a death spiral in Spring: `GameSim` applied `coldThreshold = 20`, `freezeDmg = 10` HP/night, and deep-winter Cold gain (+20/+28/night) whenever Warmth hit 0 in **Spring** — and even dealt 10 HP freeze damage at Warmth 0 in **High Summer**. Once a lone/pair survivor dropped below 55 HP, rest logic kept them off wood duty, locking Warmth at 0 until they froze to death in May.
+- **Fix:** Scaled night cold/freeze thresholds and Cold-need gain honestly by season (Winter unchanged; Spring damp chill gentler: Early Thaw 6 HP / Late Spring 4 HP; Summer never freezes at Warmth 0; Autumn ramps from crisp early nights to biting frost on Day 86+). Added regression tests `Summer_zero_warmth_does_not_deal_winter_freeze_damage` and `Spring_damp_chill_is_gentler_than_deep_winter_freeze`.
+- **Result (200 seeds):**
+  - **Winter (Days 1–20):** Sensible 74.5%, Family 77.0%, Hardliner 52.5%, Careless 0.0% (unchanged).
+  - **Full Campaign (Days 1–95):** Sensible 74.5%, Family 75.0%, Hardliner 44.0%, Careless 0.0% (0 unfinished). Hardliner remains clearly harder than cooperative strategies due to turning away joiners and low family bond, without an artificial Spring/Summer freeze cliff.
+
+### 2. [Fixed] Visual & UI polish items
+- **Seasonal mountain snow line & roofs:** Added `SeasonCalendar.MountainSnowLine` (unit-tested) and season-aware sky, mountain rock, ridge base, pines, bushes, cabin roofs, and lookout roof across all 6 visual stages (Winter → Late Autumn Frost).
+- **Wildfire smoke haze:** Added `SeasonCalendar.IsWildfireSmokeDay` and layered ochre smoke bands + ash/ember motes on both the camp scene and modal backdrop on Days 58–66 / Summer storms.
+- **Stale footer during modals / day jumps:** Added pure-simulation `CampUiLayout.FooterLabel` with regression tests so active story/event modals always display today's event (e.g. `Day 58 — Smoke Over Pine Ridge`) instead of a stale earlier journal entry.
+- **Late Autumn frost & Day 95 epilogue layout:** Replaced striping hash on Stage 5 morning rime frost with an organic scatter hash, and expanded the epilogue body rect height from 112px to 134px after visual inspection caught the last line of paragraph 2 clipping on Day 95.

@@ -106,4 +106,5 @@ Data-driven recipes crafted using Wood/Food + a Craft day:
 | **M7 — Character Portraits & Art** | Upgraded procedural pixel portraits with expressions + sharper camp sprites | **Visual polish** |
 | **M8 — Need Gauge Readability & Full Spring (Days 36–45)** | Labeled per-person Hunger/Cold/Injury gauges across 1280/1920/2560 + Large text; 4 late-spring beats, spring balance & journal variety | **Complete** |
 | **M9 — Season III: High Summer (Days 46–70)** | Spring→Summer transition, Chapters 5 & 6 (*High Summer* / *Dry Lightning*), 8 Summer story beats, Heat stress & wildfire smoke, 2 Summer buildings (Fishing Weir, Shade Canopy), 2 recipes (Creek Tackle, Canteens & Hats), sunlit summer visuals | **Complete** |
-| **M10 — Season IV: Autumn Harvest (Days 71–95) & Packaging** | Autumn harvest, second-winter prep, final multi-season endings, human audio mix review, Steam/itch.io packaging | Next phase |
+| **M10 — Season IV: Autumn Harvest (Days 71–95)** | Summer→Autumn transition, Chapters 7 & 8 (*The Turning Leaves* / *First Frost*), 8 Autumn story beats, harvest & preserving systems, Root Cellar & Larder, Salt & Smoke Rack + Yew Hunting Bow, autumn foliage/frost visuals, Day 95 full-year endings | **Complete** |
+| **M11 — Audio Mix Review & Store Packaging** | Human audio mix/volume review, playtest polish, Steam / itch.io packaging | Next phase |
