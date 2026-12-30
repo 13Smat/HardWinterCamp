@@ -10,7 +10,9 @@ namespace HardWinterCamp.Simulation
         TrapLine = 2,
         WellAndBarrel = 3,
         Workshop = 4,
-        GardenPlot = 5
+        GardenPlot = 5,
+        FishingWeir = 6,
+        ShadeCanopy = 7
     }
 
     public sealed class BuildingDef
@@ -22,6 +24,7 @@ namespace HardWinterCamp.Simulation
         public int FoodCost;
         public int LaborDays;
         public bool SpringOnly;
+        public bool SummerOnly;
         public string EffectSummary;
         public float MapX;
         public float MapY;
@@ -121,6 +124,34 @@ namespace HardWinterCamp.Simulation
                 EffectSummary = "+2 passive fresh food daily in Spring+",
                 MapX = 208f,
                 MapY = 138f
+            },
+            new BuildingDef
+            {
+                Id = BuildingId.FishingWeir,
+                Key = "weir",
+                Name = "Creek Fishing Weir",
+                WoodCost = 5,
+                FoodCost = 0,
+                LaborDays = 2,
+                SpringOnly = true,
+                SummerOnly = false,
+                EffectSummary = "+2 passive food daily in Spring & Summer",
+                MapX = 272f,
+                MapY = 104f
+            },
+            new BuildingDef
+            {
+                Id = BuildingId.ShadeCanopy,
+                Key = "canopy",
+                Name = "Shade Canopy & Cistern",
+                WoodCost = 6,
+                FoodCost = 0,
+                LaborDays = 2,
+                SpringOnly = false,
+                SummerOnly = true,
+                EffectSummary = "Halves Summer heat stress & +1 morale/night",
+                MapX = 144f,
+                MapY = 134f
             }
         };
 
@@ -183,6 +214,7 @@ namespace HardWinterCamp.Simulation
             if (state.ActiveBuildId == (int)id) { reason = "Already in progress."; return false; }
             if (state.ActiveBuildId >= 0) { reason = "Finish current project first."; return false; }
             if (def.SpringOnly && state.Season == Season.Winter) { reason = "Requires Spring thaw."; return false; }
+            if (def.SummerOnly && state.Season != Season.Summer && state.Season != Season.Autumn) { reason = "Available in Summer."; return false; }
             if (state.Wood < def.WoodCost) { reason = "Needs " + def.WoodCost + " wood."; return false; }
             if (state.Food < def.FoodCost) { reason = "Needs " + def.FoodCost + " food."; return false; }
             return true;
@@ -203,6 +235,10 @@ namespace HardWinterCamp.Simulation
             if (IsBuilt(state, BuildingId.GardenPlot) && state.Season != Season.Winter)
             {
                 food += 2 + (IsBuilt(state, BuildingId.WellAndBarrel) ? 1 : 0);
+            }
+            if (IsBuilt(state, BuildingId.FishingWeir) && (state.Season == Season.Spring || state.Season == Season.Summer))
+            {
+                food += 2;
             }
             return food;
         }

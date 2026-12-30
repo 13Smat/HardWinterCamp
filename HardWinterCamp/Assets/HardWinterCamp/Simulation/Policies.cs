@@ -167,7 +167,9 @@ namespace HardWinterCamp.Simulation
                 "debt_haul", "debt_feast",
                 "final_huddle", "final_burn",
                 "claim_caretaker", "patch_timber", "build_weir", "trade_wood_for_food", "bank_stove",
-                "plant_together", "clara_evening_lessons", "rig_creek_bridge", "open_waystation"
+                "plant_together", "clara_evening_lessons", "rig_creek_bridge", "open_waystation",
+                "summer_creek_traps", "hikers_water_supper", "teach_milo_trotline", "cut_firebreak",
+                "host_fire_crew", "truck_valley_run", "catch_rain_porch", "autumn_plan_stay"
             };
             for (int p = 0; p < preferred.Length; p++)
             {
@@ -259,7 +261,9 @@ namespace HardWinterCamp.Simulation
                 "patch_with_bunks", "nora_refused", "scold_milo", "milo_back_bunk", "debt_ration",
                 "turn_in_early", "padlock_larder", "final_burn", "couple_keep_distance",
                 "keep_independent", "patch_timber", "fish_careful", "trade_wood_for_food", "bank_stove",
-                "plant_fast", "david_compass_craft", "haul_iron_and_blades", "quiet_homestead"
+                "plant_fast", "david_compass_craft", "haul_iron_and_blades", "quiet_homestead",
+                "summer_season_timber", "hikers_trade_meds", "stay_on_chores", "pack_evac_crates",
+                "trade_wood_mres", "truck_camp_rig", "haul_storm_pine", "autumn_plan_build"
             };
             for (int p = 0; p < preferred.Length; p++)
             {
@@ -289,7 +293,9 @@ namespace HardWinterCamp.Simulation
                 "rebuild_flue", "nora_trade", "praise_milo", "debt_haul",
                 "apologize_openly", "milo_keeps_key", "final_burn",
                 "ask_medicine", "milo_helps_roof", "build_weir", "share_coffee", "bank_stove",
-                "plant_together", "clara_evening_lessons", "rig_creek_bridge", "open_waystation"
+                "plant_together", "clara_evening_lessons", "rig_creek_bridge", "open_waystation",
+                "summer_check_pickup", "hikers_water_supper", "family_swim_afternoon", "radio_forest_service",
+                "host_fire_crew", "truck_valley_run", "catch_rain_porch", "autumn_plan_trade"
             };
             for (int p = 0; p < preferred.Length; p++)
             {

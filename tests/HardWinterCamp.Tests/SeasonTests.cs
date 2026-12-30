@@ -94,7 +94,7 @@ namespace HardWinterCamp.Tests
 
             GameSim sim = GameSim.NewRun(5, 1);
             sim.JumpToSpringForPlaytest();
-            sim.State.Day = SeasonCalendar.SpringFullEndDay;
+            sim.State.Day = SeasonCalendar.SummerEndDay;
             sim.State.Food = 20;
             sim.State.Wood = 15;
             sim.State.Warmth = 75;
@@ -111,7 +111,7 @@ namespace HardWinterCamp.Tests
             Assert.Equal(DayPhase.Won, sim.State.Phase);
             Assert.True(sim.State.ReachedSpringDemoEnd);
             SpringEpilogueInfo ep = SpringStoryCatalog.BuildDemoEpilogue(sim.State);
-            Assert.Equal("Spring Complete", ep.Title);
+            Assert.Equal("Summer Held the Pass", ep.Title);
             Assert.NotEmpty(ep.Paragraphs);
         }
 
@@ -160,6 +160,64 @@ namespace HardWinterCamp.Tests
                 Assert.False(string.IsNullOrWhiteSpace(beat.Title));
                 Assert.False(string.IsNullOrWhiteSpace(beat.DefaultBody));
             }
+        }
+
+        [Fact]
+        public void Spring_transitions_into_summer_with_chapter_5_and_all_summer_beats_valid()
+        {
+            GameSim sim = GameSim.NewRun(17, 1);
+            sim.JumpToDayForPlaytest(SeasonCalendar.SpringFullEndDay);
+            sim.Assign(1, Job.Food);
+            sim.Assign(2, Job.Wood);
+            sim.Assign(3, Job.Rest);
+            sim.EndDay();
+            while (sim.State.Phase == DayPhase.AwaitingEvent)
+            {
+                if (sim.State.PendingEvent == EventKind.Story)
+                    sim.ChooseStory(sim.AvailableStoryOptions()[0].Id);
+                else
+                    sim.ChooseEvent(sim.AvailableChoices()[0]);
+            }
+            Assert.Equal(SeasonCalendar.SummerStartDay, sim.State.Day);
+            Assert.Equal(Season.Summer, sim.State.Season);
+            Assert.Equal(5, sim.State.PendingChapter);
+            Assert.Equal("Summer Day 1/25", SeasonCalendar.ShortDayLabel(46));
+            Assert.Equal("Summer Day 25/25", SeasonCalendar.ShortDayLabel(70));
+            Assert.Equal(3, SeasonCalendar.VisualStage(46));
+
+            int[] summerBeatDays = { 46, 49, 53, 58, 61, 64, 67, 70 };
+            foreach (int d in summerBeatDays)
+            {
+                sim.JumpToDayForPlaytest(d);
+                StoryBeatDef beat = StoryCatalog.BeatForDay(sim.State, d);
+                Assert.NotNull(beat);
+                Assert.True(beat.Options.Count >= 3, "Summer Day " + d + " should have 3 options");
+            }
+            Assert.Equal(6, StoryCatalog.ChapterStartingOnDay(58).Act);
+        }
+
+        [Fact]
+        public void Summer_buildings_and_recipes_provide_food_and_heat_mitigation()
+        {
+            GameSim sim = GameSim.NewRun(23, 1);
+            sim.JumpToDayForPlaytest(48);
+            sim.State.Wood = 30;
+            sim.State.Food = 20;
+            sim.StartBuilding(BuildingId.FishingWeir);
+            Assert.Equal(0, BuildingCatalog.PassiveDailyFood(sim.State));
+            BuildingCatalog.GetProgress(sim.State, BuildingId.FishingWeir).Built = true;
+            sim.State.ActiveBuildId = -1;
+            Assert.Equal(2, BuildingCatalog.PassiveDailyFood(sim.State));
+
+            sim.StartBuilding(BuildingId.ShadeCanopy);
+            BuildingCatalog.GetProgress(sim.State, BuildingId.ShadeCanopy).Built = true;
+            sim.State.ActiveBuildId = -1;
+
+            sim.State.Buildings.Add(new BuildingProgress { Id = BuildingId.Workshop, DaysDone = 2, Built = true });
+            sim.Craft(CraftItemId.FishingLine);
+            sim.Craft(CraftItemId.SunHatAndCanteen);
+            Assert.True(sim.State.HasTool(CraftItemId.FishingLine));
+            Assert.True(sim.State.HasTool(CraftItemId.SunHatAndCanteen));
         }
 
         [Fact]

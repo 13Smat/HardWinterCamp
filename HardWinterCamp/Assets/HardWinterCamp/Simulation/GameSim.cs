@@ -758,6 +758,14 @@ namespace HardWinterCamp.Simulation
                     {
                         gain += Rules.SpringFoodForageBonus;
                     }
+                    else if (State.Season == Season.Summer)
+                    {
+                        gain += Rules.SummerFoodForageBonus;
+                    }
+                    if ((State.Season == Season.Spring || State.Season == Season.Summer) && State.HasTool(CraftItemId.FishingLine))
+                    {
+                        gain += 1;
+                    }
                     if (State.HasBuilding(BuildingId.Smokehouse))
                     {
                         gain += 1;
@@ -926,15 +934,32 @@ namespace HardWinterCamp.Simulation
 
                 if (outdoor)
                 {
-                    int coldAdd = State.Season == Season.Winter
-                        ? (s.IsChild ? 9 : 5) + (storm != StormMode.None ? 4 : 0)
-                        : (s.IsChild ? 5 : 3) + (storm != StormMode.None ? 3 : 0);
-                    if (State.HasTool(CraftItemId.WarmClothing)) coldAdd = Math.Max(1, coldAdd / 2);
-                    s.Cold = Clamp(s.Cold + coldAdd, 0, 100);
+                    if (State.Season == Season.Summer)
+                    {
+                        // In Summer, s.Cold tracks Heat stress.
+                        int heatAdd = (s.IsChild ? 7 : 5) + (storm != StormMode.None ? 7 : 0);
+                        if (State.HasBuilding(BuildingId.ShadeCanopy) || State.HasTool(CraftItemId.SunHatAndCanteen))
+                        {
+                            heatAdd = Math.Max(1, heatAdd / 2);
+                        }
+                        s.Cold = Clamp(s.Cold + heatAdd, 0, 100);
+                    }
+                    else
+                    {
+                        int coldAdd = State.Season == Season.Winter
+                            ? (s.IsChild ? 9 : 5) + (storm != StormMode.None ? 4 : 0)
+                            : (s.IsChild ? 5 : 3) + (storm != StormMode.None ? 3 : 0);
+                        if (State.HasTool(CraftItemId.WarmClothing)) coldAdd = Math.Max(1, coldAdd / 2);
+                        s.Cold = Clamp(s.Cold + coldAdd, 0, 100);
+                    }
                 }
                 else if (job == Job.Heat)
                 {
-                    s.Cold = Clamp(s.Cold - 14, 0, 100);
+                    if (State.Season != Season.Summer) s.Cold = Clamp(s.Cold - 14, 0, 100);
+                }
+                else if (job == Job.Rest && State.Season == Season.Summer)
+                {
+                    s.Cold = Clamp(s.Cold - 18, 0, 100);
                 }
 
                 if (job == Job.Wood && !s.IsChild && s.Health < 45 && rng.Chance(10))
@@ -948,7 +973,8 @@ namespace HardWinterCamp.Simulation
                     s.Health = Clamp(s.Health - 4, 0, 100);
                 }
 
-                if (storm == StormMode.WorkThrough && outdoor && rng.Chance(35))
+                int workStormRisk = State.HasTool(CraftItemId.SunHatAndCanteen) ? 18 : 35;
+                if (storm == StormMode.WorkThrough && outdoor && rng.Chance(workStormRisk))
                 {
                     s.Health = Clamp(s.Health - 15, 0, 100);
                     s.Morale = Clamp(s.Morale - 6, 0, 100);
@@ -984,17 +1010,25 @@ namespace HardWinterCamp.Simulation
             int warmth = State.Warmth + heatGain + expeditionWarmthBonus;
             if (storm == StormMode.Shelter)
             {
-                if (State.Wood >= Rules.StormShelterWood)
+                if (State.Season == Season.Summer)
+                {
+                    AddLog("The camp shelters in the shaded cabins until the smoke and heat ease.");
+                    for (int i = 0; i < State.Survivors.Count; i++)
+                    {
+                        if (State.Survivors[i].Alive) State.Survivors[i].Cold = Clamp(State.Survivors[i].Cold - 12, 0, 100);
+                    }
+                }
+                else if (State.Wood >= Rules.StormShelterWood)
                 {
                     State.Wood -= Rules.StormShelterWood;
                     AddLog("The camp shelters and burns 3 extra wood.");
+                    warmth -= 4;
                 }
                 else
                 {
                     AddLog("The camp shelters with too little spare wood.");
-                    warmth -= 10;
+                    warmth -= 14;
                 }
-                warmth -= 4;
             }
 
             int eaters = State.LivingCount();
@@ -1264,7 +1298,7 @@ namespace HardWinterCamp.Simulation
                 State.PendingEvent = EventKind.None;
                 State.PendingStoryId = "";
                 State.Ending = State.WinterEnding != EndingId.None ? State.WinterEnding : StoryCatalog.EvaluateEnding(State);
-                State.OutcomeReason = "Spring complete at Ironwood Camp (Day " + State.Day + ").";
+                State.OutcomeReason = "Summer complete at Ironwood Camp (Day " + State.Day + " — Autumn awaits).";
                 AddLog(State.OutcomeReason);
                 return;
             }
@@ -1290,6 +1324,27 @@ namespace HardWinterCamp.Simulation
                     }
                 }
                 AddLog("The county plow breaks through Ironwood Pass. Winter survived - Spring begins.");
+            }
+            else if (State.Day == SeasonCalendar.SpringFullEndDay)
+            {
+                // Spring -> Summer transition: dry pass road, summer garden flush, heat resets cold.
+                State.Warmth = Math.Max(State.Warmth, 72);
+                State.Food += 3;
+                State.Wood += 2;
+                State.FamilyBond = Clamp(State.FamilyBond + 8, 0, 100);
+                for (int i = 0; i < State.Survivors.Count; i++)
+                {
+                    if (State.Survivors[i].Alive)
+                    {
+                        State.Survivors[i].Health = Clamp(State.Survivors[i].Health + 12, 0, 100);
+                        State.Survivors[i].Morale = Clamp(State.Survivors[i].Morale + 10, 0, 100);
+                        State.Survivors[i].Sick = false;
+                        State.Survivors[i].Cold = 0;
+                        State.Survivors[i].Hunger = Clamp(State.Survivors[i].Hunger - 10, 0, 100);
+                        State.Survivors[i].Injury = Clamp(State.Survivors[i].Injury - 10, 0, 100);
+                    }
+                }
+                AddLog("Late spring gives way to high summer on Ironwood Pass. The pass road stands dry and open.");
             }
 
             State.Day += 1;
@@ -1418,11 +1473,23 @@ namespace HardWinterCamp.Simulation
                 else if (rations == RationLevel.Short) s.Hunger = Clamp(s.Hunger + (s.IsChild ? 10 : 6), 0, 100);
                 else s.Hunger = Clamp(s.Hunger - 26, 0, 100);
 
-                int cabinColdCut = (State.HasBuilding(BuildingId.InsulatedCabin) ? 5 : 0) + (State.HasTool(CraftItemId.WarmClothing) ? 6 : 0);
-                if (State.Warmth <= 0) s.Cold = Clamp(s.Cold + Math.Max(4, (s.IsChild ? 28 : 20) - cabinColdCut), 0, 100);
-                else if (State.Warmth < coldThreshold) s.Cold = Clamp(s.Cold + Math.Max(2, (s.IsChild ? 16 : 11) - cabinColdCut), 0, 100);
-                else if (State.Warmth >= 55) s.Cold = Clamp(s.Cold - 28, 0, 100);
-                else s.Cold = Clamp(s.Cold - 20, 0, 100);
+                if (State.Season == Season.Summer)
+                {
+                    int coolDown = (State.HasBuilding(BuildingId.WellAndBarrel) || State.HasBuilding(BuildingId.ShadeCanopy)) ? 32 : 22;
+                    s.Cold = Clamp(s.Cold - coolDown, 0, 100);
+                    if (State.HasBuilding(BuildingId.ShadeCanopy))
+                    {
+                        s.Morale = Clamp(s.Morale + 1, 0, 100);
+                    }
+                }
+                else
+                {
+                    int cabinColdCut = (State.HasBuilding(BuildingId.InsulatedCabin) ? 5 : 0) + (State.HasTool(CraftItemId.WarmClothing) ? 6 : 0);
+                    if (State.Warmth <= 0) s.Cold = Clamp(s.Cold + Math.Max(4, (s.IsChild ? 28 : 20) - cabinColdCut), 0, 100);
+                    else if (State.Warmth < coldThreshold) s.Cold = Clamp(s.Cold + Math.Max(2, (s.IsChild ? 16 : 11) - cabinColdCut), 0, 100);
+                    else if (State.Warmth >= 55) s.Cold = Clamp(s.Cold - 28, 0, 100);
+                    else s.Cold = Clamp(s.Cold - 20, 0, 100);
+                }
 
                 if (s.Hunger >= Rules.NeedHighThreshold)
                 {

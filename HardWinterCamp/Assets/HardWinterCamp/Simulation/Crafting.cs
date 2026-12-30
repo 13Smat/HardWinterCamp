@@ -9,7 +9,9 @@ namespace HardWinterCamp.Simulation
         Snowshoes = 1,
         AxeUpgrade = 2,
         Medicine = 3,
-        WarmClothing = 4
+        WarmClothing = 4,
+        FishingLine = 5,
+        SunHatAndCanteen = 6
     }
 
     public sealed class CraftRecipeDef
@@ -83,6 +85,28 @@ namespace HardWinterCamp.Simulation
                 IsConsumable = false,
                 ConsumableYield = 0,
                 EffectSummary = "Halves outdoor Cold gain & cuts nightly Cold by -6"
+            },
+            new CraftRecipeDef
+            {
+                Id = CraftItemId.FishingLine,
+                Key = "line",
+                Name = "Creek Tackle & Hooks",
+                WoodCost = 2,
+                FoodCost = 1,
+                IsConsumable = false,
+                ConsumableYield = 0,
+                EffectSummary = "+1 food per forager in Spring & Summer"
+            },
+            new CraftRecipeDef
+            {
+                Id = CraftItemId.SunHatAndCanteen,
+                Key = "canteen",
+                Name = "Canvas Canteens & Hats",
+                WoodCost = 3,
+                FoodCost = 0,
+                IsConsumable = false,
+                ConsumableYield = 0,
+                EffectSummary = "Halves Summer heat gain & lowers storm injury risk"
             }
         };
 

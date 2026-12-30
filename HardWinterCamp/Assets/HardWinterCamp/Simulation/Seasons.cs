@@ -43,7 +43,7 @@ namespace HardWinterCamp.Simulation
         public const int SummerEndDay = 70;
         public const int AutumnStartDay = 71;
         public const int AutumnEndDay = 95;
-        public const int PlayableCampaignEndDay = SpringFullEndDay;
+        public const int PlayableCampaignEndDay = SummerEndDay;
 
         static readonly SeasonDef[] Defs =
         {
@@ -134,12 +134,13 @@ namespace HardWinterCamp.Simulation
             return def.Name + " Day " + d + "/" + len;
         }
 
-        /// <summary>0 in Winter, 1 in Early Thaw (Days 21-26), 2 in Mid-Spring Green (Days 27+).</summary>
+        /// <summary>0 Winter (1-20), 1 Early Thaw (21-26), 2 Spring Green (27-45), 3 High Summer (46+).</summary>
         public static int VisualStage(int day)
         {
             if (day <= WinterEndDay) return 0;
             if (day <= 26) return 1;
-            return 2;
+            if (day <= SpringFullEndDay) return 2;
+            return 3;
         }
 
         public static float SpringProgress(int day)
@@ -232,8 +233,11 @@ namespace HardWinterCamp.Simulation
         public static SpringEpilogueInfo BuildDemoEpilogue(GameState state)
         {
             var info = new SpringEpilogueInfo();
-            info.Title = "Spring Complete";
-            info.Subtitle = "End of Spring (Days 1-" + SeasonCalendar.SpringFullEndDay + ")  -  Summer Awaits";
+            bool reachedSummerEnd = state != null && state.Day >= SeasonCalendar.SummerStartDay;
+            info.Title = reachedSummerEnd ? "Summer Held the Pass" : "Spring Complete";
+            info.Subtitle = reachedSummerEnd
+                ? ("End of Summer (Days 1-" + state.Day + ")  -  Autumn Awaits")
+                : ("End of Spring (Days 1-" + SeasonCalendar.SpringFullEndDay + ")  -  Summer Awaits");
             EndingId winterEnd = (state != null && state.WinterEnding != EndingId.None)
                 ? state.WinterEnding
                 : (state != null ? StoryCatalog.EvaluateEnding(state) : EndingId.HomeTogether);
@@ -272,7 +276,21 @@ namespace HardWinterCamp.Simulation
             {
                 info.Paragraphs.Add("Word has traveled down-valley: Ironwood Camp is open, stocked, and ready for the summer road.");
             }
-            info.Paragraphs.Add("Next in the campaign: Season III (High Summer, Days 46-70) and Season IV (Autumn Harvest, Days 71-95).");
+            if (state != null && state.HasFlag("truck_running"))
+            {
+                info.Paragraphs.Add("The Mercer pickup sits fueled and running by the gate—staying at Ironwood Pass is no longer a matter of being stranded, but of choosing home.");
+            }
+            if (state != null && state.HasFlag("helped_fire_crew"))
+            {
+                info.Paragraphs.Add("The Forest Service crew marked Ironwood Camp as a friendly ridge water point, and word of your hospitality has spread through the county.");
+            }
+            else if (state != null && state.HasFlag("firebreak_cut"))
+            {
+                info.Paragraphs.Add("A wide hand-cleared firebreak rings the palisade, and the August rains have left the ridge timber green again.");
+            }
+            info.Paragraphs.Add(reachedSummerEnd
+                ? "To be continued in Season IV: Autumn Harvest (Days 71-95) — smoking meat, insulating the cabins, and preparing for the second winter."
+                : "Next in the campaign: Season III (High Summer, Days 46-70) and Season IV (Autumn Harvest, Days 71-95).");
             return info;
         }
 
@@ -713,6 +731,475 @@ namespace HardWinterCamp.Simulation
                         BondDelta = 4,
                         SetFlag = "truck_parts_ordered",
                         OutcomeText = "Harlan stacks seasoned cedar in his pickup bed and promises salvage belts, hoses, and a head gasket on his June run. Getting the truck rolling feels real now."
+                    }
+                }
+            });
+
+            return list;
+        }
+    }
+
+    /// <summary>Authored Season III (High Summer, Days 46-70) chapters, story beats, and vignettes.</summary>
+    public static class SummerStoryCatalog
+    {
+        public static readonly ChapterDef Chapter5 = new ChapterDef
+        {
+            Act = 5,
+            StartDay = SeasonCalendar.SummerStartDay,
+            Title = "Season III: High Summer",
+            Subtitle = "Days 46-57  -  The Open Pass",
+            Body = "June bakes the mud ruts into pale dust and opens Ironwood Pass all the way to the valley floor. Wild strawberries rim the palisade, creek trout rise in the pools, and hikers begin passing the gate—yet high mountain summers run dry fast, and every afternoon glare reminds you how much work lies ahead before autumn."
+        };
+
+        public static readonly ChapterDef Chapter6 = new ChapterDef
+        {
+            Act = 6,
+            StartDay = 58,
+            Title = "Chapter 6: Dry Lightning",
+            Subtitle = "Days 58-70  -  Smoke on Ironwood Ridge",
+            Body = "Weeks without rain turn the upper pines brittle as kindling. When dry lightning walks the west ridge after dusk, an orange haze settles into the clearing. Between ash, heat, and the road back to town, this stretch will decide what Ironwood Camp becomes."
+        };
+
+        static readonly List<StoryBeatDef> Beats = BuildBeats();
+
+        static readonly string[] Vignettes =
+        {
+            "Cicadas hum steadily in the sun-warmed pines while heat shimmers off the split-cedar roofs.",
+            "Wild blackberries along the lower creek bend are already darkening under the July sun.",
+            "Dust hangs golden over the pass road long after a distant valley pickup grinds past the ridge.",
+            "Dragonflies dart over the clear gravel pools below the fishing weir all afternoon.",
+            "The bunkhouse shutters stay hooked wide open until twilight to catch the cool down-valley breeze.",
+            "Resin smells sharp and sweet in the timber yard; stacked birch seasons twice as fast in this heat.",
+            "Milo rinses his sunburned wrists in the rain barrel before carrying a bucket out to the bean rows.",
+            "A thin veil of woodsmoke from somewhere west of the pass turns the sunset deep copper.",
+            "Crickets take over the clearing the moment the sun drops behind the lookout tower.",
+            "The garden squash vines have spilled right over the cedar framing into the clover.",
+            "Dry pine needles crunch underfoot along the palisade—not a patch of spring mud left anywhere.",
+            "Even at ten o'clock, the mountain air holds the warmth of the afternoon sun."
+        };
+
+        public static IReadOnlyList<StoryBeatDef> AllBeats { get { return Beats; } }
+
+        public static StoryBeatDef BeatForDay(GameState state, int day)
+        {
+            StoryBeatDef fallback = null;
+            for (int i = 0; i < Beats.Count; i++)
+            {
+                StoryBeatDef beat = Beats[i];
+                if (beat.Day != day) continue;
+                if (!string.IsNullOrEmpty(beat.RequiresSurvivorName))
+                {
+                    if (state != null && beat.Matches(state)) return beat;
+                }
+                else if (fallback == null && (state == null || beat.Matches(state)))
+                {
+                    fallback = beat;
+                }
+            }
+            return fallback;
+        }
+
+        public static StoryBeatDef FindBeat(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            for (int i = 0; i < Beats.Count; i++)
+            {
+                if (Beats[i].Id == id) return Beats[i];
+            }
+            return null;
+        }
+
+        public static string QuietVignette(GameState state)
+        {
+            if (state == null) return "";
+            if (state.Day == SeasonCalendar.SummerStartDay)
+            {
+                return "June sun bakes the mud ruts dry; the pass road stands open and the timber yard smells of warm cedar.";
+            }
+            if (state.Day == SeasonCalendar.SummerEndDay)
+            {
+                return "The first yellow birch leaves drift across the clearing—summer is spent and autumn stands at the gate.";
+            }
+            int idx = Math.Abs(state.Seed * 23 + state.Day * 13) % Vignettes.Length;
+            return Vignettes[idx];
+        }
+
+        static List<StoryBeatDef> BuildBeats()
+        {
+            var list = new List<StoryBeatDef>();
+
+            // Day 46: Summer opening
+            list.Add(new StoryBeatDef
+            {
+                Id = "summer_road_opens",
+                Day = 46,
+                Act = 5,
+                Title = "June on Ironwood Pass",
+                Speaker = "David Mercer",
+                DefaultBody = "By nine in the morning the sun is already hot on the palisade posts. The winter snowbanks are gone even from the north eaves, the creek runs low and clear, and the pass road is dry all the way down to the highway. David leans on the gatepost and looks over the yard. 'We've got twenty-five days of long light. Where do we put our backs first?'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "summer_creek_traps",
+                        Label = "Work the creek pools & berry thickets",
+                        Hint = "+6 food, +4 morale, +3 bond",
+                        FoodDelta = 6,
+                        MoraleDelta = 4,
+                        BondDelta = 3,
+                        SetFlag = "summer_fished_early",
+                        OutcomeText = "Cold mountain water and bright sun make good work—by dusk the drying racks hold split trout and two pails of wild strawberries."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "summer_season_timber",
+                        Label = "Fell and stack dry summer timber",
+                        Hint = "+6 wood, +4 morale, +2 bond",
+                        WoodDelta = 6,
+                        MoraleDelta = 4,
+                        BondDelta = 2,
+                        SetFlag = "summer_timber_stacked",
+                        OutcomeText = "David drops two beetle-killed pines clear of the fence and stacks crisp, seasoned rounds that will build fast or burn clean next winter."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "summer_check_pickup",
+                        Label = "Haul tools down to inspect the pickup",
+                        Hint = "+3 wood, +3 food, +5 bond",
+                        WoodDelta = 3,
+                        FoodDelta = 3,
+                        BondDelta = 5,
+                        MoraleDelta = 5,
+                        SetFlag = "truck_inspected",
+                        OutcomeText = "David and Clara pull the cracked radiator hose and make a clean parts list. The engine block isn't cracked—with salvage belts and a gasket, she'll turn over."
+                    }
+                }
+            });
+
+            // Day 49: Thru-hikers at the gate
+            list.Add(new StoryBeatDef
+            {
+                Id = "summer_hikers",
+                Day = 49,
+                Act = 5,
+                Title = "Three Packs at the Gate",
+                Speaker = "Trail Hiker",
+                DefaultBody = "Three dusty ridge hikers pause outside the palisade around noon, canteens rattling empty. Their leader wipes sweat off his brow. 'Upper spring's already down to a trickle. We've got trail maps, spare medical tape, and dehydrated rations if you've got shade and cold water to spare.'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "hikers_water_supper",
+                        Label = "Fill their bottles & share porch shade",
+                        Hint = "+5 food, +5 bond, +5 morale",
+                        FoodDelta = 5,
+                        BondDelta = 5,
+                        MoraleDelta = 5,
+                        SetFlag = "hikers_welcomed",
+                        OutcomeText = "Clara cools their blisters and refills every canteen from the well. They leave a stack of sealed trail pouches and mark two hidden berry benches on David's map."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "hikers_trade_meds",
+                        Label = "Trade water for medical tape & gauze",
+                        Hint = "All +12 HP, +3 food, +3 morale",
+                        AllHealthDelta = 12,
+                        FoodDelta = 3,
+                        MoraleDelta = 3,
+                        BondDelta = 2,
+                        OutcomeText = "A brisk, fair trade at the gate. Clara restocks the infirmary tin with sterile pads and moleskin before the hikers shoulder their packs."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "hikers_point_valley",
+                        Label = "Point them to the lower county spring",
+                        Hint = "+2 wood, keep camp private",
+                        WoodDelta = 2,
+                        BondDelta = -1,
+                        OutcomeText = "You keep the gate shut and give them clear directions down to the creek ford. They nod, leave a spare length of paracord on the post, and move on."
+                    }
+                }
+            });
+
+            // Day 53: Mercer family beat - Milo's swimming hole
+            list.Add(new StoryBeatDef
+            {
+                Id = "summer_milo_creek",
+                Day = 53,
+                Act = 5,
+                Title = "The Swimming Hole",
+                Speaker = "Milo Mercer",
+                DefaultBody = "July heat presses heavy on the timber yard by two o'clock. Milo wipes sawdust off his forehead and tugs Clara's sleeve. 'The gravel pool below the bend is waist-deep and freezing cold. Can we take two hours off—just once—like a real summer?'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "family_swim_afternoon",
+                        Label = "Take the afternoon by the creek together",
+                        Hint = "All +10 HP, +6 bond, +7 morale",
+                        AllHealthDelta = 10,
+                        BondDelta = 6,
+                        MoraleDelta = 7,
+                        ChildMoraleDelta = 8,
+                        SetFlag = "summer_creek_day",
+                        OutcomeText = "No axes, no lists—just cold creek water, flat skipping stones, and Milo laughing loud enough to scatter the jays. Everyone sleeps deeply that night."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "teach_milo_trotline",
+                        Label = "Cool off while David teaches trotlines",
+                        Hint = "+5 food, +5 bond, Milo +5 morale",
+                        FoodDelta = 5,
+                        BondDelta = 5,
+                        MoraleDelta = 4,
+                        ChildMoraleDelta = 5,
+                        OutcomeText = "Milo splashes in the shallows while David shows him how to anchor a cedar trotline in the eddy. They haul back three fat brook trout for supper."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "stay_on_chores",
+                        Label = "Keep on chores while the light holds",
+                        Hint = "+4 wood, +3 food, Milo -5 morale",
+                        WoodDelta = 4,
+                        FoodDelta = 3,
+                        ChildMoraleDelta = -5,
+                        BondDelta = -2,
+                        OutcomeText = "The woodpile grows and the beans get weeded, though Milo drags his bucket in quiet disappointment all evening."
+                    }
+                }
+            });
+
+            // Day 58: Chapter 6 - Wildfire smoke over Pine Ridge
+            list.Add(new StoryBeatDef
+            {
+                Id = "summer_smoke_ridge",
+                Day = 58,
+                Act = 6,
+                Title = "Smoke Over Pine Ridge",
+                Speaker = "Clara Mercer",
+                DefaultBody = "Dry lightning cracked along the west crest before dawn. By mid-morning a copper plume rises two ridges over and fine gray ash drifts onto the porch rail. The wind is blowing parallel to Ironwood Pass—not straight at camp yet, but close enough to smell pitch burning.",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "cut_firebreak",
+                        Label = "Clear brush & soak the cabin roofs",
+                        Hint = "-2 wood, +5 bond, +5 morale, firebreak cut",
+                        RequireWood = 2,
+                        WoodDelta = -2,
+                        BondDelta = 5,
+                        MoraleDelta = 5,
+                        SetFlag = "firebreak_cut",
+                        OutcomeText = "Sweating through the haze, you rake dry needles back twenty feet from the palisade and haul bucket after bucket up to wet the cedar shakes."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "radio_forest_service",
+                        Label = "Climb the lookout to radio Forestry",
+                        Hint = "+5 bond, +4 morale, +3 food",
+                        BondDelta = 5,
+                        MoraleDelta = 4,
+                        FoodDelta = 3,
+                        SetFlag = "called_ranger_fire",
+                        OutcomeText = "From the tower, David gives the dispatcher a clean compass bearing on the smoke column. They promise a ridge crew by week's end and confirm the pass road stays open."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "pack_evac_crates",
+                        Label = "Pack go-bags & secure the larder",
+                        Hint = "+4 food, +2 wood, +2 morale",
+                        FoodDelta = 4,
+                        WoodDelta = 2,
+                        MoraleDelta = 2,
+                        OutcomeText = "Clara sorts dry rations, blankets, and the camp ledger into tight crates by the gate so if the wind shifts, nobody hesitates."
+                    }
+                }
+            });
+
+            // Day 61: Forest Service Hotshot Crew
+            list.Add(new StoryBeatDef
+            {
+                Id = "summer_forest_crew",
+                Day = 61,
+                Act = 6,
+                Title = "The Hotshot Crew",
+                Speaker = "Crew Boss",
+                DefaultBody = "Four soot-streaked Forest Service firefighters tramp down to the gate at dusk, Pulaskis slung over their shoulders. Their crew boss squints through the haze. 'Line's holding on the west saddle, but our water truck threw a belt down-valley. Got bunks and a hot pot for four tired backs? We've got chainsaws and spare fuel.'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "host_fire_crew",
+                        Label = "Feed them & open the spare bunkhouse",
+                        Hint = "-3 food, +9 wood, +6 bond, +6 morale",
+                        RequireFood = 3,
+                        FoodDelta = -3,
+                        WoodDelta = 9,
+                        BondDelta = 6,
+                        MoraleDelta = 6,
+                        SetFlag = "helped_fire_crew",
+                        OutcomeText = "Clara ladles out stew while they collapse on the bunks. Before hiking back up at dawn, they buck and stack a mountain of deadfall pine outside your fence in twenty minutes flat."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "share_water_coffee",
+                        Label = "Fill canteens & share coffee at the gate",
+                        Hint = "+4 wood, +4 morale, +3 bond",
+                        WoodDelta = 4,
+                        MoraleDelta = 4,
+                        BondDelta = 3,
+                        OutcomeText = "They don't stay the night, but hot coffee and cold well water earn a grateful salute—and two crewmen fell a leaning snag near your timber yard on their way out."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "trade_wood_mres",
+                        Label = "Trade stacked cordwood for MRE cases",
+                        Hint = "-3 wood, +6 food, +3 morale",
+                        RequireWood = 3,
+                        WoodDelta = -3,
+                        FoodDelta = 6,
+                        MoraleDelta = 3,
+                        OutcomeText = "They need dry kindling for their spike camp and have more ration packs than water. Both sides walk away lighter where it counts."
+                    }
+                }
+            });
+
+            // Day 64: Turning the Key (Pickup Truck payoff)
+            list.Add(new StoryBeatDef
+            {
+                Id = "summer_truck_turn",
+                Day = 64,
+                Act = 6,
+                Title = "Turning the Key",
+                Speaker = "David Mercer",
+                DefaultBody = "After weeks of evening wrenching with Harlan's salvage gasket and belts, David wipes oil from his hands and drops the pickup's hood. Milo stands on the running board holding his breath. When David turns the ignition, the old six-cylinder coughs twice, catches, and settles into a steady, rattling idle.",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "truck_valley_run",
+                        Label = "Drive down-valley for bulk supplies",
+                        Hint = "+7 food, +5 morale, +5 bond",
+                        FoodDelta = 7,
+                        MoraleDelta = 5,
+                        BondDelta = 5,
+                        SetFlag = "truck_running",
+                        OutcomeText = "The first trip down Ironwood Pass feels unreal—clean gravel, a real hardware counter, and a pickup bed loaded with flour, salt, and canned tomatoes before dusk."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "truck_camp_rig",
+                        Label = "Keep it fueled at camp & haul ridge timber",
+                        Hint = "+7 wood, +4 morale, +5 bond",
+                        WoodDelta = 7,
+                        MoraleDelta = 4,
+                        BondDelta = 5,
+                        SetFlag = "truck_running",
+                        OutcomeText = "David uses the truck bed to haul seasoned windfall straight off the upper ridge, filling the woodyard in one afternoon with a working rig parked by the gate."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "truck_wire_cabin",
+                        Label = "Rig the spare alternator for cabin lamps",
+                        Hint = "+4 food, +6 morale, +5 warmth",
+                        FoodDelta = 4,
+                        MoraleDelta = 6,
+                        WarmthDelta = 5,
+                        BondDelta = 4,
+                        SetFlag = "truck_running",
+                        OutcomeText = "Along with a quick supply run, David rigs a clean 12-volt work lamp over Clara's table. Milo reads his schoolbook without squinting at smoke."
+                    }
+                }
+            });
+
+            // Day 67: August Cloudburst
+            list.Add(new StoryBeatDef
+            {
+                Id = "summer_thunderstorm",
+                Day = 67,
+                Act = 6,
+                Title = "August Cloudburst",
+                Speaker = "Clara Mercer",
+                DefaultBody = "Late afternoon turns bruised purple over the lookout tower. Thunder rolls across the pass and the sky breaks open in a cold, driving cloudburst that washes the wildfire ash straight out of the pines and turns the dry creek roaring white.",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "catch_rain_porch",
+                        Label = "Fill every barrel & breathe clean air",
+                        Hint = "All +12 HP, +6 morale, +5 bond",
+                        AllHealthDelta = 12,
+                        MoraleDelta = 6,
+                        BondDelta = 5,
+                        SetFlag = "rain_washed_smoke",
+                        OutcomeText = "Every tub and cistern brims with cold rain. You stand under the porch eave listening to the ridge fire die under the downpour, lungs clean for the first time in two weeks."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "save_garden_rows",
+                        Label = "Trench the garden against washout",
+                        Hint = "+6 food, +4 morale, +3 bond",
+                        FoodDelta = 6,
+                        MoraleDelta = 4,
+                        BondDelta = 3,
+                        OutcomeText = "Soaked to the knees, you divert the runoff around the squash and bean rows and harvest a bumper basket of rain-plumped turnips."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "haul_storm_pine",
+                        Label = "Drag in wind-felled pine once it clears",
+                        Hint = "+7 wood, +3 morale",
+                        WoodDelta = 7,
+                        MoraleDelta = 3,
+                        OutcomeText = "When the thunder rolls east, fresh-dropped cedar limbs line the fence road. You buck and stack them dry under the smokehouse overhang."
+                    }
+                }
+            });
+
+            // Day 70: Summer Finale - The Long Table
+            list.Add(new StoryBeatDef
+            {
+                Id = "summer_harvest_table",
+                Day = 70,
+                Act = 6,
+                Title = "The Long Table",
+                Speaker = "Clara Mercer",
+                DefaultBody = "Late August twilight settles cool and clear across Ironwood Camp. Yellow birch leaves drift onto the outdoor trestle table beside bowls of garden squash, smoked trout, and warm skillet bread. The road down-valley is open, the ridge is green again, and autumn frost is only weeks away. David looks around the table. 'How do we meet the fall?'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "autumn_plan_stay",
+                        Label = "Pack the smokehouse for a second winter",
+                        Hint = "+6 food, +5 bond, +5 morale",
+                        FoodDelta = 6,
+                        BondDelta = 5,
+                        MoraleDelta = 5,
+                        SetFlag = "autumn_plan_stay",
+                        OutcomeText = "No more scrambling like last November. You'll cure meat, cellar the squash, and meet the second winter as people who belong on this ridge."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "autumn_plan_build",
+                        Label = "Fortify the cabins & stock the workshop",
+                        Hint = "+6 wood, +5 bond, +5 morale",
+                        WoodDelta = 6,
+                        BondDelta = 5,
+                        MoraleDelta = 5,
+                        SetFlag = "autumn_plan_build",
+                        OutcomeText = "Timber, chinking, and dry rafters first. By the time the first snow falls, Ironwood Camp will stand like it was built for fifty years."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "autumn_plan_trade",
+                        Label = "Build an autumn trade pact with the valley",
+                        Hint = "+4 food, +4 wood, +6 bond, +5 morale",
+                        FoodDelta = 4,
+                        WoodDelta = 4,
+                        BondDelta = 6,
+                        MoraleDelta = 5,
+                        SetFlag = "autumn_plan_trade",
+                        OutcomeText = "Between Harlan's truck, the road crews, and your own running pickup, Ironwood Pass won't face the next snow alone."
                     }
                 }
             });

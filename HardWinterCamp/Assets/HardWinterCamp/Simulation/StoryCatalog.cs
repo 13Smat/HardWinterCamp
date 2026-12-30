@@ -1465,6 +1465,8 @@ namespace HardWinterCamp.Simulation
 
         public static int ActForDay(int day)
         {
+            if (day >= SummerStoryCatalog.Chapter6.StartDay) return 6;
+            if (day >= SeasonCalendar.SummerStartDay) return 5;
             if (day > Rules.WinterDays) return 4;
             if (day >= 14) return 3;
             if (day >= 7) return 2;
@@ -1473,6 +1475,8 @@ namespace HardWinterCamp.Simulation
 
         public static ChapterDef ChapterForAct(int act)
         {
+            if (act == SummerStoryCatalog.Chapter6.Act) return SummerStoryCatalog.Chapter6;
+            if (act == SummerStoryCatalog.Chapter5.Act) return SummerStoryCatalog.Chapter5;
             if (act == SpringStoryCatalog.Chapter4.Act) return SpringStoryCatalog.Chapter4;
             for (int i = 0; i < Chapters.Count; i++)
             {
@@ -1483,6 +1487,8 @@ namespace HardWinterCamp.Simulation
 
         public static ChapterDef ChapterStartingOnDay(int day)
         {
+            if (day == SummerStoryCatalog.Chapter6.StartDay) return SummerStoryCatalog.Chapter6;
+            if (day == SummerStoryCatalog.Chapter5.StartDay) return SummerStoryCatalog.Chapter5;
             if (day == SpringStoryCatalog.Chapter4.StartDay) return SpringStoryCatalog.Chapter4;
             for (int i = 0; i < Chapters.Count; i++)
             {
@@ -1504,6 +1510,10 @@ namespace HardWinterCamp.Simulation
 
         public static StoryBeatDef BeatForDay(GameState state, int day)
         {
+            if (day >= SeasonCalendar.SummerStartDay)
+            {
+                return SummerStoryCatalog.BeatForDay(state, day);
+            }
             if (day > Rules.WinterDays)
             {
                 return SpringStoryCatalog.BeatForDay(state, day);
@@ -1536,7 +1546,9 @@ namespace HardWinterCamp.Simulation
             {
                 if (Beats[i].Id == id) return Beats[i];
             }
-            return SpringStoryCatalog.FindBeat(id);
+            StoryBeatDef springBeat = SpringStoryCatalog.FindBeat(id);
+            if (springBeat != null) return springBeat;
+            return SummerStoryCatalog.FindBeat(id);
         }
 
         public static bool HasBeatOnDay(int day)
@@ -1740,6 +1752,10 @@ namespace HardWinterCamp.Simulation
             if (state.Day == Rules.WinterDays)
             {
                 return "At first light, everyone pauses by the woodpile to listen down-valley for the rumble of the county plow.";
+            }
+            if (state.Day >= SeasonCalendar.SummerStartDay)
+            {
+                return SummerStoryCatalog.QuietVignette(state);
             }
             if (state.Day > Rules.WinterDays)
             {

@@ -141,6 +141,54 @@ namespace HardWinterCamp.Simulation
             "Warm air drifted straight up from the valley this evening, carrying the scent of spruce resin."
         };
 
+        static readonly string[] SummerMiloOpeners =
+        {
+            "The porch boards were still warm under my bare feet after supper.",
+            "I counted twenty fireflies blinking near the bean rows before Dad called me inside.",
+            "We left both cabin windows propped open with cedar wedges to catch the breeze.",
+            "My shirt smells like creek water, pine needles, and sun-dried grass tonight.",
+            "Cicadas were buzzing so loud in the pines I could barely hear the kettle.",
+            "I rinsed dust off my boots in the rain barrel before writing in the notebook.",
+            "Wild blackberries stained my thumb purple all afternoon and Mom just laughed.",
+            "The sunset turned dark orange behind the lookout tower from the ridge smoke.",
+            "A dragonfly landed right on my fishing pole down by the weir today.",
+            "It didn't even get dark until almost nine o'clock tonight.",
+            "Crickets are chirping right under the cabin sill while I finish this page.",
+            "I drew the pickup truck in the margin with real road dust behind the tires."
+        };
+
+        static readonly string[] SummerDavidOpeners =
+        {
+            "Heat hung heavy over the timber yard until the sun finally cleared the west ridge.",
+            "Dry dust rises off the pass road every time a breeze sweeps past the gate.",
+            "I oiled the crosscut teeth on the porch step while the evening air cooled down.",
+            "Seasoned pine stacks fast in July when you don't have to fight two feet of drift.",
+            "We barely lit the stove tonight—just enough coals for the skillet and hot water.",
+            "The creek is running low over its gravel bars, clear as glass and ice-cold.",
+            "You can smell dry pitch and distant woodsmoke whenever the wind shifts west.",
+            "Long summer daylight lets us get twice the carpentry done before twilight.",
+            "I walked the palisade perimeter before dusk to clear dry needles away from the posts.",
+            "The valley road below the pass looks like a pale chalk ribbon in this light.",
+            "My shirt dried salt-white across the shoulders before noon, yet the work felt good.",
+            "Every board we square up in July is one less draft to fight when snow returns."
+        };
+
+        static readonly string[] SummerClaraOpeners =
+        {
+            "We ate supper out at the trestle table while the ridge stayed bright past eight.",
+            "Garden squash and wild berries have finally replaced the winter salt pork.",
+            "I hung wet cloths in the bunkhouse doorway so the evening breeze would cool the bunks.",
+            "Milo fell asleep on top of his quilt with the brass compass beside his pillow.",
+            "The smell of sun-warmed cedar and dry clover drifts straight through the open door.",
+            "Even when the ridge haze hangs copper at dusk, the camp feels steady and strong.",
+            "I checked the infirmary shelf by twilight—more bandages and clean water than we had all winter.",
+            "The sound of crickets and rushing creek gravel has replaced the howl of the pass wind.",
+            "We filled every water jug from the well before dark while the air was still sweet.",
+            "Watching Milo run barefoot across dry grass makes those frozen weeks feel a lifetime ago.",
+            "A thin drift of summer ash dusted the windowsill, reminding us not to take dry weather lightly.",
+            "Lantern light isn't needed until nine now; we talk on the porch until the stars come out."
+        };
+
         static readonly string[] MiloOpeners =
         {
             "Mom let me write in the camp notebook tonight.",
@@ -369,10 +417,12 @@ namespace HardWinterCamp.Simulation
             var sb = new StringBuilder();
             int pick = Math.Abs(state.Seed * 31 + ctx.Day * 17);
 
-            // 1. Opening line in author's distinct voice (Spring uses fresh seasonal openers)
-            string[] openers = ctx.Day > Rules.WinterDays
-                ? (author == "Milo" ? SpringMiloOpeners : (author == "David" ? SpringDavidOpeners : SpringClaraOpeners))
-                : (author == "Milo" ? MiloOpeners : (author == "David" ? DavidOpeners : ClaraOpeners));
+            // 1. Opening line in author's distinct voice (Spring & Summer use fresh seasonal openers)
+            string[] openers = ctx.Day >= SeasonCalendar.SummerStartDay
+                ? (author == "Milo" ? SummerMiloOpeners : (author == "David" ? SummerDavidOpeners : SummerClaraOpeners))
+                : (ctx.Day > Rules.WinterDays
+                    ? (author == "Milo" ? SpringMiloOpeners : (author == "David" ? SpringDavidOpeners : SpringClaraOpeners))
+                    : (author == "Milo" ? MiloOpeners : (author == "David" ? DavidOpeners : ClaraOpeners)));
             sb.Append(PickUnused(openers, pick, used));
 
             // 2. Main beat of the day (emotional & sensory, zero stat dumps)
@@ -827,6 +877,42 @@ namespace HardWinterCamp.Simulation
                     : new[] { "Twenty nights behind us. If the county plow broke through the switchbacks, we'll hear diesel at first light." };
                 return PickUnused(finalLines, pick, used);
             }
+            if (ctx.Day >= SeasonCalendar.SummerStartDay)
+            {
+                string[] summerLines =
+                {
+                    "Long June light makes the whole clearing feel twice as wide as it did under snow.",
+                    "Dry heat has its own stubborn weight, yet I'll trade a blizzard for shade and creek water any day.",
+                    "The garden rows along the south fence are finally paying back every blister from spring.",
+                    "Dust settles slow on the pass road at twilight while the pines cool down around us.",
+                    "Creek trout and wild berries make supper feel like a real mountain summer instead of survival rations.",
+                    "We keep the water barrels topped off before dusk—up on this ridge, dry weather turns fast.",
+                    "A copper tint along the west crest reminds us to watch the wind and keep brush clear of the fence.",
+                    "Everyone sleeps easier with the shutters hooked wide and crickets loud in the clover.",
+                    "The timber yard smells of warm resin and fresh cedar shavings stacked straight for autumn.",
+                    "Hikers and valley pickups mean Ironwood Pass isn't cut off from the world anymore.",
+                    "Milo's shoulders have browned in the July sun; he knows every bend of the creek by heart now.",
+                    "Even on the hottest afternoon, the gravel pools below the weir stay cold enough to numb your toes.",
+                    "Dry lightning on a far ridge is a quieter threat than frost, yet it keeps us sharp.",
+                    "Every jar we pack and every plank we season brings us closer to a real homestead.",
+                    "The smell of woodsmoke in summer means cooking fire—and a watchful eye on the ridge.",
+                    "We sat on the porch rail watching bats dip over the garden until the stars filled in.",
+                    "Cool mountain air drops off the peaks after nine, washing the afternoon glare right out of the cabins.",
+                    "With the road open below the gate, staying here feels like a decision we made with open eyes.",
+                    "Ash on the porch rail makes you grateful for a full cistern and neighbors who look out for one another.",
+                    "The workshop bench gets more use every week; good tools turn hard days into steady ones.",
+                    "Warm wind through the lookout slats sounds nothing like January's gale, and nobody misses the ice.",
+                    "Fresh turnips and skillet bread around the trestle table beat any tin we pried open in winter.",
+                    "A sudden summer shower cleans the dust off the cedar shakes and leaves the whole pass smelling green.",
+                    "Yellow leaves are already hinting at the edges of the birches—summer never stays long at this elevation.",
+                    "We talk about autumn without dread now; we have roofs, tools, and a yard that knows our boots.",
+                    "August twilight stretches quiet across the palisade while the camp settles in for the night.",
+                    "Whatever the second winter brings, it won't find us stranded in the dark like the first one did.",
+                    "Summer has tested our backs with heat and smoke, and Ironwood Camp is still standing strong."
+                };
+                return PickUnused(summerLines, pick + ctx.Day, used);
+            }
+
             if (ctx.Day > Rules.WinterDays)
             {
                 string[] springLines = author == "Milo"

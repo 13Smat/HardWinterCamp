@@ -184,7 +184,7 @@ namespace HardWinterCamp.Tests
             GameSim sim = GameSim.NewRun(2, 1);
             int guard = 0;
             var policy = new SensiblePolicy();
-            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 120)
+            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 240)
             {
                 guard++;
                 if (sim.State.Phase == DayPhase.Planning)
