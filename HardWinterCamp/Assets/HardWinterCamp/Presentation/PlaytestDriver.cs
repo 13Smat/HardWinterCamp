@@ -358,6 +358,20 @@ namespace HardWinterCamp.Presentation
                         throw new InvalidOperationException(string.IsNullOrEmpty(_game.StatusText) ? "Continue failed." : _game.StatusText);
                     }
                     return false;
+                case PlaytestVerb.ViewMode:
+                    _game.Set3DView(command.Argument1 == "3d");
+                    return false;
+                case PlaytestVerb.Camera:
+                    _game.SetCamera3D(command.Argument1);
+                    return false;
+                case PlaytestVerb.NightPreview:
+                    float nVal = -1f;
+                    if (!string.IsNullOrEmpty(command.Argument1) && command.Argument1.ToLowerInvariant() != "off")
+                    {
+                        float.TryParse(command.Argument1, NumberStyles.Float, CultureInfo.InvariantCulture, out nVal);
+                    }
+                    _game.SetNightPreview3D(nVal);
+                    return false;
                 case PlaytestVerb.Quit:
                     return true;
                 default:
@@ -454,6 +468,8 @@ namespace HardWinterCamp.Presentation
             Field(sb, "command", command, true);
             sb.Append("  \"ok\": ").Append(ok ? "true" : "false").Append(",\n");
             sb.Append("  \"frameMs\": ").Append((Time.smoothDeltaTime * 1000f).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("  \"fps\": ").Append(_game.Current3DFps.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(",\n");
+            sb.Append("  \"view3d\": ").Append(_game.Use3DView ? "true" : "false").Append(",\n");
             Field(sb, "error", error, true);
             Field(sb, "screen", _game.ScreenName, true);
             Field(sb, "status", _game.StatusText, true);

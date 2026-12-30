@@ -17,6 +17,8 @@ namespace HardWinterCamp.Presentation
 
         GameSim _sim;
         CampSceneView _scene;
+        Camp3DController _camp3D;
+        bool _use3DView = true;
         ColdOpenView _coldOpenView;
         CampAudioEngine _audio;
         int _coldOpenIndex;
@@ -67,6 +69,21 @@ namespace HardWinterCamp.Presentation
         void Update()
         {
             HandleDisplayKeys();
+            if (_camp3D != null)
+            {
+                bool show3D = _use3DView && _screen == ScreenId.Play && _sim != null;
+                if (_camp3D.IsActive3D != show3D)
+                {
+                    _camp3D.Set3DActive(show3D);
+                }
+                if (show3D)
+                {
+                    float dw, na;
+                    bool tr;
+                    ComputeCampNight(_sim.State, out dw, out na, out tr);
+                    _camp3D.SyncState(_sim.State, dw, na, _modalOpen, !_modalOpen && !_buildOpen && !_logOpen);
+                }
+            }
             if (!PlaytestLaunch.AutoEnabled)
             {
                 if (_screen == ScreenId.ColdOpen)
@@ -189,6 +206,9 @@ namespace HardWinterCamp.Presentation
             _audio = gameObject.GetComponent<CampAudioEngine>();
             if (_audio == null) _audio = gameObject.AddComponent<CampAudioEngine>();
             _audio.Initialize();
+            _camp3D = gameObject.GetComponent<Camp3DController>();
+            if (_camp3D == null) _camp3D = gameObject.AddComponent<Camp3DController>();
+            _camp3D.EnsureBuilt();
             ApplyStartupDisplay();
             if (!PlaytestLaunch.AutoEnabled)
             {
@@ -233,7 +253,10 @@ namespace HardWinterCamp.Presentation
             GUI.skin.label.fontSize = Fs(16);
             GUI.skin.button.fontSize = Fs(15);
             GUI.skin.box.fontSize = Fs(16);
-            DrawBackdrop();
+            if (!(_screen == ScreenId.Play && _use3DView && _camp3D != null && _camp3D.IsActive3D))
+            {
+                DrawBackdrop();
+            }
             if (_screen == ScreenId.Menu)
             {
                 DrawMenu();
@@ -259,7 +282,33 @@ namespace HardWinterCamp.Presentation
 
         internal bool SceneSettled
         {
-            get { return _scene == null || _scene.IsSettled; }
+            get
+            {
+                if (_use3DView && _camp3D != null && _camp3D.IsActive3D) return _camp3D.IsSettled;
+                return _scene == null || _scene.IsSettled;
+            }
+        }
+
+        internal bool Use3DView { get { return _use3DView; } }
+        internal float Current3DFps { get { return _camp3D != null ? _camp3D.CurrentFps : (Time.smoothDeltaTime > 0f ? 1f / Time.smoothDeltaTime : 0f); } }
+
+        internal void Set3DView(bool enabled)
+        {
+            _use3DView = enabled;
+            if (_camp3D != null)
+            {
+                _camp3D.Set3DActive(_use3DView && _screen == ScreenId.Play && _sim != null);
+            }
+        }
+
+        internal void SetCamera3D(string arg)
+        {
+            if (_camp3D != null) _camp3D.SetCameraPreset(arg);
+        }
+
+        internal void SetNightPreview3D(float amount)
+        {
+            if (_camp3D != null) _camp3D.SetNightOverride(amount);
         }
 
         internal string ScreenName
@@ -735,7 +784,7 @@ namespace HardWinterCamp.Presentation
         {
             DrawModalBackdrop();
             float w = 500f;
-            float h = 542f;
+            float h = 588f;
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
             DrawOpaquePanel(new Rect(x, y, w, h), "");
@@ -822,6 +871,20 @@ namespace HardWinterCamp.Presentation
                     _profile.ResetTips();
                     PersistProfile();
                 }
+            }
+
+            ry += 44f;
+            GUI.skin.label.fontSize = Fs(15);
+            DrawTinted(new Rect(x + 40f, ry + 4f, 140f, 26f), "Camp view", new Color(0.90f, 0.92f, 0.95f));
+            if (GUI.Button(new Rect(x + 188f, ry, tBtnW, 32f), "3D", _use3DView ? _selectedJob : GUI.skin.button))
+            {
+                PlayClick();
+                Set3DView(true);
+            }
+            if (GUI.Button(new Rect(x + 188f + tBtnW + 8f, ry, tBtnW, 32f), "2D", !_use3DView ? _selectedJob : GUI.skin.button))
+            {
+                PlayClick();
+                Set3DView(false);
             }
 
             GUI.skin.label.fontSize = prevSize;
@@ -933,7 +996,15 @@ namespace HardWinterCamp.Presentation
             float duskWarmth, nightAmount;
             bool transitioning;
             ComputeCampNight(state, out duskWarmth, out nightAmount, out transitioning);
-            _scene.Draw(state, _sceneX, _sceneY, _sceneScale, Time.unscaledTime, _hoverSurvivor, duskWarmth, nightAmount, transitioning);
+            if (_use3DView && _camp3D != null && _camp3D.IsActive3D)
+            {
+                int hover3D = _camp3D.DrawNameTagsAndPickHover(_pixel, _hoverSurvivor, _uiScale);
+                if (hover3D >= 0) _hoverSurvivor = hover3D;
+            }
+            else
+            {
+                _scene.Draw(state, _sceneX, _sceneY, _sceneScale, Time.unscaledTime, _hoverSurvivor, duskWarmth, nightAmount, transitioning);
+            }
 
             DrawBottomBar(state, modal, wasEnabled);
             GUI.enabled = wasEnabled;
