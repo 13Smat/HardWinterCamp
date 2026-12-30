@@ -1,5 +1,21 @@
 # What's New in Hard Winter Camp
 
+## Semi-Realistic 3D Characters, Humanoid Animations & Camp Props (`3d-camp` Branch, Dec 30, 2026)
+
+- **5 Custom 3D Humanoid Characters (MPFB2 / MakeHuman CC0):**
+  - Modeled **David Mercer**, **Clara Mercer**, **Milo Mercer** (child-proportioned), **Elias Vance**, and **Nora Hale** in Blender 4.2 + MPFB2 on a shared 52-bone Unity Humanoid skeleton (~16k–19.7k tris each) with URP Lit matte winter fabric, skin, and alpha-clipped double-sided hair materials.
+  - All 5 FBXs verified in Unity as valid Humanoid Avatars with automatic primitive fallback if any model fails to load.
+- **Humanoid Animator Controller & Speed-Matched Locomotion:**
+  - Added 9 looping Humanoid clips: `Anim_Walk` and `Anim_Run` retargeted from CMU Graphics Lab Mocap (`07_01` / `09_01`), plus keyframed `Anim_Idle`, `Anim_Chop`, `Anim_Forage`, `Anim_TendFire`, `Anim_Scout`, `Anim_Rest`, and `Anim_SickRest`.
+  - Built `HWC_SurvivorAnimator.controller` with a 1D `Locomotion` BlendTree driven by `Speed` (Idle/Walk/Run) and `WalkRate` matched to NavMesh ground speed (including Milo's shorter child stride and injured/cold slowdown) plus `Pose` work states.
+  - Attached held job props (felling axe on `RightHand`, forage basket on `LeftHand`) directly to Humanoid hand bones, with head-height-measured name tags.
+- **3D Camp Environment Upgrades:**
+  - Replaced stacked-cone pines and flat-panel tent with layered alpha-cutout `SpruceTree_A` / `SpruceTree_B` and pitched `MedicalTent` (ridge pole, guy ropes, red cross).
+  - Replaced oversized brown rock blobs with photo-scanned Poly Haven boulders using a new snow-dusted cool-grey `GraniteRock` material, grounded scale, and workstation clearance around the woodpile, forage edge, and lookout.
+- **Verification:** **267/267** unit tests passing, **0** C# build warnings, steady **~60 FPS** (16.66 ms/frame VSync) at both **1920x1080** and **2560x1440** in 3D view.
+
+---
+
 ## Real-Mouse UI Matrix, Scrollable Epilogue, Contextual Tips & Save Compatibility
 
 - **Real-Mouse UI & Hover-Leak Fixes (1280x720, 1920x1080, 2560x1440 + Large Text):**

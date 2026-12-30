@@ -1,6 +1,10 @@
 # Third-Party Asset Credits & Licenses
 
-All third-party 3D textures, HDRIs, and models in `HardWinterCamp/Assets/HardWinterCamp/Art3D/` are free and commercially usable under **CC0 1.0 Universal (Public Domain)** from [Poly Haven](https://polyhaven.com/).
+All third-party 3D textures, HDRIs, character base meshes/assets, and environment models in `HardWinterCamp/Assets/HardWinterCamp/Art3D/` are free and commercially usable under **CC0 1.0 Universal (Public Domain)** or permissive academic motion-capture terms as documented below.
+
+## Poly Haven Environment Textures, HDRI & Boulder (CC0 1.0)
+
+Source: [Poly Haven](https://polyhaven.com/)
 
 | Asset | Type | Author(s) | Source URL | License |
 |---|---|---|---|---|
@@ -11,8 +15,26 @@ All third-party 3D textures, HDRIs, and models in `HardWinterCamp/Assets/HardWin
 | Cliff Side (`cliff_side`, 1k) | PBR Texture (Diffuse, Normal, Roughness) | James Ray Cock, Jenelle van Heerden, Dario Barresi | https://polyhaven.com/a/cliff_side | CC0 1.0 |
 | Rough Linen (`rough_linen`, 1k) | PBR Texture (Diffuse, Normal, Roughness) | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen | CC0 1.0 |
 | Passendorf Snow (`passendorf_snow`, 1k) | HDRI Skybox & IBL | Grzegorz Wronkowski | https://polyhaven.com/a/passendorf_snow | CC0 1.0 |
-| Boulder 01 (`boulder_01`, 1k FBX) | 3D Rock Model + PBR Textures | Rico Cilliers | https://polyhaven.com/a/boulder_01 | CC0 1.0 |
+| Boulder 01 (`boulder_01`, 1k FBX + derived snow-dusted granite diffuse `granite_snow_diff_1k.png`) | 3D Rock Model + PBR Textures | Rico Cilliers | https://polyhaven.com/a/boulder_01 | CC0 1.0 |
 
-## Planned / Optional Mixamo Character & Animation Upgrade (Not Yet Downloaded)
+## MakeHuman / MPFB2 Character Models & Assets (CC0 1.0)
 
-Mixamo requires an Adobe sign-in (free for commercial use, not CC0). The 3D vertical slice currently uses an articulated humanoid rig with speed-matched procedural gait and work animations, wired so Mixamo FBX characters and clips can be dropped in later.
+Generated with Blender 4.2 + [MPFB2 (MakeHuman Plugin for Blender)](https://github.com/makehumancommunity/mpfb2) using the official MakeHuman CC0 system asset library (reproducible scripts in `tools/blender/`). Output meshes, rigs, and textures from MakeHuman / MPFB2 system assets are released under **CC0 1.0 Universal**.
+
+| Character | Base Mesh & Skin | Eyes & Eyebrows | Hair | Clothing & Footwear | Hats & Custom Winter Accessories |
+|---|---|---|---|---|---|
+| **David Mercer** | `middleage_caucasian_male.mhmat` | `eyes/low-poly/low-poly.mhclo` (`brown.mhmat`), `eyebrow002.mhclo` | `hair/short02/short02.mhclo` | `male_casualsuit05.mhclo`, `shoes03.mhclo` | `jujube_newsboy_cap.mhclo`, procedural beard & wool scarf |
+| **Clara Mercer** | `middleage_caucasian_female.mhmat` | `eyes/low-poly/low-poly.mhclo` (`bluegreen.mhmat`), `eyebrow005.mhclo` | `hair/bob02/bob02.mhclo` | `male_casualsuit05.mhclo`, `shoes02.mhclo` | Procedural hair bun & cream wool scarf |
+| **Milo Mercer** | `young_caucasian_male.mhmat` | `eyes/low-poly/low-poly.mhclo` (`brownlight.mhmat`), `eyebrow001.mhclo` | `hair/short01/short01.mhclo` | `male_casualsuit05.mhclo`, `shoes01.mhclo` | Procedural pom-pom beanie & scarf |
+| **Elias Vance** | `old_caucasian_male.mhmat` | `eyes/low-poly/low-poly.mhclo` (`grey.mhmat`), `eyebrow003.mhclo` | `hair/short04/short04.mhclo` | `male_casualsuit05.mhclo`, `shoes04.mhclo` | `fedora01.mhclo`, procedural silver beard & scarf |
+| **Nora Hale** | `young_caucasian_female.mhmat` | `eyes/low-poly/low-poly.mhclo` (`green.mhmat`), `eyebrow006.mhclo` | `hair/braid01/braid01.mhclo` | `male_casualsuit05.mhclo`, `shoes05.mhclo` | Procedural winter hood & scarf |
+
+## CMU Graphics Lab Motion Capture Database (Locomotion Clips)
+
+- **Clips used:** `Anim_Walk.fbx` (retargeted from CMU Mocap `07_01.bvh`) and `Anim_Run.fbx` (retargeted from CMU Mocap `09_01.bvh`).
+- **Required citation:** *"The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."*
+- **Keyframed clips (original, CC0 / project-owned):** `Anim_Idle`, `Anim_Chop`, `Anim_Forage`, `Anim_TendFire`, `Anim_Scout`, `Anim_Rest`, `Anim_SickRest` (generated via `tools/blender/generate_animations.py`).
+
+## Original 3D Camp Props (Project-Owned)
+
+- `SpruceTree_A.fbx`, `SpruceTree_B.fbx`, `spruce_bough_albedo.png`, `MedicalTent.fbx`, and `WinterRock.fbx` were generated in Blender via `tools/blender/generate_environment.py`.
