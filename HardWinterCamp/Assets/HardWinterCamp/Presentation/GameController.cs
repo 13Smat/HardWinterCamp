@@ -2717,10 +2717,15 @@ namespace HardWinterCamp.Presentation
 
             GUI.skin.label.alignment = TextAnchor.MiddleCenter;
             GUI.skin.label.fontSize = 13;
-            SpringEpilogueInfo springEp = state.ReachedSpringDemoEnd ? SpringStoryCatalog.BuildDemoEpilogue(state) : null;
-            string epEyebrow = (springEp != null
-                ? "EPILOGUE  •  END OF EARLY-SPRING DEMO"
-                : (state.Phase == DayPhase.Won ? "EPILOGUE  •  IRONWOOD PASS" : "EPILOGUE  •  WINTER'S END")) + (_lastRunNewEnding ? "  •  NEW ENDING UNLOCKED" : "");
+            bool fullYearWin = state.Phase == DayPhase.Won && state.Day >= SeasonCalendar.AutumnEndDay;
+            SpringEpilogueInfo springEp = fullYearWin
+                ? AutumnStoryCatalog.BuildCampaignEpilogue(state)
+                : (state.ReachedSpringDemoEnd ? SpringStoryCatalog.BuildDemoEpilogue(state) : null);
+            string epEyebrow = (fullYearWin
+                ? "EPILOGUE  •  A FULL YEAR ON IRONWOOD PASS"
+                : (springEp != null
+                    ? "EPILOGUE  •  END OF EARLY-SPRING DEMO"
+                    : (state.Phase == DayPhase.Won ? "EPILOGUE  •  IRONWOOD PASS" : "EPILOGUE  •  WINTER'S END"))) + (_lastRunNewEnding ? "  •  NEW ENDING UNLOCKED" : "");
             DrawTinted(new Rect(x + 32, y + 20, w - 64, 20), epEyebrow, accent);
 
             GUI.skin.label.fontStyle = FontStyle.Bold;
@@ -2734,11 +2739,13 @@ namespace HardWinterCamp.Presentation
             Fill(new Rect(x + w * 0.25f, y + 112, w * 0.50f, 1), new Color(1f, 1f, 1f, 0.16f));
 
             GUI.skin.label.alignment = TextAnchor.UpperLeft;
-            GUI.skin.label.fontSize = Fs(15);
-            string mainEpBody = springEp != null ? string.Join("\n\n", springEp.Paragraphs) : ending.Epilogue;
-            DrawTinted(new Rect(x + 40, y + 118, w - 80, 112), mainEpBody, new Color(0.92f, 0.93f, 0.95f));
+            GUI.skin.label.fontSize = Fs(14);
+            string mainEpBody = springEp != null
+                ? string.Join("\n\n", springEp.Paragraphs.Count > 2 ? new[] { springEp.Paragraphs[0], springEp.Paragraphs[1] } : springEp.Paragraphs.ToArray())
+                : ending.Epilogue;
+            DrawTinted(new Rect(x + 40, y + 118, w - 80, 134), mainEpBody, new Color(0.92f, 0.93f, 0.95f));
 
-            float cursorY = y + 232f;
+            float cursorY = y + 256f;
             if (arcs.Count > 0)
             {
                 Fill(new Rect(x + 40, cursorY, w - 80, 1), new Color(1f, 1f, 1f, 0.12f));

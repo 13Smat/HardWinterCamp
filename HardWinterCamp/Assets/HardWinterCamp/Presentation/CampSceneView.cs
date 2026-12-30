@@ -285,7 +285,11 @@ namespace HardWinterCamp.Presentation
                 RectAt(ox, oy, 194, 130, 28, 16, new Color(0.32f, 0.23f, 0.15f));
                 RectAt(ox, oy, 193, 129, 30, 1, new Color(0.56f, 0.40f, 0.24f));
                 RectAt(ox, oy, 193, 146, 30, 1, new Color(0.56f, 0.40f, 0.24f));
-                Color sprout = state.Season == Season.Winter ? new Color(0.52f, 0.56f, 0.50f) : new Color(0.36f, 0.74f, 0.30f);
+                Color sprout = state.Season == Season.Winter
+                    ? new Color(0.52f, 0.56f, 0.50f)
+                    : (state.Season == Season.Autumn
+                        ? (state.Day <= 85 ? new Color(0.88f, 0.56f, 0.18f) : new Color(0.64f, 0.68f, 0.72f))
+                        : new Color(0.36f, 0.74f, 0.30f));
                 for (int r = 0; r < 3; r++)
                 {
                     for (int c = 0; c < 5; c++)
@@ -337,6 +341,19 @@ namespace HardWinterCamp.Presentation
                 RectAt(ox, oy, 141, 127, 8, 1, new Color(0.30f, 0.32f, 0.36f));
                 RectAt(ox, oy, 141, 130, 8, 1, new Color(0.30f, 0.32f, 0.36f));
                 RectAt(ox, oy, 142, 125, 6, 2, new Color(0.28f, 0.58f, 0.78f));
+            }
+            if (state.HasBuilding(BuildingId.RootCellar))
+            {
+                // Timber-cribbed hillside root cellar & larder mound beside the smokehouse
+                Color mound = state.Day >= 86 ? new Color(0.46f, 0.44f, 0.38f) : new Color(0.44f, 0.36f, 0.24f);
+                RectAt(ox, oy, 211, 109, 22, 11, mound);
+                RectAt(ox, oy, 213, 107, 18, 3, state.Day >= 86 ? new Color(0.76f, 0.80f, 0.86f) : new Color(0.56f, 0.46f, 0.26f));
+                // Cedar frame & slanted bulkhead door
+                RectAt(ox, oy, 215, 112, 14, 9, new Color(0.34f, 0.23f, 0.14f));
+                RectAt(ox, oy, 217, 113, 10, 7, new Color(0.52f, 0.37f, 0.22f));
+                RectAt(ox, oy, 221, 113, 1, 7, new Color(0.30f, 0.20f, 0.12f)); // plank seam
+                RectAt(ox, oy, 224, 116, 2, 1, new Color(0.76f, 0.78f, 0.82f)); // iron latch
+                RectAt(ox, oy, 215, 120, 14, 2, new Color(0.52f, 0.54f, 0.56f)); // stone threshold
             }
             BuildingDef active = BuildingCatalog.ActiveProject(state);
             if (active != null)
@@ -880,11 +897,12 @@ namespace HardWinterCamp.Presentation
                     }
                     else
                     {
-                        // Stage 5: Late Autumn / First Frost — dry ochre grass with pale frost speckles
+                        // Stage 5: Late Autumn / First Frost — dry ochre grass with organic pale rime frost
+                        int fh = ((x * 374761393 + y * 668265263) ^ ((x + 17) * (y + 31))) & 63;
                         c = new Color(0.44f, 0.41f, 0.30f);
-                        if (h < 8) c = new Color(0.74f, 0.79f, 0.85f); // morning rime frost
-                        else if (h == 12 || h == 29) c = new Color(0.36f, 0.34f, 0.25f);
-                        else if (h == 44 && y > 38) c = new Color(0.64f, 0.34f, 0.20f);
+                        if (fh < 5) c = new Color(0.72f, 0.77f, 0.84f); // scattered morning rime frost
+                        else if (fh == 12 || fh == 29) c = new Color(0.36f, 0.34f, 0.25f);
+                        else if (fh == 44 && y > 38) c = new Color(0.64f, 0.34f, 0.20f);
                     }
                     Set(x, y, c);
                 }
@@ -931,7 +949,7 @@ namespace HardWinterCamp.Presentation
             Cabin(206, 150, new Color(0.46f, 0.30f, 0.19f), stage);
             Smokehouse(236, 118);
             SickTent(140, 156);
-            Lookout(150, 8);
+            Lookout(150, 8, stage);
             Palisade();
 
             _ground.Apply();
@@ -1242,7 +1260,7 @@ namespace HardWinterCamp.Presentation
             FillG(x + 17, y + 4, 6, 2, new Color(0.78f, 0.20f, 0.18f));
         }
 
-        void Lookout(int x, int y)
+        void Lookout(int x, int y, int stage)
         {
             Color wood = new Color(0.40f, 0.27f, 0.16f);
             FillG(x + 2, y + 10, 2, 22, wood);
@@ -1253,7 +1271,10 @@ namespace HardWinterCamp.Presentation
             FillG(x + 1, y + 4, 2, 4, wood);
             FillG(x + 17, y + 4, 2, 4, wood);
             for (int r = 0; r < 4; r++) FillG(x - 2 + r * 2, y + r, 24 - r * 4, 1, new Color(0.32f, 0.22f, 0.16f));
-            FillG(x - 2, y, 24, 1, new Color(0.90f, 0.93f, 0.97f));
+            if (stage == 0 || stage == 5)
+            {
+                FillG(x - 2, y, 24, 1, new Color(0.90f, 0.93f, 0.97f));
+            }
         }
 
         void Palisade()
