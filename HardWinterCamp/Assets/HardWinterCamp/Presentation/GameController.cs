@@ -839,6 +839,8 @@ namespace HardWinterCamp.Presentation
         bool _craftTab;
         Vector2 _buildScroll;
         Vector2 _craftScroll;
+        Vector2 _epilogueScroll;
+        string _epilogueScrollKey = "";
         DifficultyMode _selectedDifficulty = DifficultyMode.Ironwood;
         bool _showChoiceEffects;
         bool _confirmRestart;
@@ -2933,11 +2935,17 @@ namespace HardWinterCamp.Presentation
             EndingDef ending = StoryCatalog.FindEnding(eid);
             List<string> arcs = StoryCatalog.CharacterArcEpilogues(state);
             List<string> choices = StoryCatalog.ChoicesThatMattered(state);
+            string epKey = "ending_" + eid + "_" + state.Day + "_" + state.Phase;
+            if (_epilogueScrollKey != epKey)
+            {
+                _epilogueScrollKey = epKey;
+                _epilogueScroll = Vector2.zero;
+            }
             float alpha = ModalAlpha("ending_" + eid);
             Color accent = EndingAccent(eid);
 
-            float w = Mathf.Min(_vw - 60f, 760f);
-            float h = Mathf.Min(_vh - 32f, arcs.Count > 0 ? 616f : 540f);
+            float w = Mathf.Min(_vw - 60f, 780f);
+            float h = Mathf.Min(_vh - 32f, 640f);
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
 
@@ -2951,6 +2959,8 @@ namespace HardWinterCamp.Presentation
             int prevSize = GUI.skin.label.fontSize;
             TextAnchor prevAlign = GUI.skin.label.alignment;
             FontStyle prevStyle = GUI.skin.label.fontStyle;
+            bool prevWrap = GUI.skin.label.wordWrap;
+            GUI.skin.label.wordWrap = true;
 
             GUI.skin.label.alignment = TextAnchor.MiddleCenter;
             GUI.skin.label.fontSize = 13;
@@ -2977,43 +2987,103 @@ namespace HardWinterCamp.Presentation
 
             Fill(new Rect(x + w * 0.25f, y + 112, w * 0.50f, 1), new Color(1f, 1f, 1f, 0.16f));
 
+            // Scrollable epilogue body: all paragraphs (including seasonal expedition recaps), character arcs, and key choices.
             GUI.skin.label.alignment = TextAnchor.UpperLeft;
-            GUI.skin.label.fontSize = Fs(14);
-            string mainEpBody = springEp != null
-                ? string.Join("\n\n", springEp.Paragraphs.Count > 2 ? new[] { springEp.Paragraphs[0], springEp.Paragraphs[1] } : springEp.Paragraphs.ToArray())
-                : StoryCatalog.DescribeEndingEpilogue(state, eid);
-            DrawTinted(new Rect(x + 40, y + 118, w - 80, 134), mainEpBody, new Color(0.92f, 0.93f, 0.95f));
+            float scrollTop = y + 120f;
+            float scrollBottom = y + h - 104f;
+            float viewH = Mathf.Max(140f, scrollBottom - scrollTop);
+            float viewX = x + 36f;
+            float viewW = w - 72f;
+            float contentW = viewW - 22f;
 
-            float cursorY = y + 256f;
+            string fullEpBody = springEp != null
+                ? CampUiLayout.JoinEpilogueParagraphs(springEp.Paragraphs)
+                : StoryCatalog.DescribeEndingEpilogue(state, eid);
+
+            GUI.skin.label.fontSize = Fs(14);
+            float bodyH = Mathf.Max(48f, GUI.skin.label.CalcHeight(new GUIContent(fullEpBody), contentW) + 6f);
+
+            float[] arcHeights = new float[arcs.Count];
+            float arcsSectionH = 0f;
             if (arcs.Count > 0)
             {
-                Fill(new Rect(x + 40, cursorY, w - 80, 1), new Color(1f, 1f, 1f, 0.12f));
-                cursorY += 8f;
-                GUI.skin.label.fontSize = 12;
-                DrawTinted(new Rect(x + 40, cursorY, w - 80, 18), "THE MERCERS AFTERWARD", accent);
-                cursorY += 20f;
-                GUI.skin.label.fontSize = Fs(14);
-                float arcRowH = _textSize == TextSizeMode.Large ? 48f : 42f;
+                arcsSectionH += 36f;
                 for (int i = 0; i < arcs.Count; i++)
                 {
-                    DrawTinted(new Rect(x + 42, cursorY, w - 84, arcRowH), arcs[i], new Color(0.89f, 0.91f, 0.94f));
-                    cursorY += arcRowH + 2f;
+                    arcHeights[i] = Mathf.Max(26f, GUI.skin.label.CalcHeight(new GUIContent(arcs[i]), contentW - 6f) + 6f);
+                    arcsSectionH += arcHeights[i] + 4f;
                 }
-                cursorY += 4f;
+                arcsSectionH += 6f;
             }
 
-            Fill(new Rect(x + 40, cursorY, w - 80, 1), new Color(1f, 1f, 1f, 0.12f));
-            cursorY += 8f;
-            GUI.skin.label.fontSize = 12;
-            DrawTinted(new Rect(x + 40, cursorY, w - 80, 18), "CHOICES THAT MATTERED", accent);
-            cursorY += 20f;
-
-            GUI.skin.label.fontSize = 13;
-            int maxChoices = arcs.Count > 0 ? 3 : 4;
-            int shown = Math.Min(maxChoices, choices.Count);
-            for (int i = 0; i < shown; i++)
+            GUI.skin.label.fontSize = Fs(13);
+            float[] choiceHeights = new float[choices.Count];
+            float choicesSectionH = 0f;
+            if (choices.Count > 0)
             {
-                DrawTinted(new Rect(x + 44, cursorY + i * 24, w - 88, 22), "•  " + choices[i], new Color(0.82f, 0.86f, 0.90f));
+                choicesSectionH += 34f;
+                for (int i = 0; i < choices.Count; i++)
+                {
+                    choiceHeights[i] = Mathf.Max(22f, GUI.skin.label.CalcHeight(new GUIContent("•  " + choices[i]), contentW - 10f) + 4f);
+                    choicesSectionH += choiceHeights[i] + 2f;
+                }
+                choicesSectionH += 8f;
+            }
+
+            float totalContentH = bodyH + 12f + arcsSectionH + choicesSectionH + 8f;
+            bool needsScroll = totalContentH > viewH + 1f;
+            float drawW = needsScroll ? contentW : viewW;
+
+            _epilogueScroll = GUI.BeginScrollView(
+                new Rect(viewX, scrollTop, viewW, viewH),
+                _epilogueScroll,
+                new Rect(0f, 0f, drawW, Mathf.Max(viewH, totalContentH))
+            );
+
+            float cy = 0f;
+            GUI.skin.label.fontSize = Fs(14);
+            DrawTinted(new Rect(0f, cy, drawW, bodyH), fullEpBody, new Color(0.92f, 0.93f, 0.95f));
+            cy += bodyH + 12f;
+
+            if (arcs.Count > 0)
+            {
+                Fill(new Rect(0f, cy, drawW, 1f), new Color(1f, 1f, 1f, 0.12f));
+                cy += 8f;
+                GUI.skin.label.fontSize = 12;
+                DrawTinted(new Rect(0f, cy, drawW, 18f), "THE MERCERS AFTERWARD", accent);
+                cy += 22f;
+                GUI.skin.label.fontSize = Fs(14);
+                for (int i = 0; i < arcs.Count; i++)
+                {
+                    DrawTinted(new Rect(4f, cy, drawW - 6f, arcHeights[i]), arcs[i], new Color(0.89f, 0.91f, 0.94f));
+                    cy += arcHeights[i] + 4f;
+                }
+                cy += 6f;
+            }
+
+            if (choices.Count > 0)
+            {
+                Fill(new Rect(0f, cy, drawW, 1f), new Color(1f, 1f, 1f, 0.12f));
+                cy += 8f;
+                GUI.skin.label.fontSize = 12;
+                DrawTinted(new Rect(0f, cy, drawW, 18f), "CHOICES THAT MATTERED", accent);
+                cy += 22f;
+                GUI.skin.label.fontSize = Fs(13);
+                for (int i = 0; i < choices.Count; i++)
+                {
+                    DrawTinted(new Rect(6f, cy, drawW - 10f, choiceHeights[i]), "•  " + choices[i], new Color(0.82f, 0.86f, 0.90f));
+                    cy += choiceHeights[i] + 2f;
+                }
+            }
+
+            GUI.EndScrollView();
+
+            if (needsScroll && _epilogueScroll.y < totalContentH - viewH - 6f)
+            {
+                GUI.skin.label.alignment = TextAnchor.MiddleRight;
+                GUI.skin.label.fontSize = 12;
+                DrawTinted(new Rect(viewX, scrollBottom + 2f, viewW, 16f), "Scroll for more ↓", new Color(0.65f, 0.72f, 0.80f));
+                GUI.skin.label.alignment = TextAnchor.UpperLeft;
             }
 
             GUI.skin.label.fontSize = 13;
@@ -3021,14 +3091,15 @@ namespace HardWinterCamp.Presentation
                            "   •   Alive: " + state.LivingCount() + "/" + state.Survivors.Count +
                            "   •   Bond: " + state.FamilyBond +
                            "   •   Food " + state.Food + "  Wood " + state.Wood + "  Warmth " + state.Warmth;
-            DrawTinted(new Rect(x + 40, y + h - 96, w - 80, 24), stats, new Color(0.70f, 0.77f, 0.85f));
+            DrawTinted(new Rect(x + 40, y + h - 94, w - 80, 24), stats, new Color(0.70f, 0.77f, 0.85f));
+            GUI.skin.label.wordWrap = prevWrap;
             GUI.skin.label.fontSize = prevSize;
             GUI.skin.label.alignment = prevAlign;
 
             EnsureSelectedStyle();
             if (state.Phase == DayPhase.Lost && _sim != null && _sim.CanReloadDayStart())
             {
-                if (GUI.Button(new Rect(x + w * 0.5f - 220f, y + h - 66, 210f, 44f), "Reload Day " + state.Day, _selectedJob))
+                if (GUI.Button(new Rect(x + w * 0.5f - 220f, y + h - 64, 210f, 44f), "Reload Day " + state.Day, _selectedJob))
                 {
                     PlayClick();
                     if (_sim.ReloadDayStart())
@@ -3038,11 +3109,11 @@ namespace HardWinterCamp.Presentation
                     }
                 }
             }
-            else if (GUI.Button(new Rect(x + w * 0.5f - 210f, y + h - 66, 200f, 44f), "Play again", _selectedJob))
+            else if (GUI.Button(new Rect(x + w * 0.5f - 210f, y + h - 64, 200f, 44f), "Play again", _selectedJob))
             {
                 StartNewRun();
             }
-            if (GUI.Button(new Rect(x + w * 0.5f + 16f, y + h - 64, 190f, 40f), "Menu"))
+            if (GUI.Button(new Rect(x + w * 0.5f + 16f, y + h - 62, 190f, 40f), "Menu"))
             {
                 ReturnToMenu();
             }

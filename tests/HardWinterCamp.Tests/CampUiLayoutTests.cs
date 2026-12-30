@@ -410,5 +410,25 @@ namespace HardWinterCamp.Tests
             Assert.False(CampUiLayout.BottomBarInteractive(true));
             Assert.True(CampUiLayout.BottomBarInteractive(false));
         }
+
+        [Fact]
+        public void Epilogue_paragraph_joiner_preserves_all_campaign_paragraphs_including_expedition_recap()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.JumpToDayForPlaytest(95);
+            sim.State.StoryFlags.Add("autumn_stayed_ironwood");
+            sim.State.StoryFlags.Add("exp_spring_orchard_cellar");
+            sim.State.StoryFlags.Add("exp_summer_lookout_log");
+            sim.State.StoryFlags.Add("exp_autumn_elk_cache");
+
+            SpringEpilogueInfo ep = AutumnStoryCatalog.BuildCampaignEpilogue(sim.State);
+            Assert.True(ep.Paragraphs.Count >= 3, "Expected campaign epilogue with expeditions to have 3+ paragraphs.");
+
+            string joined = CampUiLayout.JoinEpilogueParagraphs(ep.Paragraphs);
+            for (int i = 0; i < ep.Paragraphs.Count; i++)
+            {
+                Assert.Contains(ep.Paragraphs[i].Trim(), joined);
+            }
+        }
     }
 }

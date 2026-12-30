@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace HardWinterCamp.Simulation
 {
@@ -402,6 +403,21 @@ namespace HardWinterCamp.Simulation
         public static bool BottomBarInteractive(bool modal)
         {
             return !modal;
+        }
+
+        /// <summary>Joins every non-empty epilogue paragraph without truncating later recap lines.</summary>
+        public static string JoinEpilogueParagraphs(IReadOnlyList<string> paragraphs)
+        {
+            if (paragraphs == null || paragraphs.Count == 0) return "";
+            var parts = new List<string>(paragraphs.Count);
+            for (int i = 0; i < paragraphs.Count; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(paragraphs[i]))
+                {
+                    parts.Add(paragraphs[i].Trim());
+                }
+            }
+            return string.Join("\n\n", parts.ToArray());
         }
 
         public static bool IsStaleLogLine(string line, int currentDay)
