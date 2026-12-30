@@ -74,6 +74,7 @@ namespace HardWinterCamp.Simulation
         public const int CampaignEndDay = SeasonCalendar.PlayableCampaignEndDay;
         public const int SpringFoodForageBonus = 1;
         public const int SummerFoodForageBonus = 2;
+        public const int AutumnFoodForageBonus = 1;
         public const int StartFood = 11;
         public const int StartWood = 10;
         public const int StartWarmth = 60;
@@ -103,6 +104,16 @@ namespace HardWinterCamp.Simulation
         /// <summary>Base hearth wood rises in Act 2; heating both cabins for 4+ survivors takes +1 wood/night.</summary>
         public static int NightWoodNeedFor(int day, int livingCount)
         {
+            if (day >= 86)
+            {
+                // Late Autumn / First Frost: stoves draw steady wood again.
+                return livingCount >= 5 ? 3 : 2;
+            }
+            if (day >= SeasonCalendar.AutumnStartDay)
+            {
+                // Early Autumn: crisp evenings, modest stove draw.
+                return livingCount >= 5 ? 2 : 1;
+            }
             if (day >= SeasonCalendar.SummerStartDay)
             {
                 // High summer: just cooking and an evening watch fire.
@@ -123,6 +134,8 @@ namespace HardWinterCamp.Simulation
 
         public static int FedWarmthLossForDay(int day)
         {
+            if (day >= 86) return 9;
+            if (day >= SeasonCalendar.AutumnStartDay) return 5;
             if (day >= SeasonCalendar.SummerStartDay) return 2;
             if (day >= 28) return 4;
             if (day > WinterDays) return 6;

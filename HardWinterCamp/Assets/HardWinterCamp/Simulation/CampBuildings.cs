@@ -12,7 +12,8 @@ namespace HardWinterCamp.Simulation
         Workshop = 4,
         GardenPlot = 5,
         FishingWeir = 6,
-        ShadeCanopy = 7
+        ShadeCanopy = 7,
+        RootCellar = 8
     }
 
     public sealed class BuildingDef
@@ -25,6 +26,7 @@ namespace HardWinterCamp.Simulation
         public int LaborDays;
         public bool SpringOnly;
         public bool SummerOnly;
+        public bool AutumnOnly;
         public string EffectSummary;
         public float MapX;
         public float MapY;
@@ -152,6 +154,21 @@ namespace HardWinterCamp.Simulation
                 EffectSummary = "Halves Summer heat stress & +1 morale/night",
                 MapX = 144f,
                 MapY = 134f
+            },
+            new BuildingDef
+            {
+                Id = BuildingId.RootCellar,
+                Key = "cellar",
+                Name = "Root Cellar & Larder",
+                WoodCost = 6,
+                FoodCost = 0,
+                LaborDays = 2,
+                SpringOnly = false,
+                SummerOnly = false,
+                AutumnOnly = true,
+                EffectSummary = "+2 preserved food/day & steadier warmth in Autumn",
+                MapX = 222f,
+                MapY = 114f
             }
         };
 
@@ -215,6 +232,7 @@ namespace HardWinterCamp.Simulation
             if (state.ActiveBuildId >= 0) { reason = "Finish current project first."; return false; }
             if (def.SpringOnly && state.Season == Season.Winter) { reason = "Requires Spring thaw."; return false; }
             if (def.SummerOnly && state.Season != Season.Summer && state.Season != Season.Autumn) { reason = "Available in Summer."; return false; }
+            if (def.AutumnOnly && state.Season != Season.Autumn) { reason = "Available in Autumn."; return false; }
             if (state.Wood < def.WoodCost) { reason = "Needs " + def.WoodCost + " wood."; return false; }
             if (state.Food < def.FoodCost) { reason = "Needs " + def.FoodCost + " food."; return false; }
             return true;
@@ -234,9 +252,21 @@ namespace HardWinterCamp.Simulation
             }
             if (IsBuilt(state, BuildingId.GardenPlot) && state.Season != Season.Winter)
             {
-                food += 2 + (IsBuilt(state, BuildingId.WellAndBarrel) ? 1 : 0);
+                if (state.Season == Season.Autumn)
+                {
+                    // Rich autumn harvest through Day 85; tapers to 1 after first frost (Day 86+).
+                    food += state.Day <= 85 ? (3 + (IsBuilt(state, BuildingId.WellAndBarrel) ? 1 : 0)) : 1;
+                }
+                else
+                {
+                    food += 2 + (IsBuilt(state, BuildingId.WellAndBarrel) ? 1 : 0);
+                }
             }
             if (IsBuilt(state, BuildingId.FishingWeir) && (state.Season == Season.Spring || state.Season == Season.Summer))
+            {
+                food += 2;
+            }
+            if (IsBuilt(state, BuildingId.RootCellar) && state.Season == Season.Autumn)
             {
                 food += 2;
             }

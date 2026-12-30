@@ -48,7 +48,7 @@ if (args.Length >= 2 && args[0] == "--trace")
 }
 bool campaign = args.Length > 0 && args[0] == "--campaign";
 if (campaign) seeds = args.Length > 1 ? int.Parse(args[1]) : 200;
-Console.WriteLine(campaign ? "=== CAMPAIGN (Winter + Spring + Summer, Days 1-70) ===" : "=== WINTER (Days 1-20) ===");
+Console.WriteLine(campaign ? "=== CAMPAIGN (Winter + Spring + Summer + Autumn, Days 1-95) ===" : "=== WINTER (Days 1-20) ===");
 Run("sensible", new SensiblePolicy(), seeds, !campaign);
 Run("family", new FamilyFirstPolicy(), seeds, !campaign);
 Run("hardliner", new HardlinerPolicy(), seeds, !campaign);

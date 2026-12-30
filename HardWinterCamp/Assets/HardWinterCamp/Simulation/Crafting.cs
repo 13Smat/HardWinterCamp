@@ -11,7 +11,9 @@ namespace HardWinterCamp.Simulation
         Medicine = 3,
         WarmClothing = 4,
         FishingLine = 5,
-        SunHatAndCanteen = 6
+        SunHatAndCanteen = 6,
+        SaltAndSmokeCuring = 7,
+        HuntingBow = 8
     }
 
     public sealed class CraftRecipeDef
@@ -107,6 +109,28 @@ namespace HardWinterCamp.Simulation
                 IsConsumable = false,
                 ConsumableYield = 0,
                 EffectSummary = "Halves Summer heat gain & lowers storm injury risk"
+            },
+            new CraftRecipeDef
+            {
+                Id = CraftItemId.SaltAndSmokeCuring,
+                Key = "curing",
+                Name = "Salt & Smoke Rack",
+                WoodCost = 4,
+                FoodCost = 2,
+                IsConsumable = false,
+                ConsumableYield = 0,
+                EffectSummary = "+1 food per forager in Autumn & preserves stores"
+            },
+            new CraftRecipeDef
+            {
+                Id = CraftItemId.HuntingBow,
+                Key = "bow",
+                Name = "Yew Hunting Bow",
+                WoodCost = 5,
+                FoodCost = 0,
+                IsConsumable = false,
+                ConsumableYield = 0,
+                EffectSummary = "+2 food when foraging or scouting in Autumn"
             }
         };
 

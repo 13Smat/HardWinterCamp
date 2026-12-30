@@ -94,7 +94,8 @@ namespace HardWinterCamp.Tests
 
             GameSim sim = GameSim.NewRun(5, 1);
             sim.JumpToSpringForPlaytest();
-            sim.State.Day = SeasonCalendar.SummerEndDay;
+            sim.State.Day = SeasonCalendar.AutumnEndDay;
+            sim.State.Season = Season.Autumn;
             sim.State.Food = 20;
             sim.State.Wood = 15;
             sim.State.Warmth = 75;
@@ -109,9 +110,11 @@ namespace HardWinterCamp.Tests
                     sim.ChooseEvent(sim.AvailableChoices()[0]);
             }
             Assert.Equal(DayPhase.Won, sim.State.Phase);
-            Assert.True(sim.State.ReachedSpringDemoEnd);
-            SpringEpilogueInfo ep = SpringStoryCatalog.BuildDemoEpilogue(sim.State);
-            Assert.Equal("Summer Held the Pass", ep.Title);
+            Assert.Equal(SeasonCalendar.AutumnEndDay, sim.State.Day);
+            Assert.False(sim.State.ReachedSpringDemoEnd);
+            Assert.NotEqual(EndingId.None, sim.State.Ending);
+            SpringEpilogueInfo ep = AutumnStoryCatalog.BuildCampaignEpilogue(sim.State);
+            Assert.False(string.IsNullOrWhiteSpace(ep.Title));
             Assert.NotEmpty(ep.Paragraphs);
         }
 
@@ -318,6 +321,63 @@ namespace HardWinterCamp.Tests
             int springLoss = 100 - springSim.State.Survivors[0].Health;
 
             Assert.True(springLoss < winterLoss, "Spring damp chill (" + springLoss + ") should be gentler than deep winter freeze (" + winterLoss + ").");
+        }
+
+        [Fact]
+        public void Autumn_season_days_71_to_95_have_chapters_and_eight_grounded_story_beats()
+        {
+            Assert.Equal(Season.Autumn, SeasonCalendar.SeasonForDay(71));
+            Assert.Equal(Season.Autumn, SeasonCalendar.SeasonForDay(95));
+            Assert.Equal(7, StoryCatalog.ActForDay(71));
+            Assert.Equal(8, StoryCatalog.ActForDay(86));
+            Assert.Equal("Chapter 7: The Turning Leaves", StoryCatalog.ChapterStartingOnDay(71).Title);
+            Assert.Equal("Chapter 8: First Frost", StoryCatalog.ChapterStartingOnDay(86).Title);
+
+            int[] expectedDays = { 73, 76, 79, 82, 86, 89, 92, 95 };
+            for (int i = 0; i < expectedDays.Length; i++)
+            {
+                StoryBeatDef beat = StoryCatalog.BeatForDay(expectedDays[i]);
+                Assert.NotNull(beat);
+                Assert.True(beat.Options.Count >= 2, "Beat on day " + expectedDays[i] + " needs at least 2 options.");
+                Assert.Equal(beat.Id, StoryCatalog.FindBeat(beat.Id).Id);
+            }
+        }
+
+        [Fact]
+        public void Autumn_garden_harvest_root_cellar_and_recipes_boost_autumn_food()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.JumpToDayForPlaytest(72);
+            sim.State.Buildings.Add(new BuildingProgress { Id = BuildingId.GardenPlot, DaysDone = 2, Built = true });
+            sim.State.Buildings.Add(new BuildingProgress { Id = BuildingId.RootCellar, DaysDone = 2, Built = true });
+            int earlyPassive = BuildingCatalog.PassiveDailyFood(sim.State);
+            Assert.True(earlyPassive >= 5, "Garden autumn harvest (3) + Root Cellar (2) should give >= 5 passive food.");
+
+            sim.State.Day = 88;
+            int lateFrostPassive = BuildingCatalog.PassiveDailyFood(sim.State);
+            Assert.Equal(3, lateFrostPassive); // Garden tapers to 1 + Root Cellar 2
+
+            sim.State.Buildings.Add(new BuildingProgress { Id = BuildingId.Workshop, DaysDone = 2, Built = true });
+            sim.State.Wood = 20;
+            sim.State.Food = 20;
+            sim.Craft(CraftItemId.SaltAndSmokeCuring);
+            sim.Craft(CraftItemId.HuntingBow);
+            Assert.True(sim.State.HasTool(CraftItemId.SaltAndSmokeCuring));
+            Assert.True(sim.State.HasTool(CraftItemId.HuntingBow));
+        }
+
+        [Fact]
+        public void Autumn_final_decision_shapes_campaign_epilogue_and_choices_that_mattered()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.JumpToDayForPlaytest(95);
+            sim.State.AddFlag("autumn_waystation_pact");
+            sim.State.Ending = EndingId.TheOpenDoor;
+            SpringEpilogueInfo ep = AutumnStoryCatalog.BuildCampaignEpilogue(sim.State);
+            Assert.Contains("Waystation", ep.Subtitle);
+            Assert.Contains(ep.Paragraphs, p => p.Contains("waystation"));
+            var choices = StoryCatalog.ChoicesThatMattered(sim.State);
+            Assert.Contains(choices, c => c.Contains("waystation"));
         }
     }
 }

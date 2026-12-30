@@ -34,9 +34,10 @@ namespace HardWinterCamp.Simulation
 
             int eaters = st.LivingCount();
             sim.SetRations(st.Food < eaters ? RationLevel.Short : RationLevel.Full);
-            bool isSpring = st.Season != Season.Winter;
-            bool needHeat = isSpring ? (st.Warmth < 36 && st.Wood >= 2) : (st.Warmth < 58 && st.Wood >= 3);
-            bool needWood = isSpring ? st.Wood < 3 : st.Wood < 6;
+            bool isMildSeason = st.Season == Season.Spring || st.Season == Season.Summer || (st.Season == Season.Autumn && st.Day < 86);
+            bool isSpring = isMildSeason;
+            bool needHeat = isMildSeason ? (st.Warmth < 36 && st.Wood >= 2) : (st.Season == Season.Autumn ? (st.Warmth < 48 && st.Wood >= 3) : (st.Warmth < 58 && st.Wood >= 3));
+            bool needWood = isMildSeason ? st.Wood < 3 : (st.Season == Season.Autumn ? st.Wood < 5 : st.Wood < 6);
             bool needFood = st.Food < eaters * 2 + 2;
 
             // Assign specialists first.
@@ -169,7 +170,9 @@ namespace HardWinterCamp.Simulation
                 "claim_caretaker", "patch_timber", "build_weir", "trade_wood_for_food", "bank_stove",
                 "plant_together", "clara_evening_lessons", "rig_creek_bridge", "open_waystation",
                 "summer_creek_traps", "hikers_water_supper", "teach_milo_trotline", "cut_firebreak",
-                "host_fire_crew", "truck_valley_run", "catch_rain_porch", "autumn_plan_stay"
+                "host_fire_crew", "truck_valley_run", "catch_rain_porch", "autumn_plan_stay",
+                "harvest_family_cellar", "elk_patient_stalk", "warden_file_caretaker", "orchard_haul_barrels",
+                "frost_bank_cabins", "harlan_winter_stores", "stock_harvest_supper", "split_waystation_pact"
             };
             for (int p = 0; p < preferred.Length; p++)
             {
@@ -263,7 +266,9 @@ namespace HardWinterCamp.Simulation
                 "keep_independent", "patch_timber", "fish_careful", "trade_wood_for_food", "bank_stove",
                 "plant_fast", "david_compass_craft", "haul_iron_and_blades", "quiet_homestead",
                 "summer_season_timber", "hikers_trade_meds", "stay_on_chores", "pack_evac_crates",
-                "trade_wood_mres", "truck_camp_rig", "haul_storm_pine", "autumn_plan_build"
+                "trade_wood_mres", "truck_camp_rig", "haul_storm_pine", "autumn_plan_build",
+                "harvest_smoke_preserve", "elk_small_game_snares", "warden_keep_private", "orchard_haul_barrels",
+                "frost_last_timber", "harlan_winter_stores", "stock_split_cord", "stay_ironwood_homestead"
             };
             for (int p = 0; p < preferred.Length; p++)
             {
@@ -295,7 +300,9 @@ namespace HardWinterCamp.Simulation
                 "ask_medicine", "milo_helps_roof", "build_weir", "share_coffee", "bank_stove",
                 "plant_together", "clara_evening_lessons", "rig_creek_bridge", "open_waystation",
                 "summer_check_pickup", "hikers_water_supper", "family_swim_afternoon", "radio_forest_service",
-                "host_fire_crew", "truck_valley_run", "catch_rain_porch", "autumn_plan_trade"
+                "host_fire_crew", "truck_valley_run", "catch_rain_porch", "autumn_plan_trade",
+                "harvest_family_cellar", "elk_creek_watch", "warden_valley_inquiry", "orchard_press_cider",
+                "frost_chimney_sweep", "harlan_milo_gear", "stock_milo_ledger", "convoy_to_valley"
             };
             for (int p = 0; p < preferred.Length; p++)
             {

@@ -43,7 +43,7 @@ namespace HardWinterCamp.Simulation
         public const int SummerEndDay = 70;
         public const int AutumnStartDay = 71;
         public const int AutumnEndDay = 95;
-        public const int PlayableCampaignEndDay = SummerEndDay;
+        public const int PlayableCampaignEndDay = AutumnEndDay;
 
         static readonly SeasonDef[] Defs =
         {
@@ -1223,6 +1223,530 @@ namespace HardWinterCamp.Simulation
                         MoraleDelta = 5,
                         SetFlag = "autumn_plan_trade",
                         OutcomeText = "Between Harlan's truck, the road crews, and your own running pickup, Ironwood Pass won't face the next snow alone."
+                    }
+                }
+            });
+
+            return list;
+        }
+    }
+
+    /// <summary>Authored Season IV (Autumn Harvest & First Frost, Days 71-95) chapters, story beats, vignettes, and real campaign epilogue.</summary>
+    public static class AutumnStoryCatalog
+    {
+        public static readonly ChapterDef Chapter7 = new ChapterDef
+        {
+            Act = 7,
+            StartDay = 71,
+            Title = "Chapter 7: The Turning Leaves",
+            Subtitle = "Harvest & Smoke",
+            Body = "September arrives crisp and clear on Ironwood Pass. Birch leaves turn gold along the creek, squash and root crops sit heavy in the garden beds, and every jar put up now is a winter night you won't have to fear."
+        };
+
+        public static readonly ChapterDef Chapter8 = new ChapterDef
+        {
+            Act = 8,
+            StartDay = 86,
+            Title = "Chapter 8: First Frost",
+            Subtitle = "Before the Pass Closes",
+            Body = "White rime coats the porch rail at dawn and early snow dusts the high granite. Ten days remain before the county locks the upper gate for winter—and you must decide whether Ironwood Camp is home for good, or a shelter you finally leave behind."
+        };
+
+        static readonly string[] Vignettes =
+        {
+            "Yellow larch needles drift down across the clearing like quiet sparks whenever the morning breeze shifts.",
+            "Apple-wood smoke curls from the smokehouse chimney, sweet and dry over the cooling yard.",
+            "A bull elk bugles once on the north bench at dawn, clear as a brass horn through the frost.",
+            "By five o'clock the ridge shadow reaches the porch step; the days are visibly drawing in.",
+            "Rows of cured trout and braided garlic hang under the cabin rafters, smelling of salt and pine.",
+            "Thin ice rims the rain barrel before sunrise, cracking clean when David dips the tin bucket.",
+            "Milo presses three crimson maple leaves inside the back cover of the camp ledger.",
+            "Canada geese beat south in a ragged wedge high above the lookout tower.",
+            "The woodpile now stands shoulder-high along the west palisade, split tight and bark-up against rain.",
+            "Breath hangs white in the doorway again at dusk—not cruel like January, just a steady reminder of what is coming."
+        };
+
+        public static readonly IReadOnlyList<StoryBeatDef> Beats = BuildBeats();
+
+        public static StoryBeatDef BeatForDay(GameState state, int day)
+        {
+            for (int i = 0; i < Beats.Count; i++)
+            {
+                if (Beats[i].Day == day && (state == null || Beats[i].Matches(state)))
+                    return Beats[i];
+            }
+            return null;
+        }
+
+        public static StoryBeatDef FindBeat(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            for (int i = 0; i < Beats.Count; i++)
+            {
+                if (Beats[i].Id == id) return Beats[i];
+            }
+            return null;
+        }
+
+        public static string QuietVignette(GameState state)
+        {
+            if (state == null) return Vignettes[0];
+            if (state.Day == SeasonCalendar.AutumnStartDay)
+            {
+                return "Crisp September air rolls down from the summit—the birches along Ironwood Creek have begun to turn gold.";
+            }
+            if (state.Day == 86)
+            {
+                return "The first hard frost whitens the porch planks at sunrise, and the high peaks wear a fresh dusting of snow.";
+            }
+            if (state.Day == SeasonCalendar.AutumnEndDay)
+            {
+                return "Grey snow-clouds bank over Ironwood Peak as the county prepares to close the upper pass for winter.";
+            }
+            int idx = Math.Abs(state.Seed * 23 + state.Day * 13) % Vignettes.Length;
+            return Vignettes[idx];
+        }
+
+        public static SpringEpilogueInfo BuildCampaignEpilogue(GameState state)
+        {
+            var info = new SpringEpilogueInfo();
+            EndingId endId = (state != null && state.Ending != EndingId.None)
+                ? state.Ending
+                : (state != null ? StoryCatalog.EvaluateEnding(state) : EndingId.HomeTogether);
+            EndingDef eDef = StoryCatalog.FindEnding(endId);
+            info.Title = eDef.Title;
+
+            string fateTag = "A Full Year on Ironwood Pass (Days 1-" + (state != null ? state.Day : SeasonCalendar.AutumnEndDay) + ")";
+            if (state != null && state.HasFlag("autumn_waystation_pact"))
+            {
+                fateTag = "Ironwood Winter Waystation  •  Days 1-" + state.Day;
+            }
+            else if (state != null && state.HasFlag("autumn_stayed_ironwood"))
+            {
+                fateTag = "Ironwood Homestead  •  Days 1-" + state.Day;
+            }
+            else if (state != null && state.HasFlag("autumn_wintered_valley"))
+            {
+                fateTag = "Down-Valley for Winter, Back in Spring  •  Days 1-" + state.Day;
+            }
+            info.Subtitle = fateTag;
+
+            EndingId winterEnd = (state != null && state.WinterEnding != EndingId.None) ? state.WinterEnding : endId;
+            info.WinterMilestone = "Winter Milestone: " + StoryCatalog.FindEnding(winterEnd).Title;
+
+            int living = state != null ? state.LivingCount() : 0;
+            int built = BuildingCatalog.BuiltCount(state);
+            int tools = (state != null && state.CraftedTools != null) ? state.CraftedTools.Count : 0;
+
+            info.Paragraphs.Add(
+                "Four seasons after the truck threw a rod below Ironwood Pass, " +
+                living + " " + (living == 1 ? "survivor stands" : "survivors stand") +
+                " in a camp rebuilt from bare timber. With " + built + " " + (built == 1 ? "structure" : "structures") +
+                " raised, " + tools + " workshop " + (tools == 1 ? "tool" : "tools") + " forged, and " +
+                (state != null ? state.Food : 0) + " food and " + (state != null ? state.Wood : 0) +
+                " wood laid up, the second winter holds none of the blind terror of the first."
+            );
+
+            if (state != null && state.HasFlag("autumn_waystation_pact"))
+            {
+                info.Paragraphs.Add(
+                    "When the first November snow closes the switchbacks, the lantern on the lookout tower stays lit. " +
+                    "Between the forestry radio and a full smokehouse, Ironwood Camp stands open as the pass's winter waystation—so no other stranded family has to face the cold alone."
+                );
+            }
+            else if (state != null && state.HasFlag("autumn_wintered_valley"))
+            {
+                info.Paragraphs.Add(
+                    "You shutter the cabins tight, bolt the root cellar, and roll down-valley behind Harlan's flatbed as the first flakes fall. " +
+                    "Milo gets a warm schoolroom for the winter, Clara gets dry floors, and the deeds in David's coat pocket guarantee you'll be back when the snow melts."
+                );
+            }
+            else
+            {
+                info.Paragraphs.Add(
+                    "You wave Harlan's convoy down the switchback and bar the palisade gate against the rising wind. " +
+                    "The stove draws clean, the root cellar is stacked to the joists, and this time Ironwood Pass isn't a wreck you survived—it's home."
+                );
+            }
+
+            if (!string.IsNullOrEmpty(eDef.Epilogue))
+            {
+                info.Paragraphs.Add(eDef.Epilogue);
+            }
+            return info;
+        }
+
+        static List<StoryBeatDef> BuildBeats()
+        {
+            var list = new List<StoryBeatDef>();
+
+            // Day 73: The Squash & Bean Harvest
+            list.Add(new StoryBeatDef
+            {
+                Id = "autumn_garden_harvest",
+                Day = 73,
+                Act = 7,
+                Title = "The Squash & Bean Harvest",
+                Speaker = "Clara Mercer",
+                DefaultBody = "Crisp morning air settles over the clearing and the garden vines are heavy with winter squash, dry beans, and late turnips. Elderberries hang dark along the creek fence. Clara sets out burlap sacks and mason jars. 'If we pull everything in before the first hard snap, we'll eat well into February.'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "harvest_family_cellar",
+                        Label = "Pull the whole harvest & braid beans together",
+                        Hint = "+6 food, +5 bond, +4 morale",
+                        FoodDelta = 6,
+                        BondDelta = 5,
+                        MoraleDelta = 4,
+                        ChildMoraleDelta = 5,
+                        SetFlag = "autumn_harvest_in",
+                        OutcomeText = "By dusk the porch is lined with amber squash and bundled dry beans. Milo stacks the smallest pumpkins beside the stove like trophies."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "harvest_smoke_preserve",
+                        Label = "Smoke and dry the surplus over alder coals",
+                        Hint = "-2 wood, +9 food, +3 morale",
+                        RequireWood = 2,
+                        WoodDelta = -2,
+                        FoodDelta = 9,
+                        MoraleDelta = 3,
+                        SetFlag = "autumn_harvest_in",
+                        OutcomeText = "Slow alder smoke dries sliced squash and creek berries on cedar racks until they pack down light, sweet, and iron-proof for winter."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "harvest_trade_bridge",
+                        Label = "Trade half a wagonload for split seasoned oak",
+                        Hint = "+3 food, +5 wood, +3 morale",
+                        FoodDelta = 3,
+                        WoodDelta = 5,
+                        MoraleDelta = 3,
+                        OutcomeText = "A county road crew at the lower bridge gladly trades seasoned white oak off their flatbed for fresh mountain squash and elderberry jam."
+                    }
+                }
+            });
+
+            // Day 76: Elk on the High Bench
+            list.Add(new StoryBeatDef
+            {
+                Id = "autumn_elk_sign",
+                Day = 76,
+                Act = 7,
+                Title = "Elk on the High Bench",
+                Speaker = "David Mercer",
+                DefaultBody = "At dawn David finds fresh hoof prints and peeled aspen bark along the upper timber bench—a small elk herd moving down before early snow. Hunting season is open, and one clean harvest would fill the smokehouse racks for months. The ridge climb is steep and the wind shifts quickly up there.",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "elk_patient_stalk",
+                        Label = "Stalk the upper bench upwind at first light",
+                        Hint = "+9 food, +4 morale, slight cold/strain",
+                        FoodDelta = 9,
+                        MoraleDelta = 4,
+                        WarmthDelta = -4,
+                        SetFlag = "autumn_elk_harvest",
+                        OutcomeText = "Hours of cold patience along the timberline pay off with a clean harvest. Hauling quarters back before dusk leaves everyone sore, grateful, and stocked for winter."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "elk_creek_watch",
+                        Label = "Teach Milo to read tracks at the creek ford",
+                        Hint = "+5 food, +6 bond, +5 morale",
+                        FoodDelta = 5,
+                        BondDelta = 6,
+                        MoraleDelta = 5,
+                        ChildMoraleDelta = 6,
+                        OutcomeText = "Down by the alders, Milo learns how to read browse height and wind drift. You bring home two fat grouse and a quiet pride that lasts all week."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "elk_small_game_snares",
+                        Label = "Skip the ridge climb and run the snare lines",
+                        Hint = "+4 food, +3 wood, safe",
+                        FoodDelta = 4,
+                        WoodDelta = 3,
+                        OutcomeText = "No sense risking a twisted ankle on wet shale. The snare lines yield three rabbits and you drag back dry windfall along the trail."
+                    }
+                }
+            });
+
+            // Day 79: The Forestry Warden's Notice
+            list.Add(new StoryBeatDef
+            {
+                Id = "autumn_county_warden",
+                Day = 79,
+                Act = 7,
+                Title = "The Forestry Warden's Notice",
+                Speaker = "David Mercer",
+                DefaultBody = "A Forest Service pickup rumbles up to the palisade. Warden Briggs steps out with a clipboard and a yellow gate-closure notice: the county locks Ironwood Pass on Day 95. He eyes your mended roofs, stacked cordwood, and garden beds with quiet respect. 'If you're staying through winter, file as official caretakers so we keep your radio frequency on the dispatch board.'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "warden_file_caretaker",
+                        Label = "Sign the winter caretaker & radio dispatch papers",
+                        Hint = "+4 food, +6 bond, +6 morale",
+                        FoodDelta = 4,
+                        BondDelta = 6,
+                        MoraleDelta = 6,
+                        SetFlag = "autumn_caretaker_filed",
+                        OutcomeText = "Briggs stamps the form on the truck hood and leaves a spare box of radio batteries and dried staples. Ironwood Camp is officially on the winter map."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "warden_valley_inquiry",
+                        Label = "Ask Briggs about valley rentals & Milo's school",
+                        Hint = "+5 bond, +5 morale, +2 wood",
+                        BondDelta = 5,
+                        MoraleDelta = 5,
+                        ChildMoraleDelta = 4,
+                        WoodDelta = 2,
+                        SetFlag = "autumn_valley_option",
+                        OutcomeText = "Briggs writes down two names in town—a dry duplex near the elementary school and a winter mill-wright shift. Keeping the door open feels honest."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "warden_keep_private",
+                        Label = "Thank him politely and keep our own counsel",
+                        Hint = "+4 wood, +3 food, independent",
+                        WoodDelta = 4,
+                        FoodDelta = 3,
+                        OutcomeText = "Briggs nods without pressing, leaves a weather almanac on the gatepost, and backs down the switchback. You've managed this pass without paperwork before."
+                    }
+                }
+            });
+
+            // Day 82: Windfall Apples at the Old Orchard
+            list.Add(new StoryBeatDef
+            {
+                Id = "autumn_apple_cider",
+                Day = 82,
+                Act = 7,
+                Title = "Windfall Apples at the Old Orchard",
+                Speaker = "Milo Mercer",
+                DefaultBody = "Half a mile below the switchback, three gnarled orchard trees behind a collapsed homestead barn are dropping small, sweet russet apples into the tall grass. Yellowjackets hum around the windfalls and Milo has already filled his coat pockets.",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "orchard_press_cider",
+                        Label = "Spend the afternoon pressing cider & drying rings",
+                        Hint = "+5 food, +6 bond, +6 morale",
+                        FoodDelta = 5,
+                        BondDelta = 6,
+                        MoraleDelta = 6,
+                        ChildMoraleDelta = 7,
+                        OutcomeText = "The cabin smells like cinnamon and roasted apples until midnight. Warm tin mugs of fresh cider make the coming frost feel almost welcome."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "orchard_haul_barrels",
+                        Label = "Haul two crates of firm keepers for the cellar",
+                        Hint = "+8 food, +2 morale",
+                        FoodDelta = 8,
+                        MoraleDelta = 2,
+                        OutcomeText = "Wrapped in dry straw inside the cool larder, two crates of russet apples will stay crisp straight through December."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "orchard_share_road",
+                        Label = "Leave a crate by the pass road for valley crews",
+                        Hint = "+4 food, +4 wood, +5 bond",
+                        FoodDelta = 4,
+                        WoodDelta = 4,
+                        BondDelta = 5,
+                        OutcomeText = "By evening the crate is empty and four lengths of seasoned cedar lie stacked neatly beside your gatepost in return."
+                    }
+                }
+            });
+
+            // Day 86: White Rime on the Porch (Chapter 8 opener)
+            list.Add(new StoryBeatDef
+            {
+                Id = "autumn_first_frost",
+                Day = 86,
+                Act = 8,
+                Title = "White Rime on the Porch",
+                Speaker = "Clara Mercer",
+                DefaultBody = "Chapter 8 opens to a still, sparkling morning: hard white frost coats the porch rail, the garden vines have blackened overnight, and the high peaks wear a fresh dusting of snow. Ten days remain before the county chains the lower pass gate. The cold is coming back—faster this week.",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "frost_bank_cabins",
+                        Label = "Bank the cabin sills with pine boughs & earth",
+                        Hint = "-2 wood, +12 warmth, +5 morale",
+                        RequireWood = 2,
+                        WoodDelta = -2,
+                        WarmthDelta = 12,
+                        MoraleDelta = 5,
+                        SetFlag = "autumn_cabins_banked",
+                        OutcomeText = "Packed pine needles and banked soil seal the floor drafts tight. By nightfall the bunkroom holds heat twice as long on half the stove wood."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "frost_chimney_sweep",
+                        Label = "Sweep both flues & mend the wool quilts",
+                        Hint = "+8 warmth, +5 bond, +5 morale",
+                        WarmthDelta = 8,
+                        BondDelta = 5,
+                        MoraleDelta = 5,
+                        OutcomeText = "Soot-streaked and laughing, you clear a season's creosote from the stovepipes while Clara patches the heavy blankets by the hearth."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "frost_last_timber",
+                        Label = "Push one big deadfall haul before snow flies",
+                        Hint = "+7 wood, +2 morale",
+                        WoodDelta = 7,
+                        MoraleDelta = 2,
+                        OutcomeText = "Hard frozen ground makes skidding logs easy. Seven solid rounds of dry tamarack join the west stack before sundown."
+                    }
+                }
+            });
+
+            // Day 89: Harlan's Last Run Up the Pass
+            list.Add(new StoryBeatDef
+            {
+                Id = "autumn_harlan_last_run",
+                Day = 89,
+                Act = 8,
+                Title = "Harlan's Last Run Up the Pass",
+                Speaker = "David Mercer",
+                DefaultBody = "Harlan's flatbed groans up the frosted switchbacks with chains draped over the bumper. 'County's locking the iron gate on Day 95,' he says, leaning on the cab door. 'I brought salt, flour, and lamp oil if you're wintering here—or I'll hold a spot in my convoy down-valley if you're ready to come out.'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "harlan_winter_stores",
+                        Label = "Trade timber for winter salt, flour & lamp oil",
+                        Hint = "-3 wood, +9 food, +5 morale",
+                        RequireWood = 3,
+                        WoodDelta = -3,
+                        FoodDelta = 9,
+                        MoraleDelta = 5,
+                        SetFlag = "autumn_harlan_stores",
+                        OutcomeText = "Fifty pounds of flour, coarse curing salt, and two tins of kerosene go straight into the dry larder. Harlan tips his cap: 'You folks look ready.'"
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "harlan_milo_gear",
+                        Label = "Buy Milo winter boots, wool socks & schoolbooks",
+                        Hint = "-2 wood, +6 bond, +7 morale, +4 warmth",
+                        RequireWood = 2,
+                        WoodDelta = -2,
+                        BondDelta = 6,
+                        MoraleDelta = 7,
+                        ChildMoraleDelta = 8,
+                        WarmthDelta = 4,
+                        OutcomeText = "Milo stomps around the clearing in new oiled leather boots while Clara unpacks fifth-grade arithmetic and geography books beside the lantern."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "harlan_hold_convoy",
+                        Label = "Ask Harlan to hold a convoy slot on Day 95",
+                        Hint = "+4 food, +4 bond, +4 morale",
+                        FoodDelta = 4,
+                        BondDelta = 4,
+                        MoraleDelta = 4,
+                        SetFlag = "autumn_convoy_held",
+                        OutcomeText = "Harlan nods and leaves a spare burlap sack of oats on the tailgate. 'I'll idle at the lower bend at dusk on the ninety-fifth—either way, no judgment.'"
+                    }
+                }
+            });
+
+            // Day 92: Taking Stock of the Cellar
+            list.Add(new StoryBeatDef
+            {
+                Id = "autumn_second_winter_stores",
+                Day = 92,
+                Act = 8,
+                Title = "Taking Stock of the Cellar",
+                Speaker = "Clara Mercer",
+                DefaultBody = "Three days before the pass closes. By lantern light you tally the year: smoked trout, cured meat, jarred squash, split cordwood, and mended coats. Clara lays her palm on the camp journal. 'Remember Day 1? A wrecked truck, eleven cans of soup, and snow over the sills. Look at what we built.'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "stock_harvest_supper",
+                        Label = "Cook a quiet harvest supper for everyone in camp",
+                        Hint = "-2 food, +8 bond, +8 morale, +6 warmth",
+                        RequireFood = 2,
+                        FoodDelta = -2,
+                        BondDelta = 8,
+                        MoraleDelta = 8,
+                        ChildMoraleDelta = 8,
+                        WarmthDelta = 6,
+                        OutcomeText = "Roasted squash, smoked meat, and warm cider fill the cabin with laughter. Whatever you decide in three days, you'll decide it together."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "stock_split_cord",
+                        Label = "Work late splitting one more cord under the lantern",
+                        Hint = "+6 wood, +6 warmth, +3 morale",
+                        WoodDelta = 6,
+                        WarmthDelta = 6,
+                        MoraleDelta = 3,
+                        OutcomeText = "The maul rings clean in the frosty air until midnight. Six fresh armloads of dry pine make the hearth feel unbreakable."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "stock_milo_ledger",
+                        Label = "Let Milo write the year's ledger in the camp book",
+                        Hint = "+5 bond, +6 morale, +3 food",
+                        BondDelta = 5,
+                        MoraleDelta = 6,
+                        ChildMoraleDelta = 7,
+                        FoodDelta = 3,
+                        OutcomeText = "Milo draws every cabin, weir, and garden row in careful pencil and signs every survivor's name beneath the date. Nobody feels small tonight."
+                    }
+                }
+            });
+
+            // Day 95: Campaign Finale — The Gate Before the Snow
+            list.Add(new StoryBeatDef
+            {
+                Id = "autumn_final_decision",
+                Day = 95,
+                Act = 8,
+                Title = "The Gate Before the Snow",
+                Speaker = "David Mercer",
+                DefaultBody = "Heavy grey clouds bank over Ironwood Peak and the first dry snowflakes spin through the bare larches. Down by the switchback bend, Harlan's headlights flicker beside the county road truck—the last convoy out before winter seals the pass. David rests his hand on the palisade gate and looks back at the glowing cabin windows. 'This is it. Do we stay on the mountain, or ride down to the valley?'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "stay_ironwood_homestead",
+                        Label = "Stay and winter at Ironwood Homestead",
+                        Hint = "Make Ironwood Camp your permanent home (+5 bond, +6 morale)",
+                        BondDelta = 5,
+                        MoraleDelta = 6,
+                        SetFlag = "autumn_stayed_ironwood",
+                        OutcomeText = "You flash the lantern twice to wave Harlan on, bar the palisade gate, and step back toward the warm hearth. This time, the winter meets you on your own terms."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "convoy_to_valley",
+                        Label = "Drive down-valley for winter, return in spring",
+                        Hint = "Shutter camp & winter in town for Milo's school (+6 bond, +6 morale)",
+                        BondDelta = 6,
+                        MoraleDelta = 6,
+                        ChildMoraleDelta = 8,
+                        SetFlag = "autumn_wintered_valley",
+                        OutcomeText = "You bar the shutters, lock the root cellar, and load the pickup behind Harlan's flatbed. Ironwood Pass isn't lost—it's waiting for you when the spring thaw opens the road."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "split_waystation_pact",
+                        Label = "Stay as Ironwood's official winter waystation",
+                        Hint = "Keep the radio & hearth open for pass travelers (+8 bond, +7 morale)",
+                        BondDelta = 8,
+                        MoraleDelta = 7,
+                        SetFlag = "autumn_waystation_pact",
+                        OutcomeText = "You hang the brass lantern high on the lookout rail and check in on the forestry band. If another storm traps a traveler on Ironwood Pass, they'll find a warm door waiting."
                     }
                 }
             });

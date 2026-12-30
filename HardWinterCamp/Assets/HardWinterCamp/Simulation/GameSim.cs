@@ -762,9 +762,21 @@ namespace HardWinterCamp.Simulation
                     {
                         gain += Rules.SummerFoodForageBonus;
                     }
+                    else if (State.Season == Season.Autumn && State.Day <= 85)
+                    {
+                        gain += Rules.AutumnFoodForageBonus;
+                    }
                     if ((State.Season == Season.Spring || State.Season == Season.Summer) && State.HasTool(CraftItemId.FishingLine))
                     {
                         gain += 1;
+                    }
+                    if (State.Season == Season.Autumn && State.HasTool(CraftItemId.SaltAndSmokeCuring))
+                    {
+                        gain += 1;
+                    }
+                    if (State.Season == Season.Autumn && State.HasTool(CraftItemId.HuntingBow))
+                    {
+                        gain += 2;
                     }
                     if (State.HasBuilding(BuildingId.Smokehouse))
                     {
@@ -804,7 +816,7 @@ namespace HardWinterCamp.Simulation
                     ExpeditionResult exp = ExpeditionCatalog.Resolve(targetSite, s, State, rng, storm == StormMode.ScoutOnly);
                     State.LastExpeditionSiteName = exp.SiteName;
                     State.LastExpeditionReport = exp.ReportText;
-                    foodGain += exp.FoodGain;
+                    foodGain += exp.FoodGain + (State.Season == Season.Autumn && State.HasTool(CraftItemId.HuntingBow) ? 2 : 0);
                     woodGain += exp.WoodGain;
                     expeditionWarmthBonus += exp.WarmthDelta;
                     if (exp.MoraleDelta != 0) ShiftAllMorale(exp.MoraleDelta);
@@ -1089,6 +1101,7 @@ namespace HardWinterCamp.Simulation
             int nightWood = Rules.NightWoodNeedFor(State.Day, eaters);
             if (State.HasBuilding(BuildingId.InsulatedCabin)) nightWood = Math.Max(1, nightWood - 1);
             int fedLoss = Rules.FedWarmthLossForDay(State.Day);
+            if (State.Season == Season.Autumn && State.HasBuilding(BuildingId.RootCellar)) fedLoss = Math.Max(1, fedLoss - 1);
             bool hearthFed = State.Wood >= nightWood;
             if (hearthFed)
             {
@@ -1116,6 +1129,11 @@ namespace HardWinterCamp.Simulation
             {
                 warmth -= 4;
                 AddLog("Cold spring rain sweeps across the clearing.");
+            }
+            else if (State.Season == Season.Autumn && State.Day >= 86 && storm == StormMode.None && rng.Chance(22))
+            {
+                warmth -= 4;
+                AddLog("An early frost wind sweeps down off the high ridge.");
             }
             State.Warmth = Clamp(warmth, 0, 100);
             int chillSickChance = State.Warmth < 30 ? 45 : 25;
@@ -1338,11 +1356,12 @@ namespace HardWinterCamp.Simulation
             if (State.Day >= SeasonCalendar.PlayableCampaignEndDay)
             {
                 State.Phase = DayPhase.Won;
-                State.ReachedSpringDemoEnd = true;
+                State.ReachedSpringDemoEnd = false;
                 State.PendingEvent = EventKind.None;
                 State.PendingStoryId = "";
-                State.Ending = State.WinterEnding != EndingId.None ? State.WinterEnding : StoryCatalog.EvaluateEnding(State);
-                State.OutcomeReason = "Summer complete at Ironwood Camp (Day " + State.Day + " — Autumn awaits).";
+                State.Ending = StoryCatalog.EvaluateEnding(State);
+                EndingDef finalEnd = StoryCatalog.FindEnding(State.Ending);
+                State.OutcomeReason = finalEnd.Title + " — A full year survived on Ironwood Pass (Day " + State.Day + ").";
                 AddLog(State.OutcomeReason);
                 return;
             }
@@ -1389,6 +1408,25 @@ namespace HardWinterCamp.Simulation
                     }
                 }
                 AddLog("Late spring gives way to high summer on Ironwood Pass. The pass road stands dry and open.");
+            }
+            else if (State.Day == SeasonCalendar.SummerEndDay)
+            {
+                // Summer -> Autumn transition: cool mornings clear heat stress, late-summer harvest haul.
+                State.Warmth = Math.Max(State.Warmth, 68);
+                State.Food += 4;
+                State.Wood += 2;
+                State.FamilyBond = Clamp(State.FamilyBond + 6, 0, 100);
+                for (int i = 0; i < State.Survivors.Count; i++)
+                {
+                    if (State.Survivors[i].Alive)
+                    {
+                        State.Survivors[i].Health = Clamp(State.Survivors[i].Health + 8, 0, 100);
+                        State.Survivors[i].Morale = Clamp(State.Survivors[i].Morale + 8, 0, 100);
+                        State.Survivors[i].Cold = 0;
+                        State.Survivors[i].Injury = Clamp(State.Survivors[i].Injury - 8, 0, 100);
+                    }
+                }
+                AddLog("High summer turns to autumn on Ironwood Pass. Birch leaves yellow along the ridge and the mornings turn crisp.");
             }
 
             State.Day += 1;

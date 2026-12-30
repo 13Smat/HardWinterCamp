@@ -173,6 +173,42 @@ namespace HardWinterCamp.Simulation
             "Every board we square up in July is one less draft to fight when snow returns."
         };
 
+        static readonly string[] AutumnMiloOpeners =
+        {
+            "Yellow larch needles stuck to my boots all the way back from the creek.",
+            "The porch smelled like roasted squash and apple smoke before sundown.",
+            "I pressed three red maple leaves inside the back of the camp book tonight.",
+            "My breath showed white outside the door even though there isn't snow yet.",
+            "We saw a huge wedge of geese heading south right over the lookout roof.",
+            "The evenings come down fast now; Dad lit the porch lantern before five.",
+            "Frost drew fern patterns on the corner of my bunk window before breakfast.",
+            "Every time we stack another row of wood, the clearing feels a little safer."
+        };
+
+        static readonly string[] AutumnDavidOpeners =
+        {
+            "Crisp air down off the summit today—the kind that tells you to check the woodpile twice.",
+            "Banked the stove early and walked the palisade line while the birch trees glowed amber.",
+            "Smokehouse draw was steady all afternoon; every rack of cured meat buys us peace in January.",
+            "Days are drawing in fast now, and the high granite looks sharp against the twilight.",
+            "Frost crunched under my heels at dawn—nothing like winter yet, just an honest warning.",
+            "Every split round under the tarp feels different this fall than it did last November.",
+            "Checked the cabin chinking and oiled the axe handle before turning in.",
+            "A full year on this ridge changes how you look at a storm cloud on the west crest."
+        };
+
+        static readonly string[] AutumnClaraOpeners =
+        {
+            "The larder shelves are heavy with squash, dried beans, and cured trout tonight.",
+            "Milo fell asleep in his wool socks while the stove ticked softly in the corner.",
+            "Cold air crept under the porch door at dusk, smelling of wet leaves and cedar smoke.",
+            "We jarred the last of the creek berries before the frost could touch them.",
+            "I mended two pairs of heavy mittens by the lantern while David checked the cellar latch.",
+            "The ridge turned copper and gold this week—hard to believe it was buried to the eaves once.",
+            "First rime on the rain barrel this morning; we brewed extra tea to warm everyone's hands.",
+            "Whatever we decide when the pass closes, we're not the frightened strangers who stumbled in here."
+        };
+
         static readonly string[] SummerClaraOpeners =
         {
             "We ate supper out at the trestle table while the ridge stayed bright past eight.",
@@ -417,8 +453,10 @@ namespace HardWinterCamp.Simulation
             var sb = new StringBuilder();
             int pick = Math.Abs(state.Seed * 31 + ctx.Day * 17);
 
-            // 1. Opening line in author's distinct voice (Spring & Summer use fresh seasonal openers)
-            string[] openers = ctx.Day >= SeasonCalendar.SummerStartDay
+            // 1. Opening line in author's distinct voice (Spring, Summer & Autumn use fresh seasonal openers)
+            string[] openers = ctx.Day >= SeasonCalendar.AutumnStartDay
+                ? (author == "Milo" ? AutumnMiloOpeners : (author == "David" ? AutumnDavidOpeners : AutumnClaraOpeners))
+                : ctx.Day >= SeasonCalendar.SummerStartDay
                 ? (author == "Milo" ? SummerMiloOpeners : (author == "David" ? SummerDavidOpeners : SummerClaraOpeners))
                 : (ctx.Day > Rules.WinterDays
                     ? (author == "Milo" ? SpringMiloOpeners : (author == "David" ? SpringDavidOpeners : SpringClaraOpeners))

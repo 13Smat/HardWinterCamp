@@ -1465,6 +1465,8 @@ namespace HardWinterCamp.Simulation
 
         public static int ActForDay(int day)
         {
+            if (day >= AutumnStoryCatalog.Chapter8.StartDay) return 8;
+            if (day >= SeasonCalendar.AutumnStartDay) return 7;
             if (day >= SummerStoryCatalog.Chapter6.StartDay) return 6;
             if (day >= SeasonCalendar.SummerStartDay) return 5;
             if (day > Rules.WinterDays) return 4;
@@ -1475,6 +1477,8 @@ namespace HardWinterCamp.Simulation
 
         public static ChapterDef ChapterForAct(int act)
         {
+            if (act == AutumnStoryCatalog.Chapter8.Act) return AutumnStoryCatalog.Chapter8;
+            if (act == AutumnStoryCatalog.Chapter7.Act) return AutumnStoryCatalog.Chapter7;
             if (act == SummerStoryCatalog.Chapter6.Act) return SummerStoryCatalog.Chapter6;
             if (act == SummerStoryCatalog.Chapter5.Act) return SummerStoryCatalog.Chapter5;
             if (act == SpringStoryCatalog.Chapter4.Act) return SpringStoryCatalog.Chapter4;
@@ -1487,6 +1491,8 @@ namespace HardWinterCamp.Simulation
 
         public static ChapterDef ChapterStartingOnDay(int day)
         {
+            if (day == AutumnStoryCatalog.Chapter8.StartDay) return AutumnStoryCatalog.Chapter8;
+            if (day == AutumnStoryCatalog.Chapter7.StartDay) return AutumnStoryCatalog.Chapter7;
             if (day == SummerStoryCatalog.Chapter6.StartDay) return SummerStoryCatalog.Chapter6;
             if (day == SummerStoryCatalog.Chapter5.StartDay) return SummerStoryCatalog.Chapter5;
             if (day == SpringStoryCatalog.Chapter4.StartDay) return SpringStoryCatalog.Chapter4;
@@ -1510,6 +1516,10 @@ namespace HardWinterCamp.Simulation
 
         public static StoryBeatDef BeatForDay(GameState state, int day)
         {
+            if (day >= SeasonCalendar.AutumnStartDay)
+            {
+                return AutumnStoryCatalog.BeatForDay(state, day);
+            }
             if (day >= SeasonCalendar.SummerStartDay)
             {
                 return SummerStoryCatalog.BeatForDay(state, day);
@@ -1548,7 +1558,9 @@ namespace HardWinterCamp.Simulation
             }
             StoryBeatDef springBeat = SpringStoryCatalog.FindBeat(id);
             if (springBeat != null) return springBeat;
-            return SummerStoryCatalog.FindBeat(id);
+            StoryBeatDef summerBeat = SummerStoryCatalog.FindBeat(id);
+            if (summerBeat != null) return summerBeat;
+            return AutumnStoryCatalog.FindBeat(id);
         }
 
         public static bool HasBeatOnDay(int day)
@@ -1613,6 +1625,10 @@ namespace HardWinterCamp.Simulation
         public static List<string> ChoicesThatMattered(GameState state)
         {
             var lines = new List<string>();
+            if (state.HasFlag("autumn_waystation_pact")) lines.Add("Stayed on Ironwood Pass as an official winter waystation with the forestry radio.");
+            else if (state.HasFlag("autumn_stayed_ironwood")) lines.Add("Chose to stay and face the second winter at Ironwood Homestead.");
+            else if (state.HasFlag("autumn_wintered_valley")) lines.Add("Shuttered the cabins for winter and rode down-valley with plans to return in spring.");
+            if (state.HasFlag("autumn_elk_harvest")) lines.Add("Stalked the high bench in autumn and filled the smokehouse for winter.");
             if (state.HasFlag("exp_ranger_map")) lines.Add("Recovered the Ironwood Pass topo map from the Ranger Station.");
             if (state.HasFlag("exp_lodge_signs")) lines.Add("Found signs at the Collapsed Ski Lodge that six others reached the lower road.");
             if (state.HasFlag("exp_mine_coal")) lines.Add("Hauled dry anthracite coal out of the Old Mine to keep the stove roaring.");
@@ -1752,6 +1768,10 @@ namespace HardWinterCamp.Simulation
             if (state.Day == Rules.WinterDays)
             {
                 return "At first light, everyone pauses by the woodpile to listen down-valley for the rumble of the county plow.";
+            }
+            if (state.Day >= SeasonCalendar.AutumnStartDay)
+            {
+                return AutumnStoryCatalog.QuietVignette(state);
             }
             if (state.Day >= SeasonCalendar.SummerStartDay)
             {
