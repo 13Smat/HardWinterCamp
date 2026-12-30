@@ -210,6 +210,28 @@ namespace HardWinterCamp.Tests
             }
         }
 
+        [Theory]
+        [InlineData(1280, 720)]
+        [InlineData(1920, 1080)]
+        [InlineData(2560, 1440)]
+        public void Survivor_need_gauges_are_legible_and_non_overlapping(int w, int h)
+        {
+            PlayLayout l = CampUiLayout.Compute(w, h);
+            for (int i = 0; i < 6; i++)
+            {
+                AssignmentRow r = CampUiLayout.Row(l, i, i == 0 ? 0 : -1);
+                Assert.True(r.NeedsStrip.H >= 14f, "needs strip too short");
+                Assert.False(r.Name.Overlaps(r.NeedsStrip));
+                Assert.False(r.Jobs[0].Overlaps(r.NeedsStrip));
+                for (int k = 0; k < 3; k++)
+                {
+                    Assert.True(r.NeedBars[k].W >= 100f, "need gauge slot too narrow for label + bar + value");
+                    Assert.True(r.NeedBars[k].Right <= l.PanelX + l.PanelW + 0.01f);
+                    if (k > 0) Assert.False(r.NeedBars[k - 1].Overlaps(r.NeedBars[k]));
+                }
+            }
+        }
+
         [Fact]
         public void Ui_scale_grows_with_resolution_and_stays_near_one_at_720p()
         {

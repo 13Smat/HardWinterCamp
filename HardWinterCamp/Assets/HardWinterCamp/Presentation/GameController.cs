@@ -1440,6 +1440,11 @@ namespace HardWinterCamp.Presentation
                     }
                 }
                 DrawSurvivorBadges(s, r.Status.X, r.Status.Y, r.Status.W);
+                if (s.Alive)
+                {
+                    DrawSurvivorNeeds(s, r.NeedBars, state.Season);
+                }
+                Fill(new Rect(r.Row.X + 4f, r.Row.Bottom - 1f, r.Row.W - 8f, 1f), new Color(1f, 1f, 1f, 0.06f));
 
                 if (i == firstScoutIndex)
                 {
@@ -3188,34 +3193,81 @@ namespace HardWinterCamp.Presentation
                 Color hp = s.Health < 40 ? new Color(1f, 0.48f, 0.40f) : new Color(0.66f, 0.72f, 0.78f);
                 DrawTinted(new Rect(x, y, w, 20f), s.Health + " hp", hp);
             }
-            if (s.Alive)
-            {
-                DrawNeedMicroBars(s, x + w - 58f, y + 21f, 58f);
-            }
             GUI.skin.label.alignment = align;
             GUI.skin.label.fontSize = size;
         }
 
-        void DrawNeedMicroBars(Survivor s, float x, float y, float totalW)
+        void DrawSurvivorNeeds(Survivor s, UiRect[] slots, Season season)
         {
-            float gap = 3f;
-            float bw = (totalW - gap * 2f) / 3f;
-            float bh = 4f;
-            DrawOneMicroBar(x, y, bw, bh, s.Hunger, new Color(0.95f, 0.68f, 0.24f), "Hunger: " + s.Hunger + "/100");
-            DrawOneMicroBar(x + bw + gap, y, bw, bh, s.Cold, new Color(0.45f, 0.76f, 0.98f), "Cold: " + s.Cold + "/100");
-            DrawOneMicroBar(x + (bw + gap) * 2f, y, bw, bh, s.Injury, new Color(0.94f, 0.34f, 0.34f), "Injury: " + s.Injury + "/100");
+            if (slots == null || slots.Length < 3) return;
+            DrawNeedGauge(
+                slots[0],
+                "Hunger",
+                s.Hunger,
+                new Color(0.95f, 0.68f, 0.24f),
+                "Hunger: " + s.Hunger + "/100\nRises on meager rations; high hunger drains health and morale.");
+            string thermalLabel = season == Season.Summer ? "Heat" : "Cold";
+            Color thermalColor = season == Season.Summer ? new Color(0.98f, 0.56f, 0.26f) : new Color(0.45f, 0.78f, 1f);
+            string thermalTip = season == Season.Summer
+                ? "Heat stress: " + s.Cold + "/100\nRises during summer heatwaves without well water or shade."
+                : "Cold: " + s.Cold + "/100\nRises when camp warmth drops or in storms; insulated cabins and wool gear help.";
+            DrawNeedGauge(slots[1], thermalLabel, s.Cold, thermalColor, thermalTip);
+            DrawNeedGauge(
+                slots[2],
+                "Injury",
+                s.Injury,
+                new Color(0.95f, 0.36f, 0.36f),
+                "Injury: " + s.Injury + "/100\nInjured survivors work at half output. Rest and Clara's nursing speed recovery.");
         }
 
-        void DrawOneMicroBar(float x, float y, float w, float h, int val, Color fill, string tip)
+        void DrawNeedGauge(UiRect slot, string label, int val, Color fillColor, string tip)
         {
-            Rect r = new Rect(x, y, w, h);
-            Fill(r, new Color(1f, 1f, 1f, 0.12f));
+            int prevSize = GUI.skin.label.fontSize;
+            TextAnchor prevAlign = GUI.skin.label.alignment;
+            Color prevColor = GUI.color;
+
+            bool large = _textSize == TextSizeMode.Large;
+            int fontSize = Fs(11);
+            float labelW = large ? 52f : 44f;
+            float valW = large ? 26f : 22f;
+            float barX = slot.X + labelW + 2f;
+            float barW = Mathf.Max(26f, slot.W - labelW - valW - 4f);
+            float barH = 8f;
+            float barY = slot.Y + (slot.H - barH) * 0.5f;
+
+            bool high = val >= 60;
+            bool warn = val >= 30;
+            Color labelCol = high
+                ? Color.Lerp(fillColor, Color.white, 0.25f)
+                : (warn ? Color.Lerp(fillColor, new Color(0.86f, 0.89f, 0.94f), 0.35f) : new Color(0.68f, 0.74f, 0.82f));
+
+            GUI.skin.label.fontSize = fontSize;
+            GUI.skin.label.alignment = TextAnchor.MiddleLeft;
+            GUI.color = labelCol;
+            GUI.Label(new Rect(slot.X, slot.Y - 1f, labelW, slot.H + 2f), label);
+
+            // Bordered high-contrast gauge track
+            Fill(new Rect(barX, barY, barW, barH), new Color(1f, 1f, 1f, high ? 0.32f : 0.18f));
+            Fill(new Rect(barX + 1f, barY + 1f, barW - 2f, barH - 2f), new Color(0.06f, 0.08f, 0.12f, 0.95f));
             if (val > 0)
             {
                 float frac = Mathf.Clamp01(val / 100f);
-                Fill(new Rect(x, y, Mathf.Max(2f, w * frac), h), fill);
+                float innerW = barW - 2f;
+                float fw = Mathf.Max(2f, innerW * frac);
+                Color barCol = high ? Color.Lerp(fillColor, Color.white, 0.12f) : fillColor;
+                Fill(new Rect(barX + 1f, barY + 1f, fw, barH - 2f), barCol);
             }
-            GUI.Label(new Rect(x, y - 3f, w, h + 6f), new GUIContent("", tip));
+
+            GUI.skin.label.alignment = TextAnchor.MiddleRight;
+            GUI.color = high ? Color.Lerp(fillColor, Color.white, 0.3f) : (warn ? fillColor : new Color(0.60f, 0.66f, 0.74f));
+            GUI.Label(new Rect(barX + barW + 2f, slot.Y, valW, slot.H), val.ToString());
+
+            GUI.color = prevColor;
+            GUI.skin.label.alignment = prevAlign;
+            GUI.skin.label.fontSize = prevSize;
+
+            // Hover tooltip across the entire gauge
+            GUI.Label(ToRect(slot), new GUIContent("", tip));
         }
 
         void DrawBadge(Rect rect, string text, Color fill)

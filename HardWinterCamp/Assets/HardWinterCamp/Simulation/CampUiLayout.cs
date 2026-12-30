@@ -67,6 +67,8 @@ namespace HardWinterCamp.Simulation
         public UiRect Name;
         public UiRect[] Jobs = new UiRect[5];
         public UiRect Status;
+        public UiRect NeedsStrip;
+        public UiRect[] NeedBars = new UiRect[3];
     }
 
     public static class CampUiLayout
@@ -75,7 +77,9 @@ namespace HardWinterCamp.Simulation
         public const float TopBarBottom = 58f;
         public const float BottomBarHeight = 52f;
         public const float LogStripHeight = 34f;
-        public const float RowHeight = 40f;
+        public const float RowHeight = 60f;
+        public const float NeedsStripHeight = 20f;
+        public const float NeedBarGap = 8f;
         public const float StatusWidth = 70f;
         public const float NameColumnMin = 118f;
         public const float MaxButtonsWidth = 290f;
@@ -143,7 +147,7 @@ namespace HardWinterCamp.Simulation
             float rowsBottom = l.RowTop + 6f * l.RowHeight;
             if (rowsBottom > l.ContentBottom)
             {
-                l.RowHeight = Math.Max(32f, (l.ContentBottom - l.RowTop) / 6f);
+                l.RowHeight = Math.Max(46f, (l.ContentBottom - l.RowTop) / 6f);
             }
             return l;
         }
@@ -165,19 +169,29 @@ namespace HardWinterCamp.Simulation
             float extraY = (scoutSubRowAfterIndex >= 0 && index > scoutSubRowAfterIndex) ? ScoutSubRowHeight : 0f;
             float top = (l.RowTop > 0f ? l.RowTop : l.ContentTop + 34f) + index * rowH + extraY;
             var r = new AssignmentRow();
-            r.Row = new UiRect(x - 4f, top - 5f, l.PanelW + 4f, rowH - 2f);
+            r.Row = new UiRect(x - 4f, top - 4f, l.PanelW + 4f, rowH - 3f);
             r.Swatch = new UiRect(x, top + 6f, 10f, 16f);
-            r.Status = new UiRect(x + l.PanelW - StatusWidth, top + 3f, StatusWidth, 22f);
+            r.Status = new UiRect(x + l.PanelW - StatusWidth, top + 4f, StatusWidth, 22f);
             // Squarer buttons for the job icons; the space saved goes to the name.
             float available = Math.Min(MaxButtonsWidth, l.PanelW - NameColumnMin - StatusWidth);
             float buttonW = Math.Min(JobButtonWidth, (float)Math.Floor((available - 4f * JobButtonGap) / 5f));
             float buttonsW = buttonW * 5f + 4f * JobButtonGap;
             float buttonsX = (float)Math.Floor(x + l.PanelW - StatusWidth - JobButtonGap - buttonsW);
             r.Name = new UiRect(x + 16f, top, buttonsX - x - 20f, 28f);
-            float buttonH = Math.Min(JobButtonHeight, rowH - 6f);
+            float buttonH = Math.Min(JobButtonHeight, Math.Max(30f, rowH - NeedsStripHeight - 8f));
             for (int j = 0; j < 5; j++)
             {
                 r.Jobs[j] = new UiRect(buttonsX + (buttonW + JobButtonGap) * j, top - 2f, buttonW, buttonH);
+            }
+            float stripY = top - 2f + buttonH + 2f;
+            float stripX = x + 16f;
+            float stripW = Math.Max(300f, l.PanelW - 18f);
+            float stripH = Math.Min(NeedsStripHeight, Math.Max(14f, r.Row.Bottom - stripY - 2f));
+            r.NeedsStrip = new UiRect(stripX, stripY, stripW, stripH);
+            float slotW = (float)Math.Floor((stripW - 2f * NeedBarGap) / 3f);
+            for (int k = 0; k < 3; k++)
+            {
+                r.NeedBars[k] = new UiRect(stripX + k * (slotW + NeedBarGap), stripY, slotW, stripH);
             }
             return r;
         }
@@ -226,6 +240,11 @@ namespace HardWinterCamp.Simulation
             if (r.Name.Right > r.Jobs[0].X) return false;
             if (r.Jobs[4].Right > r.Status.X) return false;
             if (r.Status.Right > l.PanelX + l.PanelW + 0.01f) return false;
+            if (r.NeedsStrip.H < 14f) return false;
+            if (r.NeedBars[0].W < 100f) return false;
+            if (r.NeedBars[2].Right > l.PanelX + l.PanelW + 0.01f) return false;
+            if (r.NeedsStrip.Bottom > r.Row.Bottom + 0.5f) return false;
+            if (r.Jobs[0].Overlaps(r.NeedsStrip)) return false;
             return true;
         }
 
