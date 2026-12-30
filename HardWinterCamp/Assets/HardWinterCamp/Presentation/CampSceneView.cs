@@ -296,26 +296,47 @@ namespace HardWinterCamp.Presentation
             }
             if (state.HasBuilding(BuildingId.FishingWeir))
             {
-                // Sparkling creek pool & V-shaped wooden weir stakes on the east clearing edge
-                RectAt(ox, oy, 260, 100, 26, 12, new Color(0.24f, 0.52f, 0.72f, 0.90f));
-                float glint = Mathf.Sin(time * 3.5f) * 0.25f + 0.75f;
-                RectAt(ox, oy, 266, 104, 8, 1, new Color(0.76f, 0.92f, 1f, 0.65f * glint));
-                Color weirWood = new Color(0.54f, 0.38f, 0.22f);
-                RectAt(ox, oy, 263, 99, 2, 10, weirWood);
-                RectAt(ox, oy, 270, 102, 2, 8, weirWood);
-                RectAt(ox, oy, 277, 102, 2, 8, weirWood);
-                RectAt(ox, oy, 283, 99, 2, 10, weirWood);
-                RectAt(ox, oy, 264, 103, 20, 1, new Color(0.68f, 0.52f, 0.34f));
+                // Stepped creek channel with rocky bank & V-shaped cedar weir stakes beside east clearing
+                Color bank = new Color(0.46f, 0.44f, 0.40f, 0.92f);
+                RectAt(ox, oy, 260, 91, 30, 13, bank);
+                Color creekDeep = new Color(0.16f, 0.40f, 0.58f, 0.96f);
+                Color creekMid = new Color(0.24f, 0.54f, 0.74f, 0.94f);
+                RectAt(ox, oy, 261, 93, 28, 9, creekDeep);
+                RectAt(ox, oy, 263, 94, 24, 6, creekMid);
+                float glint = Mathf.Sin(time * 3.5f) * 0.28f + 0.72f;
+                float rippleX = 264 + ((time * 5f) % 16f);
+                RectAt(ox, oy, rippleX, 96, 6, 1, new Color(0.80f, 0.94f, 1f, 0.72f * glint));
+                RectAt(ox, oy, 272, 99, 7, 1, new Color(0.76f, 0.90f, 0.98f, 0.52f * glint));
+                Color weirWood = new Color(0.48f, 0.32f, 0.18f);
+                Color weirHi = new Color(0.66f, 0.49f, 0.30f);
+                // V-shaped funnel of stakes guiding fish toward the trap basket
+                RectAt(ox, oy, 265, 92, 2, 10, weirWood);
+                RectAt(ox, oy, 271, 95, 2, 8, weirWood);
+                RectAt(ox, oy, 277, 95, 2, 8, weirWood);
+                RectAt(ox, oy, 283, 92, 2, 10, weirWood);
+                RectAt(ox, oy, 266, 94, 6, 1, weirHi);
+                RectAt(ox, oy, 278, 94, 6, 1, weirHi);
+                RectAt(ox, oy, 271, 98, 8, 3, new Color(0.60f, 0.46f, 0.26f)); // woven trap basket
             }
             if (state.HasBuilding(BuildingId.ShadeCanopy))
             {
-                // Cedar posts, canvas sun-canopy & cool water cistern beside central clearing
-                RectAt(ox, oy, 134, 126, 22, 10, new Color(0.10f, 0.12f, 0.14f, 0.28f)); // shade shadow
-                RectAt(ox, oy, 135, 118, 2, 14, new Color(0.52f, 0.36f, 0.20f));
-                RectAt(ox, oy, 153, 118, 2, 14, new Color(0.52f, 0.36f, 0.20f));
-                RectAt(ox, oy, 133, 116, 24, 5, new Color(0.84f, 0.78f, 0.64f)); // canvas tarp
-                RectAt(ox, oy, 133, 116, 24, 1, new Color(0.94f, 0.89f, 0.76f));
-                RectAt(ox, oy, 142, 126, 8, 6, new Color(0.32f, 0.56f, 0.74f)); // cistern
+                // Pitched canvas sun-canopy, cedar posts, guy-lines & hooped water cistern
+                RectAt(ox, oy, 132, 126, 26, 10, new Color(0.08f, 0.10f, 0.12f, 0.34f)); // cool shade shadow
+                Color post = new Color(0.46f, 0.31f, 0.17f);
+                RectAt(ox, oy, 135, 117, 2, 15, post);
+                RectAt(ox, oy, 153, 117, 2, 15, post);
+                // Guy ropes
+                RectAt(ox, oy, 132, 122, 3, 1, new Color(0.68f, 0.62f, 0.50f, 0.75f));
+                RectAt(ox, oy, 155, 122, 3, 1, new Color(0.68f, 0.62f, 0.50f, 0.75f));
+                // Pitched canvas tarp with highlight ridge and shaded eaves
+                RectAt(ox, oy, 132, 115, 26, 6, new Color(0.84f, 0.78f, 0.64f));
+                RectAt(ox, oy, 134, 114, 22, 2, new Color(0.95f, 0.90f, 0.78f));
+                RectAt(ox, oy, 132, 120, 26, 1, new Color(0.66f, 0.59f, 0.46f));
+                // Hooped cedar water cistern with blue water sheen
+                RectAt(ox, oy, 141, 125, 8, 7, new Color(0.48f, 0.33f, 0.20f));
+                RectAt(ox, oy, 141, 127, 8, 1, new Color(0.30f, 0.32f, 0.36f));
+                RectAt(ox, oy, 141, 130, 8, 1, new Color(0.30f, 0.32f, 0.36f));
+                RectAt(ox, oy, 142, 125, 6, 2, new Color(0.28f, 0.58f, 0.78f));
             }
             BuildingDef active = BuildingCatalog.ActiveProject(state);
             if (active != null)
@@ -432,25 +453,81 @@ namespace HardWinterCamp.Presentation
         {
             if (state.Season == Season.Summer)
             {
-                bool smoky = storm || (state.Day >= 58 && state.Day <= 66);
+                bool smoky = SeasonCalendar.IsWildfireSmokeDay(state);
                 Color prevS = GUI.color;
                 if (smoky)
                 {
-                    GUI.color = new Color(0.76f, 0.48f, 0.24f, storm ? 0.20f : 0.10f);
+                    // Distinct amber-ochre wildfire haze: thicker along the upper ridge & sky, softer over the clearing
+                    float baseAlpha = storm ? 0.30f : 0.22f;
+                    GUI.color = new Color(0.74f, 0.44f, 0.18f, baseAlpha);
                     GUI.DrawTexture(new Rect(ox, oy, W * Scale, H * Scale), _pixel);
+                    GUI.color = new Color(0.84f, 0.50f, 0.20f, storm ? 0.28f : 0.20f);
+                    GUI.DrawTexture(new Rect(ox, oy, W * Scale, 52f * Scale), _pixel);
+                    // Slow drifting horizontal smoke bands
+                    for (int b = 0; b < 4; b++)
+                    {
+                        float bx = ((b * 96 + time * (8f + b * 2f)) % (W + 120) + (W + 120)) % (W + 120) - 90f;
+                        float by = 18f + b * 36f + Mathf.Sin(time * 0.4f + b) * 3f;
+                        GUI.color = new Color(0.56f, 0.40f, 0.26f, storm ? 0.22f : 0.15f);
+                        GUI.DrawTexture(new Rect(ox + bx * Scale, oy + by * Scale, 110f * Scale, (14f + b * 3f) * Scale), _pixel);
+                    }
                 }
-                int moteCount = smoky ? 34 : 16;
+                int moteCount = smoky ? 56 : 16;
                 for (int i = 0; i < moteCount; i++)
                 {
-                    float speed = smoky ? 14f : 6f;
-                    float x = ((i * 59 + time * (smoky ? 18f : 7f) + Mathf.Sin(time * 0.9f + i) * 4f) % W + W) % W;
+                    float speed = smoky ? (12f + (i % 4) * 4f) : 6f;
+                    float x = ((i * 59 + time * (smoky ? 22f : 7f) + Mathf.Sin(time * 0.9f + i) * 5f) % W + W) % W;
                     float y = ((i * 37 + time * speed) % H + H) % H;
-                    GUI.color = smoky
-                        ? new Color(0.86f, 0.76f, 0.64f, 0.36f)
-                        : new Color(1f, 0.94f, 0.68f, 0.26f);
-                    GUI.DrawTexture(new Rect(ox + x * Scale, oy + y * Scale, 1.5f * Scale * 0.5f, 1.5f * Scale * 0.5f), _pixel);
+                    if (smoky)
+                    {
+                        bool ember = (i % 9 == 0);
+                        GUI.color = ember
+                            ? new Color(0.98f, 0.58f, 0.22f, 0.58f)
+                            : ((i % 2 == 0) ? new Color(0.88f, 0.82f, 0.74f, 0.52f) : new Color(0.32f, 0.28f, 0.26f, 0.48f));
+                        float sz = (ember ? 2.0f : 1.8f) * Scale * 0.55f;
+                        GUI.DrawTexture(new Rect(ox + x * Scale, oy + y * Scale, sz, sz), _pixel);
+                    }
+                    else
+                    {
+                        GUI.color = new Color(1f, 0.94f, 0.68f, 0.26f);
+                        GUI.DrawTexture(new Rect(ox + x * Scale, oy + y * Scale, 1.5f * Scale * 0.5f, 1.5f * Scale * 0.5f), _pixel);
+                    }
                 }
                 GUI.color = prevS;
+                return;
+            }
+            if (state.Season == Season.Autumn)
+            {
+                Color prevA = GUI.color;
+                bool lateFrost = state.Day >= 86;
+                if (storm)
+                {
+                    GUI.color = lateFrost
+                        ? new Color(0.66f, 0.74f, 0.86f, 0.22f)
+                        : new Color(0.46f, 0.44f, 0.48f, 0.18f);
+                    GUI.DrawTexture(new Rect(ox, oy, W * Scale, H * Scale), _pixel);
+                }
+                int countA = storm ? 46 : 24;
+                for (int i = 0; i < countA; i++)
+                {
+                    float speed = (storm ? 28f : 14f) + (i % 4) * 5f;
+                    float x = ((i * 53 + time * (storm ? 24f : 11f) + Mathf.Sin(time * 1.6f + i) * 7f) % W + W) % W;
+                    float y = ((i * 31 + time * speed) % H + H) % H;
+                    if (lateFrost && (i % 2 == 0))
+                    {
+                        GUI.color = new Color(0.92f, 0.95f, 1f, storm ? 0.72f : 0.48f);
+                        GUI.DrawTexture(new Rect(ox + x * Scale, oy + y * Scale, 1.6f * Scale * 0.55f, 1.6f * Scale * 0.55f), _pixel);
+                    }
+                    else
+                    {
+                        Color leaf = (i % 3 == 0)
+                            ? new Color(0.86f, 0.54f, 0.18f, 0.75f)
+                            : ((i % 3 == 1) ? new Color(0.76f, 0.30f, 0.16f, 0.72f) : new Color(0.90f, 0.74f, 0.24f, 0.70f));
+                        GUI.color = leaf;
+                        GUI.DrawTexture(new Rect(ox + x * Scale, oy + y * Scale, 2.2f * Scale * 0.55f, 1.4f * Scale * 0.55f), _pixel);
+                    }
+                }
+                GUI.color = prevA;
                 return;
             }
             if (state.Season == Season.Spring)
@@ -783,7 +860,7 @@ namespace HardWinterCamp.Presentation
                         else if (h == 12 || h == 29) c = new Color(0.31f, 0.44f, 0.27f);
                         else if (h == 44) c = new Color(0.44f, 0.37f, 0.28f);
                     }
-                    else
+                    else if (stage == 3)
                     {
                         // Stage 3: High Summer sunlit golden-green meadow & wildflowers
                         c = new Color(0.46f, 0.56f, 0.30f);
@@ -792,11 +869,28 @@ namespace HardWinterCamp.Presentation
                         else if (h == 44) c = new Color(0.58f, 0.50f, 0.34f);
                         else if (h == 57 && y > 42 && y < 192 && (x % 7 == 0)) c = new Color(0.88f, 0.78f, 0.34f);
                     }
+                    else if (stage == 4)
+                    {
+                        // Stage 4: Early Autumn ochre-olive meadow & scattered russet/gold fallen leaves
+                        c = new Color(0.48f, 0.45f, 0.26f);
+                        if (h < 7) c = new Color(0.56f, 0.50f, 0.28f);
+                        else if (h == 12 || h == 29) c = new Color(0.40f, 0.38f, 0.22f);
+                        else if (h == 44 && y > 38) c = new Color(0.76f, 0.38f, 0.18f); // russet leaf litter
+                        else if (h == 57 && y > 38 && (x % 5 == 0)) c = new Color(0.88f, 0.68f, 0.22f); // gold leaf litter
+                    }
+                    else
+                    {
+                        // Stage 5: Late Autumn / First Frost — dry ochre grass with pale frost speckles
+                        c = new Color(0.44f, 0.41f, 0.30f);
+                        if (h < 8) c = new Color(0.74f, 0.79f, 0.85f); // morning rime frost
+                        else if (h == 12 || h == 29) c = new Color(0.36f, 0.34f, 0.25f);
+                        else if (h == 44 && y > 38) c = new Color(0.64f, 0.34f, 0.20f);
+                    }
                     Set(x, y, c);
                 }
             }
 
-            PaintMountainRange();
+            PaintMountainRange(stage);
 
             if (stage == 0)
             {
@@ -810,7 +904,9 @@ namespace HardWinterCamp.Presentation
             {
                 Color mud = stage == 1
                     ? new Color(0.34f, 0.27f, 0.21f)
-                    : (stage == 2 ? new Color(0.46f, 0.38f, 0.28f) : new Color(0.60f, 0.51f, 0.37f));
+                    : (stage == 2 ? new Color(0.46f, 0.38f, 0.28f)
+                        : (stage == 3 ? new Color(0.60f, 0.51f, 0.37f)
+                            : (stage == 4 ? new Color(0.48f, 0.39f, 0.28f) : new Color(0.46f, 0.42f, 0.38f))));
                 FillG(156, 114, 9, 80, mud);
                 FillG(52, 107, 102, 7, mud);
                 FillG(166, 107, 104, 7, mud);
@@ -818,21 +914,21 @@ namespace HardWinterCamp.Presentation
             }
             PaintHearthRing(160, 108);
 
-            // Pines on the left, berry bushes on the right.
-            Pine(8, 40);
-            Pine(30, 36);
-            Pine(52, 44);
-            Pine(6, 66);
-            Pine(60, 64);
-            Pine(4, 92);
-            Bush(276, 44);
-            Bush(296, 52);
-            Bush(262, 60);
-            Bush(300, 72);
-            Bush(280, 76);
+            // Pines on the left, berry/autumn bushes on the right.
+            Pine(8, 40, stage);
+            Pine(30, 36, stage);
+            Pine(52, 44, stage);
+            Pine(6, 66, stage);
+            Pine(60, 64, stage);
+            Pine(4, 92, stage);
+            Bush(276, 44, stage);
+            Bush(296, 52, stage);
+            Bush(262, 60, stage);
+            Bush(300, 72, stage);
+            Bush(280, 76, stage);
 
-            Cabin(70, 150, new Color(0.50f, 0.33f, 0.20f));
-            Cabin(206, 150, new Color(0.46f, 0.30f, 0.19f));
+            Cabin(70, 150, new Color(0.50f, 0.33f, 0.20f), stage);
+            Cabin(206, 150, new Color(0.46f, 0.30f, 0.19f), stage);
             Smokehouse(236, 118);
             SickTent(140, 156);
             Lookout(150, 8);
@@ -883,46 +979,95 @@ namespace HardWinterCamp.Presentation
                     Set(xx, yy, c);
         }
 
-        void PaintMountainRange()
+        void PaintMountainRange(int stage)
         {
-            // Winter sky band at top
+            // Seasonal sky band at top
+            Color skyTop, skyHorizon;
+            Color farLit, farShadow, nearLit, nearShadow, snowColor;
+            Color ridgeTop, ridgeBottom;
+            if (stage == 0)
+            {
+                skyTop = new Color(0.42f, 0.50f, 0.64f); skyHorizon = new Color(0.68f, 0.75f, 0.84f);
+                farLit = new Color(0.56f, 0.63f, 0.74f); farShadow = new Color(0.48f, 0.55f, 0.66f);
+                nearLit = new Color(0.44f, 0.50f, 0.60f); nearShadow = new Color(0.34f, 0.39f, 0.49f);
+                snowColor = new Color(0.88f, 0.92f, 0.96f);
+                ridgeTop = new Color(0.72f, 0.78f, 0.86f); ridgeBottom = new Color(0.80f, 0.85f, 0.91f);
+            }
+            else if (stage == 1 || stage == 2)
+            {
+                skyTop = new Color(0.38f, 0.56f, 0.76f); skyHorizon = new Color(0.68f, 0.80f, 0.88f);
+                farLit = new Color(0.50f, 0.58f, 0.66f); farShadow = new Color(0.40f, 0.48f, 0.56f);
+                nearLit = new Color(0.42f, 0.47f, 0.46f); nearShadow = new Color(0.30f, 0.36f, 0.37f);
+                snowColor = new Color(0.86f, 0.90f, 0.94f);
+                ridgeTop = stage == 1 ? new Color(0.52f, 0.54f, 0.50f) : new Color(0.30f, 0.42f, 0.28f);
+                ridgeBottom = stage == 1 ? new Color(0.44f, 0.46f, 0.38f) : new Color(0.36f, 0.50f, 0.31f);
+            }
+            else if (stage == 3)
+            {
+                // High Summer: bright warm sky, bare granite/slate rocky peaks, dry pine foothills
+                skyTop = new Color(0.34f, 0.58f, 0.82f); skyHorizon = new Color(0.76f, 0.85f, 0.90f);
+                farLit = new Color(0.54f, 0.58f, 0.62f); farShadow = new Color(0.42f, 0.47f, 0.52f);
+                nearLit = new Color(0.48f, 0.46f, 0.42f); nearShadow = new Color(0.34f, 0.34f, 0.33f);
+                snowColor = new Color(0.82f, 0.84f, 0.86f);
+                ridgeTop = new Color(0.34f, 0.44f, 0.26f); ridgeBottom = new Color(0.46f, 0.56f, 0.30f);
+            }
+            else if (stage == 4)
+            {
+                // Early Autumn: crisp cobalt-gold sky, slate-ochre rock, russet foothill treeline
+                skyTop = new Color(0.36f, 0.52f, 0.74f); skyHorizon = new Color(0.82f, 0.78f, 0.68f);
+                farLit = new Color(0.54f, 0.54f, 0.56f); farShadow = new Color(0.42f, 0.42f, 0.46f);
+                nearLit = new Color(0.50f, 0.44f, 0.38f); nearShadow = new Color(0.36f, 0.32f, 0.30f);
+                snowColor = new Color(0.84f, 0.86f, 0.90f);
+                ridgeTop = new Color(0.56f, 0.36f, 0.20f); ridgeBottom = new Color(0.48f, 0.45f, 0.26f);
+            }
+            else
+            {
+                // Late Autumn / First Frost: pale steel sky, early snow dusting on peaks
+                skyTop = new Color(0.42f, 0.50f, 0.62f); skyHorizon = new Color(0.72f, 0.75f, 0.79f);
+                farLit = new Color(0.52f, 0.56f, 0.64f); farShadow = new Color(0.42f, 0.46f, 0.54f);
+                nearLit = new Color(0.46f, 0.45f, 0.46f); nearShadow = new Color(0.34f, 0.35f, 0.38f);
+                snowColor = new Color(0.86f, 0.90f, 0.95f);
+                ridgeTop = new Color(0.54f, 0.56f, 0.58f); ridgeBottom = new Color(0.44f, 0.41f, 0.30f);
+            }
+
             for (int y = 0; y < 32; y++)
             {
                 float t = y / 31f;
-                Color sky = Color.Lerp(new Color(0.42f, 0.50f, 0.64f), new Color(0.68f, 0.75f, 0.84f), t);
+                Color sky = Color.Lerp(skyTop, skyHorizon, t);
                 for (int x = 0; x < W; x++) Set(x, y, sky);
             }
 
-            // Distant pale peaks
+            float farSnow = SeasonCalendar.MountainSnowLine(stage, true);
+            float nearSnow = SeasonCalendar.MountainSnowLine(stage, false);
+
+            // Distant peaks
             int[,] farPeaks = { { 18, 8, 42 }, { 82, 10, 50 }, { 142, 12, 44 }, { 206, 9, 48 }, { 278, 7, 52 } };
             for (int p = 0; p < farPeaks.GetLength(0); p++)
             {
-                PaintPeak(farPeaks[p, 0], farPeaks[p, 1], farPeaks[p, 2], 32,
-                    new Color(0.56f, 0.63f, 0.74f), new Color(0.48f, 0.55f, 0.66f), new Color(0.84f, 0.88f, 0.94f));
+                PaintPeak(farPeaks[p, 0], farPeaks[p, 1], farPeaks[p, 2], 32, farLit, farShadow, snowColor, farSnow);
             }
 
-            // Foreground craggy snow-capped peaks
+            // Foreground craggy peaks
             int[,] nearPeaks = { { 36, 10, 38 }, { 108, 14, 34 }, { 228, 13, 36 }, { 294, 11, 40 } };
             for (int p = 0; p < nearPeaks.GetLength(0); p++)
             {
-                PaintPeak(nearPeaks[p, 0], nearPeaks[p, 1], nearPeaks[p, 2], 33,
-                    new Color(0.44f, 0.50f, 0.60f), new Color(0.34f, 0.39f, 0.49f), new Color(0.88f, 0.92f, 0.96f));
+                PaintPeak(nearPeaks[p, 0], nearPeaks[p, 1], nearPeaks[p, 2], 33, nearLit, nearShadow, snowColor, nearSnow);
             }
 
-            // Soft snowbank transition along ridge base
+            // Seasonal ridge-base transition
             for (int x = 0; x < W; x++)
             {
                 int ridgeY = 30 + (int)(Mathf.Sin(x * 0.055f) * 2.2f);
                 for (int y = ridgeY; y < 36; y++)
                 {
                     float u = (y - ridgeY) / (float)Mathf.Max(1, 36 - ridgeY);
-                    Color snow = Color.Lerp(new Color(0.72f, 0.78f, 0.86f), new Color(0.80f, 0.85f, 0.91f), u);
-                    Set(x, y, snow);
+                    Color baseCol = Color.Lerp(ridgeTop, ridgeBottom, u);
+                    Set(x, y, baseCol);
                 }
             }
         }
 
-        void PaintPeak(int apexX, int apexY, int halfBase, int baseY, Color litFace, Color shadowFace, Color snowCap)
+        void PaintPeak(int apexX, int apexY, int halfBase, int baseY, Color litFace, Color shadowFace, Color snowCap, float snowLine)
         {
             int height = Mathf.Max(1, baseY - apexY);
             for (int y = apexY; y <= baseY; y++)
@@ -933,7 +1078,7 @@ namespace HardWinterCamp.Presentation
                 for (int x = apexX - span; x <= apexX + span; x++)
                 {
                     bool lit = x <= apexX + ridgeShift;
-                    bool cap = frac < 0.36f + (lit ? 0.08f : -0.05f);
+                    bool cap = snowLine > 0.001f && frac < snowLine + (lit ? 0.05f : -0.04f);
                     Color c = cap ? (lit ? snowCap : Color.Lerp(snowCap, shadowFace, 0.32f)) : (lit ? litFace : shadowFace);
                     Set(x, y, c);
                 }
@@ -1008,10 +1153,11 @@ namespace HardWinterCamp.Presentation
             FillG(x + 1, y, w - 2, 2, new Color(0.88f, 0.92f, 0.96f));
         }
 
-        void Pine(int x, int y)
+        void Pine(int x, int y, int stage)
         {
-            Color dark = new Color(0.09f, 0.26f, 0.15f);
-            Color mid = new Color(0.15f, 0.40f, 0.22f);
+            bool autumnDeciduous = (stage >= 4) && (((x + y) & 1) == 0);
+            Color dark = autumnDeciduous ? new Color(0.58f, 0.26f, 0.14f) : new Color(0.09f, 0.26f, 0.15f);
+            Color mid = autumnDeciduous ? new Color(0.80f, 0.48f, 0.16f) : new Color(0.15f, 0.40f, 0.22f);
             FillG(x + 6, y + 18, 3, 5, new Color(0.32f, 0.20f, 0.12f));
             for (int row = 0; row < 3; row++)
             {
@@ -1023,33 +1169,44 @@ namespace HardWinterCamp.Presentation
                     FillG(x + 7 - ww / 2, top + r, ww, 1, row % 2 == 0 ? mid : dark);
                 }
             }
-            FillG(x + 4, y + 1, 6, 1, new Color(0.90f, 0.94f, 0.98f));
+            if (stage == 0 || stage == 5)
+            {
+                FillG(x + 4, y + 1, 6, 1, new Color(0.90f, 0.94f, 0.98f));
+            }
         }
 
-        void Bush(int x, int y)
+        void Bush(int x, int y, int stage)
         {
-            FillG(x, y + 2, 10, 6, new Color(0.26f, 0.40f, 0.22f));
-            FillG(x + 2, y, 6, 3, new Color(0.32f, 0.48f, 0.26f));
-            FillG(x + 1, y + 1, 8, 1, new Color(0.88f, 0.92f, 0.96f));
+            Color leafDark = stage >= 4 ? new Color(0.62f, 0.28f, 0.14f) : new Color(0.26f, 0.40f, 0.22f);
+            Color leafHi = stage >= 4 ? new Color(0.84f, 0.56f, 0.18f) : new Color(0.32f, 0.48f, 0.26f);
+            FillG(x, y + 2, 10, 6, leafDark);
+            FillG(x + 2, y, 6, 3, leafHi);
+            if (stage == 0 || stage == 5)
+            {
+                FillG(x + 1, y + 1, 8, 1, new Color(0.88f, 0.92f, 0.96f));
+            }
             Set(x + 3, y + 4, new Color(0.74f, 0.20f, 0.18f));
             Set(x + 6, y + 5, new Color(0.80f, 0.26f, 0.16f));
             Set(x + 5, y + 3, new Color(0.58f, 0.18f, 0.30f));
         }
 
-        void Cabin(int x, int y, Color wall)
+        void Cabin(int x, int y, Color wall, int stage)
         {
             Color wallDark = new Color(wall.r * 0.75f, wall.g * 0.75f, wall.b * 0.75f);
             Color roof = new Color(0.30f, 0.22f, 0.18f);
+            Color roofSnow = new Color(0.90f, 0.93f, 0.97f);
             // shadow
-            FillG(x + 2, y + 30, 40, 2, new Color(0.62f, 0.68f, 0.76f));
+            Color shadow = stage == 0 ? new Color(0.62f, 0.68f, 0.76f) : new Color(0.22f, 0.24f, 0.18f);
+            FillG(x + 2, y + 30, 40, 2, shadow);
             // walls with log lines
             FillG(x, y + 12, 40, 18, wall);
             for (int r = 0; r < 4; r++) FillG(x, y + 14 + r * 4, 40, 1, wallDark);
-            // roof
+            // roof (snow-capped in winter, light frost rim in early thaw/late autumn, bare cedar in spring/summer/early autumn)
+            int snowRows = stage == 0 ? 3 : ((stage == 1 || stage == 5) ? 1 : 0);
             for (int r = 0; r < 12; r++)
             {
                 int inset = 11 - r;
-                FillG(x - 2 + inset, y + r, 44 - inset * 2, 1, r < 3 ? new Color(0.90f, 0.93f, 0.97f) : roof);
+                FillG(x - 2 + inset, y + r, 44 - inset * 2, 1, r < snowRows ? roofSnow : roof);
             }
             FillG(x - 2, y + 11, 44, 2, new Color(0.22f, 0.15f, 0.12f));
             // door and window

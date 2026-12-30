@@ -1159,11 +1159,7 @@ namespace HardWinterCamp.Presentation
             // Collapsed log: the latest line, plus a toggle that opens the full log.
             float logX = 336f;
             float logRight = _vw - 16f - (state.Phase == DayPhase.Planning ? 330f : 0f);
-            string latest = !modal && !string.IsNullOrEmpty(_status)
-                ? _status
-                : (state.Journal.Count > 0
-                    ? state.Journal[state.Journal.Count - 1].Title + " (" + state.Journal[state.Journal.Count - 1].Author + ")"
-                    : (state.Log.Count > 0 ? state.Log[state.Log.Count - 1] : ""));
+            string latest = CampUiLayout.FooterLabel(state, _status, modal);
             int size = GUI.skin.label.fontSize;
             GUI.skin.label.fontSize = 14;
             DrawTinted(new Rect(logX, by + 5, Mathf.Max(60f, logRight - logX - 180f), 24), latest, new Color(0.78f, 0.81f, 0.86f));
@@ -2542,8 +2538,20 @@ namespace HardWinterCamp.Presentation
             float y = (_vh - h) * 0.5f;
 
             Color previousDim = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.52f);
+            bool smokyBackdrop = SeasonCalendar.IsWildfireSmokeDay(state);
+            GUI.color = smokyBackdrop ? new Color(0.28f, 0.16f, 0.06f, 0.56f) : new Color(0f, 0f, 0f, 0.52f);
             GUI.DrawTexture(new Rect(0, 0, _vw, _vh), _pixel);
+            if (smokyBackdrop)
+            {
+                float tSmoke = Time.realtimeSinceStartup;
+                for (int i = 0; i < 36; i++)
+                {
+                    float ax = ((i * 73f + tSmoke * 38f) % _vw + _vw) % _vw;
+                    float ay = ((i * 41f + tSmoke * (18f + (i % 4) * 6f)) % _vh + _vh) % _vh;
+                    GUI.color = (i % 7 == 0) ? new Color(0.98f, 0.58f, 0.22f, 0.48f) : new Color(0.88f, 0.78f, 0.66f, 0.36f);
+                    GUI.DrawTexture(new Rect(ax, ay, 3f, 3f), _pixel);
+                }
+            }
             GUI.color = new Color(1f, 1f, 1f, 0.40f + 0.60f * alpha);
 
             DrawOpaquePanel(new Rect(x, y, w, h), "");

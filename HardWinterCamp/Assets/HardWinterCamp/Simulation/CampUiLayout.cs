@@ -330,6 +330,56 @@ namespace HardWinterCamp.Simulation
             sceneY = (virtualY - l.SceneY) / s;
         }
 
+        /// <summary>
+        /// Grounded bottom-bar summary label. Shows today's active story/event when a modal is open,
+        /// avoids stale journal entries from skipped/earlier days, and respects transient status text.
+        /// </summary>
+        public static string FooterLabel(GameState state, string status, bool modal)
+        {
+            if (state == null) return status ?? "";
+            if (state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost)
+            {
+                return !string.IsNullOrEmpty(state.OutcomeReason)
+                    ? state.OutcomeReason
+                    : "Day " + state.Day + " — " + SeasonCalendar.Get(state.Season).Name;
+            }
+            if (state.Phase == DayPhase.AwaitingEvent)
+            {
+                if (state.PendingEvent == EventKind.Story && !string.IsNullOrEmpty(state.PendingStoryId))
+                {
+                    StoryBeatDef beat = StoryCatalog.FindBeat(state.PendingStoryId);
+                    if (beat != null) return "Day " + state.Day + " — " + beat.Title;
+                }
+                RandomEventNarrative nar = StoryCatalog.DescribeRandomEvent(state, state.PendingEvent);
+                if (nar != null && !string.IsNullOrEmpty(nar.Title))
+                    return "Day " + state.Day + " — " + nar.Title;
+                return "Day " + state.Day + " — Camp Event";
+            }
+            if (state.PendingChapter > 0)
+            {
+                ChapterDef ch = StoryCatalog.ChapterForAct(state.PendingChapter);
+                string chTitle = ch != null ? ch.Title : ("Act " + state.PendingChapter);
+                return "Day " + state.Day + " — " + chTitle;
+            }
+            if (!modal && !string.IsNullOrEmpty(status))
+            {
+                return status;
+            }
+            if (state.Journal != null && state.Journal.Count > 0)
+            {
+                JournalEntry last = state.Journal[state.Journal.Count - 1];
+                if (last.Day >= state.Day - 1)
+                {
+                    return last.Title + " (" + last.Author + ")";
+                }
+            }
+            if (state.Log != null && state.Log.Count > 0)
+            {
+                return state.Log[state.Log.Count - 1];
+            }
+            return "Day " + state.Day + " — " + SeasonCalendar.Get(state.Season).Name;
+        }
+
         static float Clamp(float v, float min, float max)
         {
             return v < min ? min : v > max ? max : v;

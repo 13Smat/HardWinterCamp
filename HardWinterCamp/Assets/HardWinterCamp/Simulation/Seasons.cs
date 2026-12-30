@@ -134,13 +134,36 @@ namespace HardWinterCamp.Simulation
             return def.Name + " Day " + d + "/" + len;
         }
 
-        /// <summary>0 Winter (1-20), 1 Early Thaw (21-26), 2 Spring Green (27-45), 3 High Summer (46+).</summary>
+        /// <summary>0 Winter (1-20), 1 Early Thaw (21-26), 2 Spring Green (27-45), 3 High Summer (46-70), 4 Early Autumn (71-85), 5 Late Autumn Frost (86+).</summary>
         public static int VisualStage(int day)
         {
             if (day <= WinterEndDay) return 0;
             if (day <= 26) return 1;
             if (day <= SpringFullEndDay) return 2;
-            return 3;
+            if (day <= SummerEndDay) return 3;
+            if (day <= 85) return 4;
+            return 5;
+        }
+
+        /// <summary>Seasonal snow-cap fraction for background mountain peaks (0 = bare rock, ~0.42 = deep winter).</summary>
+        public static float MountainSnowLine(int visualStage, bool farPeak)
+        {
+            switch (visualStage)
+            {
+                case 0: return farPeak ? 0.44f : 0.40f; // Winter: heavy snow-capped peaks
+                case 1: return farPeak ? 0.28f : 0.22f; // Early Thaw: receding snow line
+                case 2: return farPeak ? 0.16f : 0.10f; // Spring Green: high-ridge snow only
+                case 3: return farPeak ? 0.06f : 0.00f; // High Summer: bare rocky peaks, faint far glints
+                case 4: return farPeak ? 0.05f : 0.00f; // Early Autumn: crisp bare rock
+                default: return farPeak ? 0.24f : 0.18f; // Late Autumn: early frost dusting on peaks
+            }
+        }
+
+        /// <summary>True on Summer days when regional wildfire smoke hangs over Ironwood Pass.</summary>
+        public static bool IsWildfireSmokeDay(GameState state)
+        {
+            if (state == null || state.Season != Season.Summer) return false;
+            return state.TodayStorm || (state.Day >= 58 && state.Day <= 66);
         }
 
         public static float SpringProgress(int day)

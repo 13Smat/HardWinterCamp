@@ -240,5 +240,41 @@ namespace HardWinterCamp.Tests
                 }
             }
         }
+
+        [Fact]
+        public void Mountain_snow_line_recedes_from_winter_to_summer_and_returns_in_late_autumn()
+        {
+            float winterNear = SeasonCalendar.MountainSnowLine(0, false);
+            float thawNear = SeasonCalendar.MountainSnowLine(1, false);
+            float springNear = SeasonCalendar.MountainSnowLine(2, false);
+            float summerNear = SeasonCalendar.MountainSnowLine(3, false);
+            float earlyAutumnNear = SeasonCalendar.MountainSnowLine(4, false);
+            float lateAutumnNear = SeasonCalendar.MountainSnowLine(5, false);
+
+            Assert.True(winterNear > thawNear);
+            Assert.True(thawNear > springNear);
+            Assert.True(springNear > summerNear);
+            Assert.Equal(0f, summerNear);
+            Assert.Equal(0f, earlyAutumnNear);
+            Assert.True(lateAutumnNear > 0.1f && lateAutumnNear < winterNear);
+        }
+
+        [Fact]
+        public void Wildfire_smoke_day_detection_flags_day58_through_66_and_summer_storms()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.JumpToDayForPlaytest(50);
+            Assert.False(SeasonCalendar.IsWildfireSmokeDay(sim.State));
+            sim.State.TodayStorm = true;
+            Assert.True(SeasonCalendar.IsWildfireSmokeDay(sim.State));
+
+            sim.JumpToDayForPlaytest(58);
+            sim.State.TodayStorm = false;
+            Assert.True(SeasonCalendar.IsWildfireSmokeDay(sim.State));
+
+            sim.JumpToDayForPlaytest(30);
+            sim.State.TodayStorm = true;
+            Assert.False(SeasonCalendar.IsWildfireSmokeDay(sim.State));
+        }
     }
 }

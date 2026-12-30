@@ -328,5 +328,32 @@ namespace HardWinterCamp.Tests
             Assert.Equal(CampSceneLayout.SceneWidth * 0.5f, scx, 2);
             Assert.Equal(CampSceneLayout.SceneHeight * 0.5f, scy, 2);
         }
+
+        [Fact]
+        public void Footer_label_shows_active_story_instead_of_stale_journal_on_day58()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.State.Journal.Add(new JournalEntry { Day = 45, Act = 4, Author = "Milo", Title = "Night 45 — Word from the Valley", Body = "Spring ended." });
+            sim.JumpToDayForPlaytest(58);
+            sim.State.Phase = DayPhase.AwaitingEvent;
+            sim.State.PendingEvent = EventKind.Story;
+            sim.State.PendingStoryId = "summer_smoke_ridge";
+
+            string label = CampUiLayout.FooterLabel(sim.State, "", true);
+            Assert.Contains("Day 58", label);
+            Assert.Contains("Smoke Over Pine Ridge", label);
+            Assert.DoesNotContain("Night 45", label);
+        }
+
+        [Fact]
+        public void Footer_label_hides_stale_journal_after_day_jump_in_planning()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.State.Journal.Add(new JournalEntry { Day = 45, Act = 4, Author = "Milo", Title = "Night 45 — Word from the Valley", Body = "Spring ended." });
+            sim.JumpToDayForPlaytest(58);
+
+            string label = CampUiLayout.FooterLabel(sim.State, "", false);
+            Assert.DoesNotContain("Night 45", label);
+        }
     }
 }
