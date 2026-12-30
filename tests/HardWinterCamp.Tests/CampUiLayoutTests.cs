@@ -251,7 +251,7 @@ namespace HardWinterCamp.Tests
             PlayLayout l = CampUiLayout.Compute(w, h);
             UiRect sub = CampUiLayout.ScoutSubRow(l, 0);
             UiRect label;
-            UiRect[] btns = CampUiLayout.ScoutSiteButtons(l, 0, ExpeditionCatalog.Sites.Length, out label);
+            UiRect[] btns = CampUiLayout.ScoutSiteButtons(l, 0, ExpeditionCatalog.SitesForSeason(Season.Winter).Length, out label);
             Assert.Equal(5, btns.Length);
             Assert.True(label.Right < btns[0].X);
             for (int i = 1; i < btns.Length; i++)

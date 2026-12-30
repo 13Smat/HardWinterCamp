@@ -148,5 +148,72 @@ namespace HardWinterCamp.Tests
             string body = beat.ResolveBody(sim.State);
             Assert.Contains("Ranger Station", body);
         }
+
+        [Fact]
+        public void SeasonalSitesPartitionCleanlyAndAutoRollEffectiveSite()
+        {
+            Assert.Equal(5, ExpeditionCatalog.SitesForSeason(Season.Winter).Length);
+            Assert.Equal(3, ExpeditionCatalog.SitesForSeason(Season.Spring).Length);
+            Assert.Equal(3, ExpeditionCatalog.SitesForSeason(Season.Summer).Length);
+            Assert.Equal(4, ExpeditionCatalog.SitesForSeason(Season.Autumn).Length);
+
+            var sim = GameSim.NewRun(17, 1);
+            Assert.Equal(ExpeditionSite.FrozenCreek, ExpeditionCatalog.EffectiveSite(sim.State));
+
+            sim.JumpToDayForPlaytest(21);
+            Assert.Equal(ExpeditionSite.FloodedLoggingRoad, ExpeditionCatalog.EffectiveSite(sim.State));
+            Assert.False(ExpeditionCatalog.IsUnlocked(ExpeditionSite.FrozenCreek, sim.State));
+            Assert.False(ExpeditionCatalog.IsUnlocked(ExpeditionSite.AbandonedOrchard, sim.State));
+
+            sim.JumpToDayForPlaytest(23);
+            Assert.True(ExpeditionCatalog.IsUnlocked(ExpeditionSite.AbandonedOrchard, sim.State));
+            sim.SetExpedition(ExpeditionSite.AbandonedOrchard);
+            Assert.Equal(ExpeditionSite.AbandonedOrchard, sim.State.SelectedExpedition);
+
+            sim.JumpToDayForPlaytest(46);
+            Assert.Equal(ExpeditionSite.FireLookout, ExpeditionCatalog.EffectiveSite(sim.State));
+            Assert.False(ExpeditionCatalog.IsUnlocked(ExpeditionSite.AbandonedOrchard, sim.State));
+
+            sim.JumpToDayForPlaytest(71);
+            Assert.Equal(ExpeditionSite.AutumnHuntingGrounds, ExpeditionCatalog.EffectiveSite(sim.State));
+            Assert.False(ExpeditionCatalog.IsUnlocked(ExpeditionSite.FireLookout, sim.State));
+        }
+
+        [Fact]
+        public void SeasonalDiscoveryUnlocksAndStoryPayoffsWorkAcrossYear()
+        {
+            var sim = GameSim.NewRun(23, 1);
+            sim.JumpToDayForPlaytest(25);
+            Assert.False(ExpeditionCatalog.IsUnlocked(ExpeditionSite.WashoutBridge, sim.State));
+            sim.State.AddFlag("exp_spring_culvert_tools");
+            Assert.True(ExpeditionCatalog.IsUnlocked(ExpeditionSite.WashoutBridge, sim.State));
+
+            sim.JumpToDayForPlaytest(51);
+            Assert.False(ExpeditionCatalog.IsUnlocked(ExpeditionSite.DryTimberBurn, sim.State));
+            sim.State.AddFlag("exp_summer_lookout_log");
+            Assert.True(ExpeditionCatalog.IsUnlocked(ExpeditionSite.DryTimberBurn, sim.State));
+
+            StoryBeatDef smoke = StoryCatalog.FindBeat("summer_smoke_ridge");
+            Assert.NotNull(smoke);
+            Assert.Contains("Fire Lookout weather log", smoke.ResolveDisplayBody(sim.State));
+
+            var res = new ExpeditionResult { ReportText = "Checked the lookout." };
+            string f = ExpeditionCatalog.TryLaterDiscovery(ExpeditionSite.FireLookout, sim.State, res, "Elias Vance");
+            Assert.Equal(ExpeditionPayoffs.SummerLookoutCompass, f);
+            Assert.Contains("brass sighting compass", res.ReportText);
+            sim.State.AddFlag(f);
+            Assert.Equal("", ExpeditionCatalog.TryLaterDiscovery(ExpeditionSite.FireLookout, sim.State, res, "Elias Vance"));
+
+            PlaytestCommand cmd;
+            string err;
+            Assert.True(PlaytestCommandParser.TryParse("expedition orchard", out cmd, out err));
+            Assert.Equal(ExpeditionSite.AbandonedOrchard, cmd.ExpeditionSite);
+            Assert.True(PlaytestCommandParser.TryParse("expedition lookout", out cmd, out err));
+            Assert.Equal(ExpeditionSite.FireLookout, cmd.ExpeditionSite);
+            Assert.True(PlaytestCommandParser.TryParse("expedition hunt", out cmd, out err));
+            Assert.Equal(ExpeditionSite.AutumnHuntingGrounds, cmd.ExpeditionSite);
+            Assert.True(PlaytestCommandParser.TryParse("expedition autumnmine", out cmd, out err));
+            Assert.Equal(ExpeditionSite.OldMineAutumn, cmd.ExpeditionSite);
+        }
     }
 }

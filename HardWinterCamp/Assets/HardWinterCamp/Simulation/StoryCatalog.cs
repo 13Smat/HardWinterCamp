@@ -169,6 +169,12 @@ namespace HardWinterCamp.Simulation
         public const string LodgeLedger = "exp_lodge_ledger";
         public const string LodgeSkis = "exp_lodge_skis";
         public const string MineLetter = "exp_mine_letter";
+        public const string SpringRoadLedger = "exp_spring_road_ledger";
+        public const string SpringOrchardAlmanac = "exp_spring_orchard_almanac";
+        public const string SummerLookoutCompass = "exp_summer_lookout_compass";
+        public const string SummerHomesteadNote = "exp_summer_homestead_note";
+        public const string AutumnLodgeBell = "exp_autumn_lodge_bell";
+        public const string AutumnMineLantern = "exp_autumn_mine_lantern";
 
         public static string ForBeat(string beatId, GameState state)
         {
@@ -184,6 +190,34 @@ namespace HardWinterCamp.Simulation
             if (beatId == "act3_couple_reckoning" && state.HasFlag(MineLetter))
             {
                 parts.Add("The miner's letter from the lunch pail lies folded beside the lantern. 'Tell her I kept working so she could be warm.' Neither of them has to say why they kept it.");
+            }
+            if (beatId == "spring_garden_seed" && (state.HasFlag("exp_spring_orchard_cellar") || state.HasFlag(SpringOrchardAlmanac)))
+            {
+                parts.Add("Beside the seed packets sits the old orchard almanac from the south bench, its frost-pocket dates underlined in pencil.");
+            }
+            if (beatId == "spring_mill_parts" && (state.HasFlag("exp_spring_culvert_tools") || state.HasFlag(SpringRoadLedger)))
+            {
+                parts.Add("The iron wedges and road tally salvaged from the Flooded Logging Road already sit on the workbench—half the heavy work is already spoken for.");
+            }
+            if ((beatId == "summer_smoke_ridge" || beatId == "summer_forest_crew") && (state.HasFlag("exp_summer_lookout_log") || state.HasFlag(SummerLookoutCompass)))
+            {
+                parts.Add("With the Fire Lookout weather log open on the table, David can already name the wind shift off Pine Ridge before the ash reaches the clearing.");
+            }
+            if (beatId == "summer_harvest_table" && (state.HasFlag("exp_summer_trade_salt") || state.HasFlag(SummerHomesteadNote)))
+            {
+                parts.Add("Coarse curing salt from the Downstream Homestead sits in stoneware crocks by the door, and the porch note's promise hangs pinned above the stove.");
+            }
+            if (beatId == "autumn_elk_sign" && state.HasFlag("exp_autumn_elk_cache"))
+            {
+                parts.Add("The smokehouse already carries the rich cedar tang of the High-Bench elk harvest—for once, autumn feels like surplus instead of panic.");
+            }
+            if (beatId == "autumn_county_warden" && state.HasFlag(AutumnLodgeBell))
+            {
+                parts.Add("The tarnished brass desk bell from the thawed Ski Lodge sits on the porch rail; the warden taps it once and grins at how much of the ridge you have reclaimed.");
+            }
+            if (beatId == "autumn_second_winter_stores" && (state.HasFlag("exp_autumn_mine_seam") || state.HasFlag(AutumnMineLantern)))
+            {
+                parts.Add("Stacked anthracite from the Old Mine's dry adit gleams black beside the woodshed, and the salvaged carbide lantern hangs ready by the door.");
             }
             return string.Join("\n\n", parts.ToArray());
         }

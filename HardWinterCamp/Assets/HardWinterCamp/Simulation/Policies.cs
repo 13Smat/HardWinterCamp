@@ -74,7 +74,8 @@ namespace HardWinterCamp.Simulation
                 {
                     sim.Assign(s.Id, Job.Wood);
                 }
-                else if (!st.ScoutedToday && st.Day < Rules.WinterDays && st.Food >= eaters + 3 && st.Wood >= 5)
+                else if (!st.ScoutedToday && ((st.Day < Rules.WinterDays && st.Food >= eaters + 3 && st.Wood >= 5) ||
+                    (st.Day >= SeasonCalendar.SpringStartDay && st.Day < SeasonCalendar.AutumnEndDay && st.Day % 4 == 0 && st.Food >= eaters * 2 + 4 && st.Wood >= 7)))
                 {
                     sim.SetExpedition(PickExpedition(st));
                     sim.Assign(s.Id, Job.Scout);
@@ -92,19 +93,44 @@ namespace HardWinterCamp.Simulation
 
         static ExpeditionSite PickExpedition(GameState st)
         {
-            if (ExpeditionCatalog.IsUnlocked(ExpeditionSite.RangerStation, st) &&
-                ExpeditionCatalog.HasRemainingDiscovery(ExpeditionSite.RangerStation, st))
-                return ExpeditionSite.RangerStation;
-            if (ExpeditionCatalog.IsUnlocked(ExpeditionSite.StrandedBus, st) &&
-                ExpeditionCatalog.HasRemainingDiscovery(ExpeditionSite.StrandedBus, st))
-                return ExpeditionSite.StrandedBus;
-            if (ExpeditionCatalog.IsUnlocked(ExpeditionSite.SkiLodge, st) && st.Food < st.LivingCount() * 3)
-                return ExpeditionSite.SkiLodge;
-            if (ExpeditionCatalog.IsUnlocked(ExpeditionSite.RangerStation, st))
-                return ExpeditionSite.RangerStation;
-            if (ExpeditionCatalog.IsUnlocked(ExpeditionSite.StrandedBus, st))
-                return ExpeditionSite.StrandedBus;
-            return ExpeditionSite.FrozenCreek;
+            if (st.Season == Season.Winter)
+            {
+                if (ExpeditionCatalog.IsUnlocked(ExpeditionSite.RangerStation, st) &&
+                    ExpeditionCatalog.HasRemainingDiscovery(ExpeditionSite.RangerStation, st))
+                    return ExpeditionSite.RangerStation;
+                if (ExpeditionCatalog.IsUnlocked(ExpeditionSite.StrandedBus, st) &&
+                    ExpeditionCatalog.HasRemainingDiscovery(ExpeditionSite.StrandedBus, st))
+                    return ExpeditionSite.StrandedBus;
+                if (ExpeditionCatalog.IsUnlocked(ExpeditionSite.SkiLodge, st) && st.Food < st.LivingCount() * 3)
+                    return ExpeditionSite.SkiLodge;
+                if (ExpeditionCatalog.IsUnlocked(ExpeditionSite.RangerStation, st))
+                    return ExpeditionSite.RangerStation;
+                if (ExpeditionCatalog.IsUnlocked(ExpeditionSite.StrandedBus, st))
+                    return ExpeditionSite.StrandedBus;
+                return ExpeditionSite.FrozenCreek;
+            }
+
+            ExpeditionSiteDef[] seasonSites = ExpeditionCatalog.SitesForSeason(st.Season);
+            for (int i = 0; i < seasonSites.Length; i++)
+            {
+                ExpeditionSiteDef def = seasonSites[i];
+                if (ExpeditionCatalog.IsUnlocked(def.Id, st) &&
+                    ExpeditionCatalog.HasRemainingDiscovery(def.Id, st) &&
+                    def.InjuryChance <= 18)
+                {
+                    return def.Id;
+                }
+            }
+            for (int i = 0; i < seasonSites.Length; i++)
+            {
+                ExpeditionSiteDef def = seasonSites[i];
+                if (ExpeditionCatalog.IsUnlocked(def.Id, st) &&
+                    ExpeditionCatalog.HasRemainingDiscovery(def.Id, st))
+                {
+                    return def.Id;
+                }
+            }
+            return ExpeditionCatalog.EffectiveSite(st);
         }
 
         static Survivor TakeBest(List<Survivor> pool, Trait preferred, bool allowChild)

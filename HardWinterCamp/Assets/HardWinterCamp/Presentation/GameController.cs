@@ -1467,7 +1467,8 @@ namespace HardWinterCamp.Presentation
         {
             UiRect sub = CampUiLayout.ScoutSubRow(_layout, scoutIndex);
             UiRect labelRect;
-            UiRect[] btnRects = CampUiLayout.ScoutSiteButtons(_layout, scoutIndex, ExpeditionCatalog.Sites.Length, out labelRect);
+            ExpeditionSiteDef[] seasonSites = ExpeditionCatalog.SitesForSeason(state.Season);
+            UiRect[] btnRects = CampUiLayout.ScoutSiteButtons(_layout, scoutIndex, seasonSites.Length, out labelRect);
 
             Fill(new Rect(sub.X, sub.Y + 2f, 2f, sub.H - 4f), new Color(0.95f, 0.72f, 0.32f, 0.85f));
 
@@ -1487,9 +1488,9 @@ namespace HardWinterCamp.Presentation
             _selectedJob.fontSize = Fs(12);
             Vector2 mouse = GuiMouse();
 
-            for (int i = 0; i < ExpeditionCatalog.Sites.Length; i++)
+            for (int i = 0; i < seasonSites.Length; i++)
             {
-                ExpeditionSiteDef def = ExpeditionCatalog.Sites[i];
+                ExpeditionSiteDef def = seasonSites[i];
                 bool unlocked = ExpeditionCatalog.IsUnlocked(def.Id, state);
                 bool isSel = def.Id == selected;
                 Rect r = ToRect(btnRects[i]);

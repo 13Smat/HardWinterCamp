@@ -1600,6 +1600,23 @@ namespace HardWinterCamp.Simulation
                 );
             }
 
+                        if (state != null)
+            {
+                var expNotes = new List<string>();
+                if (state.HasFlag("exp_spring_orchard_cellar")) expNotes.Add("the old orchard root cellar");
+                if (state.HasFlag("exp_summer_lookout_log")) expNotes.Add("the fire lookout's weather log");
+                if (state.HasFlag("exp_summer_trade_salt")) expNotes.Add("curing salt from the downstream homestead");
+                if (state.HasFlag("exp_autumn_elk_cache")) expNotes.Add("the high-bench elk harvest");
+                if (state.HasFlag("exp_autumn_lodge_pantry")) expNotes.Add("the thawed lodge cellar");
+                if (state.HasFlag("exp_autumn_mine_seam")) expNotes.Add("deep coal from the dry mine adit");
+                if (expNotes.Count > 0)
+                {
+                    string joined = expNotes.Count == 1
+                        ? expNotes[0]
+                        : string.Join(", ", expNotes.GetRange(0, expNotes.Count - 1).ToArray()) + " and " + expNotes[expNotes.Count - 1];
+                    info.Paragraphs.Add("The year's scouting paid off on the shelves—from " + joined + "—turning a desperate winter refuge into a camp that knows its own ridge.");
+                }
+            }
             return info;
         }
 
