@@ -136,13 +136,16 @@ namespace HardWinterCamp.Tests
             var sensible = new SensiblePolicy();
             var family = new FamilyFirstPolicy();
             var hardliner = new HardlinerPolicy();
+            int hardlinerWinterWins = 0;
             for (int seed = 1; seed <= 60; seed++)
             {
                 if (RunPolicy(seed, sensible) == DayPhase.Won) sensibleWins++;
                 if (RunPolicy(seed, family) == DayPhase.Won) familyWins++;
                 if (RunPolicy(seed, hardliner) == DayPhase.Won) hardlinerWins++;
+                if (PolicyRunner.PlayDetail(seed, hardliner, true).Phase == DayPhase.Won) hardlinerWinterWins++;
             }
-            Assert.True(hardlinerWins >= 20, "Hardliner should remain viable (got " + hardlinerWins + "/60)");
+            Assert.True(hardlinerWinterWins >= 25, "Hardliner should remain viable in Winter (got " + hardlinerWinterWins + "/60)");
+            Assert.True(hardlinerWins >= 10, "Hardliner should remain viable over the multi-season campaign (got " + hardlinerWins + "/60)");
             Assert.True(hardlinerWins <= sensibleWins, "Hardliner (" + hardlinerWins + ") should not beat sensible (" + sensibleWins + ")");
             Assert.True(hardlinerWins <= familyWins, "Hardliner (" + hardlinerWins + ") should not beat family (" + familyWins + ")");
         }
@@ -151,7 +154,7 @@ namespace HardWinterCamp.Tests
         {
             GameSim sim = GameSim.NewRun(seed, 1);
             int guard = 0;
-            while ((sim.State.Phase == DayPhase.Planning || sim.State.Phase == DayPhase.AwaitingEvent) && guard++ < 200)
+            while ((sim.State.Phase == DayPhase.Planning || sim.State.Phase == DayPhase.AwaitingEvent) && guard++ < 400)
             {
                 if (sim.State.PendingChapter > 0) { sim.DismissChapter(); continue; }
                 if (sim.State.PendingJournal) { sim.DismissJournal(); continue; }

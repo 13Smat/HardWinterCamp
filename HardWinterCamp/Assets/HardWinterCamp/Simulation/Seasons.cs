@@ -39,8 +39,11 @@ namespace HardWinterCamp.Simulation
         public const int SpringStartDay = 21;
         public const int SpringDemoEndDay = 35;
         public const int SpringFullEndDay = 45;
+        public const int SummerStartDay = 46;
         public const int SummerEndDay = 70;
+        public const int AutumnStartDay = 71;
         public const int AutumnEndDay = 95;
+        public const int PlayableCampaignEndDay = SpringFullEndDay;
 
         static readonly SeasonDef[] Defs =
         {
@@ -62,7 +65,7 @@ namespace HardWinterCamp.Simulation
                 Name = "Spring",
                 StartDay = SpringStartDay,
                 EndDay = SpringFullEndDay,
-                PlayableEndDay = SpringDemoEndDay,
+                PlayableEndDay = SpringFullEndDay,
                 FoodForageBonus = Rules.SpringFoodForageBonus,
                 StormChancePct = 18,
                 StormLabel = "Spring Squall",
@@ -142,7 +145,7 @@ namespace HardWinterCamp.Simulation
         public static float SpringProgress(int day)
         {
             if (day <= WinterEndDay) return 0f;
-            float span = Math.Max(1, SpringDemoEndDay - SpringStartDay);
+            float span = Math.Max(1, SpringFullEndDay - SpringStartDay);
             float t = (day - SpringStartDay) / span;
             if (t < 0f) return 0f;
             if (t > 1f) return 1f;
@@ -158,7 +161,7 @@ namespace HardWinterCamp.Simulation
             Act = 4,
             StartDay = SeasonCalendar.SpringStartDay,
             Title = "Season II: The Thaw",
-            Subtitle = "Days 21-35  -  Spring at Ironwood Pass",
+            Subtitle = "Days 21-45  -  Spring at Ironwood Pass",
             Body = "The county grader punches through the snowdrifts at dawn, leaving twin mud ruts down the pass. The worst of the freeze is broken, but the truck is still dead in the drift and the timber camp is yours to hold—if you can mend the roofs, fish the thawed creek, and turn a winter shelter into a real home."
         };
 
@@ -173,7 +176,11 @@ namespace HardWinterCamp.Simulation
             "Green shoots of wild ramps push through the thaw along the sunny side of the smokehouse.",
             "Down by the gate, the county grader's tire ruts have filled with clear runoff water.",
             "Milo skips a flat shale stone across the open bend of Frozen Creek before breakfast.",
-            "Sunlight hits the south cabin wall early, steaming frost straight off the weathered clapboards."
+            "Sunlight hits the south cabin wall early, steaming frost straight off the weathered clapboards.",
+            "Wild clover and dandelion heads brighten the dry verge along the south palisade.",
+            "Honeybees work the blooming chokecherry bushes behind the smokehouse in the warm afternoon sun.",
+            "The mud ruts by the gate have baked firm enough for a wheelbarrow without sinking to the axle.",
+            "Evenings stretch past eight now; Milo catches fireflies by the creek bend before the lantern is lit."
         };
 
         public static IReadOnlyList<StoryBeatDef> AllBeats { get { return Beats; } }
@@ -214,9 +221,9 @@ namespace HardWinterCamp.Simulation
             {
                 return "Snowmelt streams off the eaves; for the first time in three weeks, the ridge road is visible below the gate.";
             }
-            if (state.Day == SeasonCalendar.SpringDemoEndDay)
+            if (state.Day == SeasonCalendar.SpringFullEndDay)
             {
-                return "Green grass rims the camp clearing under a clear spring sky—the pass is open and the camp is standing.";
+                return "Warm late-May wind rolls over the green clearing—the mud has dried, the garden is sprouted, and high summer waits just over the ridge.";
             }
             int idx = Math.Abs(state.Seed * 17 + state.Day * 11) % Vignettes.Length;
             return Vignettes[idx];
@@ -225,8 +232,8 @@ namespace HardWinterCamp.Simulation
         public static SpringEpilogueInfo BuildDemoEpilogue(GameState state)
         {
             var info = new SpringEpilogueInfo();
-            info.Title = "Spring Takes Hold";
-            info.Subtitle = "End of Early-Spring Demo  -  Day " + (state != null ? state.Day : SeasonCalendar.SpringDemoEndDay);
+            info.Title = "Spring Complete";
+            info.Subtitle = "End of Spring (Days 1-" + SeasonCalendar.SpringFullEndDay + ")  -  Summer Awaits";
             EndingId winterEnd = (state != null && state.WinterEnding != EndingId.None)
                 ? state.WinterEnding
                 : (state != null ? StoryCatalog.EvaluateEnding(state) : EndingId.HomeTogether);
@@ -253,7 +260,19 @@ namespace HardWinterCamp.Simulation
                 info.Paragraphs.Add("The creeks are running clear and green shoots are breaking along the clearing. The hard work of turning shelter into a homestead has begun.");
             }
 
-            info.Paragraphs.Add("Next in the full campaign: Late Spring planting, Summer trade and expansion, and Autumn preparations for the second winter.");
+            if (state != null && state.HasFlag("spring_planted_garden"))
+            {
+                info.Paragraphs.Add("Green bean and turnip rows stand ankle-high along the south fence, watered from the thawed creek.");
+            }
+            if (state != null && state.HasFlag("milo_lessons"))
+            {
+                info.Paragraphs.Add("By lantern light, Clara keeps Milo's fifth-grade reader open on the table—the camp is beginning to feel like a real home.");
+            }
+            else if (state != null && state.HasFlag("valley_trade_open"))
+            {
+                info.Paragraphs.Add("Word has traveled down-valley: Ironwood Camp is open, stocked, and ready for the summer road.");
+            }
+            info.Paragraphs.Add("Next in the campaign: Season III (High Summer, Days 46-70) and Season IV (Autumn Harvest, Days 71-95).");
             return info;
         }
 
@@ -498,6 +517,202 @@ namespace HardWinterCamp.Simulation
                         WarmthDelta = -4,
                         SetFlag = "squall_trenched",
                         OutcomeText = "Working shoulder to shoulder with shovels, you turn the runoff away from the cabins and drag in storm-felled branches."
+                    }
+                }
+            });
+
+
+            // Day 36: Late Spring Garden Planting
+            list.Add(new StoryBeatDef
+            {
+                Id = "spring_garden_seed",
+                Day = 36,
+                Act = 4,
+                Title = "First Furrows",
+                Speaker = "Clara Mercer",
+                DefaultBody = "The last frost is finally out of the south slope. Clara sets a rusted biscuit tin of heirloom bean, turnip, and squash seed on the stump beside the fence. Milo has already staked out a corner for pumpkins. 'If we turn the beds right this week,' Clara says, 'we won't be living off salt pork by July.'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "plant_together",
+                        Label = "Build raised beds as a family",
+                        Hint = "-2 wood, +4 food, +5 bond, +6 morale",
+                        RequireWood = 2,
+                        WoodDelta = -2,
+                        FoodDelta = 4,
+                        BondDelta = 5,
+                        MoraleDelta = 6,
+                        ChildMoraleDelta = 5,
+                        SetFlag = "spring_planted_garden",
+                        OutcomeText = "David frames cedar borders while Clara and Milo press seed into dark, thawed loam. Wild onions along the sod edge fill tonight's stew pot."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "plant_fast",
+                        Label = "Sow quick-turnip rows & save timber",
+                        Hint = "Free, +4 food, +3 morale",
+                        FoodDelta = 4,
+                        MoraleDelta = 3,
+                        SetFlag = "spring_planted_garden",
+                        OutcomeText = "No fancy framing, just straight hand-dug furrows along the sunny palisade. The work finishes before dusk and leaves the woodpile untouched."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "share_seed_harlan",
+                        Label = "Hold half back for valley barter",
+                        Hint = "+3 food, +3 wood, +3 morale",
+                        FoodDelta = 3,
+                        WoodDelta = 3,
+                        MoraleDelta = 3,
+                        SetFlag = "spring_seed_reserve",
+                        OutcomeText = "You plant a modest patch and seal a dry Mason jar of heirloom beans in the pantry—valley growers pay well for mountain-hardy seed."
+                    }
+                }
+            });
+
+            // Day 39: Mercer Family Beat - Milo's Schoolbook
+            list.Add(new StoryBeatDef
+            {
+                Id = "spring_milo_lessons",
+                Day = 39,
+                Act = 4,
+                Title = "The Schoolbook in the Glovebox",
+                Speaker = "Milo Mercer",
+                DefaultBody = "With the ridge road dry enough to hike, David salvages the last crate from the dead pickup—including Milo's water-stained fifth-grade reader and a brass pocket compass. At supper Milo traces the swollen pages and looks up. 'Are we going back to town when the truck's fixed, or is this home now?'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "clara_evening_lessons",
+                        Label = "Start evening lessons by the lantern",
+                        Hint = "+6 bond, +5 morale, Milo +6 morale",
+                        BondDelta = 6,
+                        MoraleDelta = 5,
+                        ChildMoraleDelta = 6,
+                        SetFlag = "milo_lessons",
+                        OutcomeText = "Clara clears the end of the trestle table for thirty minutes of reading and fractions each evening. The cabin sounds less like a shelter and more like a household."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "david_compass_craft",
+                        Label = "Teach him compass & timber craft",
+                        Hint = "+3 wood, +4 bond, Milo +5 morale",
+                        WoodDelta = 3,
+                        BondDelta = 4,
+                        MoraleDelta = 3,
+                        ChildMoraleDelta = 5,
+                        SetFlag = "milo_woodsman",
+                        OutcomeText = "David walks Milo along the ridge line, showing him how to shoot a bearing and spot dry standing deadfall. Milo carries the brass compass everywhere."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "promise_valley_trip",
+                        Label = "Promise a valley trip once summer opens",
+                        Hint = "+2 food, +4 morale, +3 bond",
+                        FoodDelta = 2,
+                        MoraleDelta = 4,
+                        BondDelta = 3,
+                        SetFlag = "promised_town_visit",
+                        OutcomeText = "You tell him the truth—when the summer pass is clear, you'll drive down together and decide as a family. Two forgotten tins of peaches from the cab sweeten supper."
+                    }
+                }
+            });
+
+            // Day 42: Rebuilding - Old Sawyers' Shed
+            list.Add(new StoryBeatDef
+            {
+                Id = "spring_mill_parts",
+                Day = 42,
+                Act = 4,
+                Title = "The Sawyers' Shed",
+                Speaker = "David Mercer",
+                DefaultBody = "Retreating snow beyond the timber yard uncovers a half-collapsed sawyers' shed. Beneath the rotted rafters lie straight sheets of corrugated roof iron, two good crosscut blades, and planks long enough to mend the creek footbridge.",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "haul_iron_and_blades",
+                        Label = "Haul the roof iron and saw blades",
+                        Hint = "+6 wood, +4 morale, +3 bond",
+                        WoodDelta = 6,
+                        MoraleDelta = 4,
+                        BondDelta = 3,
+                        SetFlag = "salvaged_mill_iron",
+                        OutcomeText = "A muddy afternoon of hauling stacks straight iron and seasoned lumber beside the workshop. Your axes and saws will hold an edge through summer."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "rig_creek_bridge",
+                        Label = "Shore up the creek footbridge",
+                        Hint = "-2 wood, +6 food, +4 morale",
+                        RequireWood = 2,
+                        WoodDelta = -2,
+                        FoodDelta = 6,
+                        MoraleDelta = 4,
+                        SetFlag = "creek_bridge_mended",
+                        OutcomeText = "With solid stringers pinned across the high-water stones, the far bank opens up—wild greens, dry morels, and deeper trout pools are ten minutes from the gate."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "rest_and_mend_tools",
+                        Label = "Oil boots and mend everyone's gear",
+                        Hint = "All +10 HP, +2 wood, +4 morale",
+                        AllHealthDelta = 10,
+                        WoodDelta = 2,
+                        MoraleDelta = 4,
+                        OutcomeText = "You skip the heavy haul, dry out the bedding in the sun, and put a clean bevel on every blade in camp. Blisters and aching backs finally ease."
+                    }
+                }
+            });
+
+            // Day 45: Late Spring Finale & Outside Contact
+            list.Add(new StoryBeatDef
+            {
+                Id = "spring_valley_post",
+                Day = 45,
+                Act = 4,
+                Title = "Word from the Valley",
+                Speaker = "Harlan",
+                DefaultBody = "Harlan's battered pickup rattles up to the palisade in warm late-May sun. He hands over a bundle of valley newspapers and taps his weather radio. 'Forest Service says it's shaping up for a hot, dry summer on the ridge. Road crews and hikers'll be up the pass by June. What do you want me telling folks down in town about Ironwood Camp?'",
+                Options = new List<StoryOptionDef>
+                {
+                    new StoryOptionDef
+                    {
+                        Id = "open_waystation",
+                        Label = "Tell them Ironwood is open to trade",
+                        Hint = "+5 food, +4 wood, +5 bond, +5 morale",
+                        FoodDelta = 5,
+                        WoodDelta = 4,
+                        BondDelta = 5,
+                        MoraleDelta = 5,
+                        SetFlag = "valley_trade_open",
+                        OutcomeText = "Harlan grins and chalks 'Mercer Camp — Open' on his dashboard clipboard. He leaves a crate of summer staples on credit; the pass won't be lonely this season."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "quiet_homestead",
+                        Label = "Keep it quiet—send salt and gauze",
+                        Hint = "All +12 HP, +4 food, +4 bond",
+                        AllHealthDelta = 12,
+                        FoodDelta = 4,
+                        BondDelta = 4,
+                        MoraleDelta = 3,
+                        SetFlag = "quiet_homestead",
+                        OutcomeText = "You'd rather earn the valley's trust on your own terms. Harlan nods, trades you salt and fresh bandages, and promises to keep your quiet."
+                    },
+                    new StoryOptionDef
+                    {
+                        Id = "ask_about_truck",
+                        Label = "Trade cedar for pickup gasket & belts",
+                        Hint = "-3 wood, +6 food, +6 morale, +4 bond",
+                        RequireWood = 3,
+                        WoodDelta = -3,
+                        FoodDelta = 6,
+                        MoraleDelta = 6,
+                        BondDelta = 4,
+                        SetFlag = "truck_parts_ordered",
+                        OutcomeText = "Harlan stacks seasoned cedar in his pickup bed and promises salvage belts, hoses, and a head gasket on his June run. Getting the truck rolling feels real now."
                     }
                 }
             });

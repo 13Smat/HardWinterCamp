@@ -26,6 +26,7 @@ namespace HardWinterCamp.Simulation
         TextSize,
         Quit,
         SkipToSpring,
+        JumpDay,
         Build,
         Drawer,
         Craft,
@@ -227,6 +228,13 @@ namespace HardWinterCamp.Simulation
                     break;
                 case "skiptospring":
                     parsed.Verb = PlaytestVerb.SkipToSpring;
+                    break;
+                case "jumpday":
+                    parsed.Verb = PlaytestVerb.JumpDay;
+                    if (parts.Length != 2) { error = "Usage: jumpday <day>"; return false; }
+                    int jd;
+                    if (!int.TryParse(parts[1], out jd)) { error = "Day must be an integer."; return false; }
+                    parsed.Seed = jd;
                     break;
                 case "build":
                     parsed.Verb = PlaytestVerb.Build;

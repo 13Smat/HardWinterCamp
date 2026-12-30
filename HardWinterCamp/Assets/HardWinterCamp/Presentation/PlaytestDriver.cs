@@ -242,6 +242,12 @@ namespace HardWinterCamp.Presentation
                     _game.SetStatus("Jumped to Spring Day 1.");
                     _game.SaveNow();
                     return false;
+                case PlaytestVerb.JumpDay:
+                    RequirePlay();
+                    _game.Sim.JumpToDayForPlaytest(command.Seed ?? SeasonCalendar.SpringStartDay);
+                    _game.SetStatus("Jumped to Day " + _game.Sim.State.Day + ".");
+                    _game.SaveNow();
+                    return false;
                 case PlaytestVerb.Build:
                     RequirePlay();
                     BuildingId bid;

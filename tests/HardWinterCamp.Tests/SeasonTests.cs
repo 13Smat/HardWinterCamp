@@ -16,7 +16,9 @@ namespace HardWinterCamp.Tests
             Assert.Equal(1, SeasonCalendar.DayOfSeason(21));
             Assert.Equal(15, SeasonCalendar.DayOfSeason(35));
             Assert.Equal("Winter Day 1/20", SeasonCalendar.ShortDayLabel(1));
-            Assert.Equal("Spring Day 1/15", SeasonCalendar.ShortDayLabel(21));
+            Assert.Equal("Spring Day 1/25", SeasonCalendar.ShortDayLabel(21));
+            Assert.Equal("Spring Day 16/25", SeasonCalendar.ShortDayLabel(36));
+            Assert.Equal("Spring Day 25/25", SeasonCalendar.ShortDayLabel(45));
             Assert.Equal(0, SeasonCalendar.VisualStage(20));
             Assert.Equal(1, SeasonCalendar.VisualStage(21));
             Assert.Equal(2, SeasonCalendar.VisualStage(28));
@@ -92,7 +94,7 @@ namespace HardWinterCamp.Tests
 
             GameSim sim = GameSim.NewRun(5, 1);
             sim.JumpToSpringForPlaytest();
-            sim.State.Day = SeasonCalendar.SpringDemoEndDay;
+            sim.State.Day = SeasonCalendar.SpringFullEndDay;
             sim.State.Food = 20;
             sim.State.Wood = 15;
             sim.State.Warmth = 75;
@@ -109,7 +111,7 @@ namespace HardWinterCamp.Tests
             Assert.Equal(DayPhase.Won, sim.State.Phase);
             Assert.True(sim.State.ReachedSpringDemoEnd);
             SpringEpilogueInfo ep = SpringStoryCatalog.BuildDemoEpilogue(sim.State);
-            Assert.Equal("Spring Takes Hold", ep.Title);
+            Assert.Equal("Spring Complete", ep.Title);
             Assert.NotEmpty(ep.Paragraphs);
         }
 
@@ -141,7 +143,44 @@ namespace HardWinterCamp.Tests
                 RunSummary r = PolicyRunner.PlayCampaign(seed, policy);
                 if (r.Phase == DayPhase.Won) wins++;
             }
-            Assert.True(wins >= 10, "Sensible policy should complete Winter + Early Spring reliably (got " + wins + "/20).");
+            Assert.True(wins >= 10, "Sensible policy should complete Winter + Full Spring reliably (got " + wins + "/20).");
+        }
+
+        [Fact]
+        public void Late_spring_days_36_to_45_have_grounded_story_beats_and_options()
+        {
+            GameSim sim = GameSim.NewRun(11, 1);
+            int[] lateDays = { 36, 39, 42, 45 };
+            foreach (int day in lateDays)
+            {
+                sim.JumpToDayForPlaytest(day);
+                StoryBeatDef beat = StoryCatalog.BeatForDay(sim.State, day);
+                Assert.NotNull(beat);
+                Assert.True(beat.Options.Count >= 3, "Day " + day + " should offer 3 meaningful choices");
+                Assert.False(string.IsNullOrWhiteSpace(beat.Title));
+                Assert.False(string.IsNullOrWhiteSpace(beat.DefaultBody));
+            }
+        }
+
+        [Fact]
+        public void Spring_moderate_warmth_does_not_trigger_winter_frost_chill()
+        {
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                GameSim sim = GameSim.NewRun(seed, 1);
+                sim.JumpToDayForPlaytest(30);
+                sim.State.Warmth = 40;
+                sim.State.Food = 20;
+                sim.State.Wood = 20;
+                sim.Assign(1, Job.Food);
+                sim.Assign(2, Job.Food);
+                sim.Assign(3, Job.Food);
+                sim.EndDay();
+                foreach (string line in sim.State.Log)
+                {
+                    Assert.DoesNotContain("deep chill in the frost", line);
+                }
+            }
         }
     }
 }

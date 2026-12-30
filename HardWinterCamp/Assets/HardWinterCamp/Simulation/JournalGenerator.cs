@@ -102,7 +102,11 @@ namespace HardWinterCamp.Simulation
             "The yard looked half brown and half green from the bunk window.",
             "I found a dry spot on the porch rail to sketch the mountains.",
             "Birds were louder than the wind when we stepped outside.",
-            "The stove only needed two splits to keep the cabin warm tonight."
+            "The stove only needed two splits to keep the cabin warm tonight.",
+            "I found a garter snake sunning itself on the flat rocks by the south gate.",
+            "Clover is coming up thick where the snowdrift used to block the smokehouse door.",
+            "Dad let me carry the brass compass when we checked the creek bend after lunch.",
+            "We propped the bunkhouse window open an inch and the whole room smelled like wet pine."
         };
 
         static readonly string[] SpringDavidOpeners =
@@ -114,7 +118,11 @@ namespace HardWinterCamp.Simulation
             "We left the shutter unlatched an extra hour to catch the longer light.",
             "Mud clings to everything this week, yet the camp feels alive again.",
             "Fresh pine shavings cover the porch step where I dressed a plank.",
-            "With the pass road visible below, every repair feels worth the sweat."
+            "With the pass road visible below, every repair feels worth the sweat.",
+            "The mud along the timber yard finally crusted over hard enough to roll the barrow.",
+            "I spent an hour after supper re-wedging the felling axe handle by the lantern.",
+            "Bees were thick in the chokecherry blossoms along the fence all afternoon.",
+            "Evenings are long enough now that we finish supper before the ridge goes dark."
         };
 
         static readonly string[] SpringClaraOpeners =
@@ -126,7 +134,11 @@ namespace HardWinterCamp.Simulation
             "The bunkroom feels lighter now that frost no longer seals the glass.",
             "We lingered over hot tea with the door cracked to the wet pine air.",
             "Spring light lasts noticeably longer on the ridge above the fence.",
-            "For the first time in weeks, the night outside sounds like water instead of ice."
+            "For the first time in weeks, the night outside sounds like water instead of ice.",
+            "I hung the winter quilts over the porch rail to air out in the May sun.",
+            "The first pale sprouts broke through the garden loam along the south fence today.",
+            "Milo read two chapters aloud by the lamp before his eyelids finally gave out.",
+            "Warm air drifted straight up from the valley this evening, carrying the scent of spruce resin."
         };
 
         static readonly string[] MiloOpeners =
@@ -852,7 +864,22 @@ namespace HardWinterCamp.Simulation
                         "Tomorrow brings more mud and heavy lifting, but for once the season is working with us.",
                         "Green shoots along the south wall remind us why holding on through the freeze was worth it.",
                         "We sat by the doorway after supper listening to the creek rush over thawed stones.",
-                        "Early spring is nearly behind us; the camp stands dry, stocked, and ready for what comes next."
+                        "Early spring is nearly behind us; the camp stands dry, stocked, and ready for what comes next.",
+                        "Wild onions and nettles along the creek bank put real color back into the stew pot.",
+                        "With the last snowdrifts gone from the yard, the palisade looks bigger than I remembered.",
+                        "Every nail we drove into the cabin ridge this week is one less leak to fear in June.",
+                        "The dirt along the south fence has warmed enough to hold a handful of bean seed.",
+                        "A hawk circled slow over the timberline all afternoon without a single snow squall in sight.",
+                        "We left our heavy mittens on the shelf today—bare hands could finally work the rope and saw.",
+                        "Creek water ran clear over the gravel bars, cold on the wrists but clean enough to boil fast.",
+                        "The pass road below the gate is drying into hard ruts that could carry a valley pickup.",
+                        "Milo fell asleep with his compass on the windowsill, already planning tomorrow's walk.",
+                        "You can feel the season turning toward summer in the way the pine needles smell at dusk.",
+                        "Repairing what winter broke takes patience, yet the camp feels sturdier every evening.",
+                        "Lantern light spills out across green grass now instead of crusted drifts.",
+                        "We spoke quietly about summer plans over tea, no longer counting only until morning.",
+                        "The garden rows are marked with cedar stakes, a quiet promise that we intend to stay.",
+                        "May is nearly spent, and for the first time since the truck broke down, the future feels open."
                     };
                 return PickUnused(springLines, pick + ctx.Day, used);
             }

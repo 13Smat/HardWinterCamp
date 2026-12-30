@@ -205,21 +205,39 @@ namespace HardWinterCamp.Simulation
         /// <summary>Playtest-only helper to jump cleanly to Spring Day 1 (Day 21) with a viable camp.</summary>
         public void JumpToSpringForPlaytest()
         {
-            State.WinterEnding = StoryCatalog.EvaluateEnding(State);
-            State.Day = SeasonCalendar.SpringStartDay;
-            State.Season = Season.Spring;
-            State.Act = 4;
+            JumpToDayForPlaytest(SeasonCalendar.SpringStartDay);
+        }
+
+        /// <summary>Playtest-only helper to jump cleanly to any playable day with a viable camp.</summary>
+        public void JumpToDayForPlaytest(int targetDay)
+        {
+            int day = Clamp(targetDay, 1, SeasonCalendar.PlayableCampaignEndDay);
+            if (day > Rules.WinterDays && State.WinterEnding == EndingId.None)
+            {
+                State.WinterEnding = StoryCatalog.EvaluateEnding(State);
+            }
+            State.Day = day;
+            State.Season = SeasonCalendar.SeasonForDay(day);
+            State.Act = StoryCatalog.ActForDay(day);
             State.PendingChapter = 0;
             State.PendingJournal = false;
-            State.Phase = DayPhase.Planning;
             State.PendingEvent = EventKind.None;
             State.PendingStoryId = "";
+            State.Phase = DayPhase.Planning;
             State.DayResolved = false;
             State.TodayStorm = false;
-            State.Food = Math.Max(State.Food, 10);
-            State.Wood = Math.Max(State.Wood, 8);
+            State.Food = Math.Max(State.Food, 12);
+            State.Wood = Math.Max(State.Wood, 12);
             State.Warmth = Math.Max(State.Warmth, 72);
-            BeginMorning();
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                if (State.Survivors[i].Alive)
+                {
+                    State.Survivors[i].Job = Job.Unassigned;
+                    State.Survivors[i].ForcedRestToday = false;
+                }
+            }
+            CaptureDayStartSnapshot();
         }
 
         public void ForceStormToday(bool warned)
@@ -1068,7 +1086,8 @@ namespace HardWinterCamp.Simulation
             State.Warmth = Clamp(warmth, 0, 100);
             int chillSickChance = State.Warmth < 30 ? 45 : 25;
             if (State.HasBuilding(BuildingId.WellAndBarrel)) chillSickChance /= 2;
-            if (State.Day >= 6 && State.Warmth < 48 && rng.Chance(chillSickChance))
+            int chillWarmthThreshold = State.Season == Season.Winter ? 48 : (State.Season == Season.Spring ? 24 : 0);
+            if (State.Day >= 6 && chillWarmthThreshold > 0 && State.Warmth < chillWarmthThreshold && rng.Chance(chillSickChance))
             {
                 for (int i = 0; i < State.Survivors.Count; i++)
                 {
@@ -1076,7 +1095,9 @@ namespace HardWinterCamp.Simulation
                     if (s.Alive && !s.Sick && s.Job != Job.Rest)
                     {
                         s.Sick = true;
-                        AddLog(s.Name + " catches a deep chill in the frost.");
+                        AddLog(State.Season == Season.Winter
+                            ? (s.Name + " catches a deep chill in the frost.")
+                            : (s.Name + " catches a damp chill after a cold spring night."));
                         break;
                     }
                 }
@@ -1160,7 +1181,8 @@ namespace HardWinterCamp.Simulation
             }
 
             SeededRng rng = Rng();
-            if (!rng.Chance(50))
+            int randomEventChance = State.Season == Season.Winter ? 50 : 32;
+            if (!rng.Chance(randomEventChance))
             {
                 State.RngState = rng.State;
                 AdvanceToNextMorningOrWin();
@@ -1235,14 +1257,14 @@ namespace HardWinterCamp.Simulation
                 return;
             }
 
-            if (State.Day >= SeasonCalendar.SpringDemoEndDay)
+            if (State.Day >= SeasonCalendar.PlayableCampaignEndDay)
             {
                 State.Phase = DayPhase.Won;
                 State.ReachedSpringDemoEnd = true;
                 State.PendingEvent = EventKind.None;
                 State.PendingStoryId = "";
                 State.Ending = State.WinterEnding != EndingId.None ? State.WinterEnding : StoryCatalog.EvaluateEnding(State);
-                State.OutcomeReason = "Spring has taken hold at Ironwood Camp (End of Early-Spring Demo).";
+                State.OutcomeReason = "Spring complete at Ironwood Camp (Day " + State.Day + ").";
                 AddLog(State.OutcomeReason);
                 return;
             }
@@ -1417,6 +1439,10 @@ namespace HardWinterCamp.Simulation
                 {
                     int nightHeal = HasLivingNurse(s.Id) ? 8 : 4;
                     s.Injury = Clamp(s.Injury - nightHeal, 0, 100);
+                }
+                if (State.Season != Season.Winter && unfed == 0 && rations == RationLevel.Full && !s.Sick && State.Warmth >= coldThreshold && s.Health < 100)
+                {
+                    s.Health = Clamp(s.Health + 2, 0, 100);
                 }
             }
         }

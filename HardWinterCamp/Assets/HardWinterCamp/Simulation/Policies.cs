@@ -165,7 +165,9 @@ namespace HardWinterCamp.Simulation
                 "signal_fire", "ridge_crate",
                 "nora_join", "nora_trade",
                 "debt_haul", "debt_feast",
-                "final_huddle", "final_burn"
+                "final_huddle", "final_burn",
+                "claim_caretaker", "patch_timber", "build_weir", "trade_wood_for_food", "bank_stove",
+                "plant_together", "clara_evening_lessons", "rig_creek_bridge", "open_waystation"
             };
             for (int p = 0; p < preferred.Length; p++)
             {
@@ -256,7 +258,8 @@ namespace HardWinterCamp.Simulation
                 "skip_birthday", "milo_crawl", "come_down_early", "conserve_signal",
                 "patch_with_bunks", "nora_refused", "scold_milo", "milo_back_bunk", "debt_ration",
                 "turn_in_early", "padlock_larder", "final_burn", "couple_keep_distance",
-                "keep_independent", "patch_timber", "fish_careful", "trade_wood_for_food", "bank_stove"
+                "keep_independent", "patch_timber", "fish_careful", "trade_wood_for_food", "bank_stove",
+                "plant_fast", "david_compass_craft", "haul_iron_and_blades", "quiet_homestead"
             };
             for (int p = 0; p < preferred.Length; p++)
             {
@@ -284,7 +287,9 @@ namespace HardWinterCamp.Simulation
                 "milo_hold_lantern", "couple_burn_tea", "couple_make_peace",
                 "save_peaches_note", "pry_floor", "blaze_own_trail", "ridge_crate",
                 "rebuild_flue", "nora_trade", "praise_milo", "debt_haul",
-                "apologize_openly", "milo_keeps_key", "final_burn"
+                "apologize_openly", "milo_keeps_key", "final_burn",
+                "ask_medicine", "milo_helps_roof", "build_weir", "share_coffee", "bank_stove",
+                "plant_together", "clara_evening_lessons", "rig_creek_bridge", "open_waystation"
             };
             for (int p = 0; p < preferred.Length; p++)
             {
@@ -327,7 +332,7 @@ namespace HardWinterCamp.Simulation
         {
             GameSim sim = GameSim.NewRun(seed, 1);
             int guard = 0;
-            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 160)
+            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 400)
             {
                 if (stopAfterWinter && sim.State.Season != Season.Winter)
                 {
