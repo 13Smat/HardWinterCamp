@@ -26,6 +26,8 @@ namespace HardWinterCamp.Simulation
         TextSize,
         Quit,
         SkipToSpring,
+        Build,
+        Drawer,
         Help
     }
 
@@ -225,6 +227,15 @@ namespace HardWinterCamp.Simulation
                 case "skiptospring":
                     parsed.Verb = PlaytestVerb.SkipToSpring;
                     break;
+                case "build":
+                    parsed.Verb = PlaytestVerb.Build;
+                    if (parts.Length != 2) { error = "Usage: build <cabin|smokehouse|traps|well|workshop|garden>"; return false; }
+                    parsed.Argument1 = parts[1];
+                    break;
+                case "drawer":
+                    parsed.Verb = PlaytestVerb.Drawer;
+                    parsed.Argument1 = parts.Length >= 2 ? parts[1].ToLowerInvariant() : "close";
+                    break;
                 case "help":
                     parsed.Verb = PlaytestVerb.Help;
                     break;
@@ -247,6 +258,7 @@ namespace HardWinterCamp.Simulation
                 case "heat": job = Job.Heat; return true;
                 case "scout": job = Job.Scout; return true;
                 case "rest": job = Job.Rest; return true;
+                case "build": job = Job.Build; return true;
                 default: return false;
             }
         }

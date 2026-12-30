@@ -242,6 +242,19 @@ namespace HardWinterCamp.Presentation
                     _game.SetStatus("Jumped to Spring Day 1.");
                     _game.SaveNow();
                     return false;
+                case PlaytestVerb.Build:
+                    RequirePlay();
+                    BuildingId bid;
+                    if (!BuildingCatalog.TryParse(command.Argument1, out bid))
+                        throw new InvalidOperationException("Unknown building: " + command.Argument1);
+                    _game.Sim.StartBuilding(bid);
+                    _game.SetStatus("Started building " + BuildingCatalog.Get(bid).Name + ".");
+                    _game.SaveNow();
+                    return false;
+                case PlaytestVerb.Drawer:
+                    RequirePlay();
+                    _game.SetBuildDrawerOpen(command.Argument1 == "build");
+                    return false;
                 case PlaytestVerb.EndDay:
                     RequirePlay();
                     int before = _game.Sim.State.Day;

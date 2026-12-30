@@ -244,6 +244,24 @@ namespace HardWinterCamp.Simulation
             return list;
         }
 
+        public void StartBuilding(BuildingId id)
+        {
+            string reason;
+            if (!BuildingCatalog.CanStart(State, id, out reason))
+            {
+                throw new InvalidOperationException(reason);
+            }
+            BuildingDef def = BuildingCatalog.Get(id);
+            State.Wood -= def.WoodCost;
+            State.Food -= def.FoodCost;
+            State.ActiveBuildId = (int)id;
+            if (BuildingCatalog.GetProgress(State, id) == null)
+            {
+                State.Buildings.Add(new BuildingProgress { Id = id, DaysDone = 0, Built = false });
+            }
+            AddLog("Started building " + def.Name + " (" + def.LaborDays + " work " + (def.LaborDays == 1 ? "day" : "days") + ").");
+        }
+
         public void SetRations(RationLevel rations)
         {
             RequirePhase(DayPhase.Planning);
@@ -694,6 +712,10 @@ namespace HardWinterCamp.Simulation
                     {
                         gain += Rules.SpringFoodForageBonus;
                     }
+                    if (State.HasBuilding(BuildingId.Smokehouse))
+                    {
+                        gain += 1;
+                    }
                     if (State.ScoutedToday)
                     {
                         gain += 1;
@@ -778,6 +800,35 @@ namespace HardWinterCamp.Simulation
                     }
                     if (!string.IsNullOrEmpty(exp.LogLine)) AddLog(exp.LogLine);
                 }
+                else if (job == Job.Build)
+                {
+                    if (State.ActiveBuildId >= 0)
+                    {
+                        BuildingId bId = (BuildingId)State.ActiveBuildId;
+                        BuildingDef bDef = BuildingCatalog.Get(bId);
+                        BuildingProgress prog = BuildingCatalog.GetProgress(State, bId);
+                        if (prog == null)
+                        {
+                            prog = new BuildingProgress { Id = bId, DaysDone = 0, Built = false };
+                            State.Buildings.Add(prog);
+                        }
+                        if (!prog.Built)
+                        {
+                            prog.DaysDone += 1;
+                            if (prog.DaysDone >= bDef.LaborDays)
+                            {
+                                prog.Built = true;
+                                State.ActiveBuildId = -1;
+                                ShiftAllMorale(5);
+                                AddLog("Completed " + bDef.Name + "!");
+                            }
+                            else
+                            {
+                                AddLog(s.Name + " worked on " + bDef.Name + " (" + prog.DaysDone + "/" + bDef.LaborDays + ").");
+                            }
+                        }
+                    }
+                }
                 else if (job == Job.Rest)
                 {
                     if (_todayCtx != null) _todayCtx.RestWorkers.Add(s.Name);
@@ -857,6 +908,8 @@ namespace HardWinterCamp.Simulation
             }
 
             State.Wood += woodGain;
+            int passiveFood = BuildingCatalog.PassiveDailyFood(State);
+            foodGain += passiveFood;
             State.Food += foodGain;
             if (_todayCtx != null) { _todayCtx.WoodGathered = woodGain; _todayCtx.FoodGathered = foodGain; }
             State.Wood -= heatWood;
@@ -945,6 +998,7 @@ namespace HardWinterCamp.Simulation
             }
 
             int nightWood = Rules.NightWoodNeedFor(State.Day, eaters);
+            if (State.HasBuilding(BuildingId.InsulatedCabin)) nightWood = Math.Max(1, nightWood - 1);
             int fedLoss = Rules.FedWarmthLossForDay(State.Day);
             bool hearthFed = State.Wood >= nightWood;
             if (hearthFed)
@@ -975,7 +1029,9 @@ namespace HardWinterCamp.Simulation
                 AddLog("Cold spring rain sweeps across the clearing.");
             }
             State.Warmth = Clamp(warmth, 0, 100);
-            if (State.Day >= 6 && State.Warmth < 48 && rng.Chance(State.Warmth < 30 ? 45 : 25))
+            int chillSickChance = State.Warmth < 30 ? 45 : 25;
+            if (State.HasBuilding(BuildingId.WellAndBarrel)) chillSickChance /= 2;
+            if (State.Day >= 6 && State.Warmth < 48 && rng.Chance(chillSickChance))
             {
                 for (int i = 0; i < State.Survivors.Count; i++)
                 {
@@ -1274,8 +1330,9 @@ namespace HardWinterCamp.Simulation
                 else if (rations == RationLevel.Short) s.Hunger = Clamp(s.Hunger + (s.IsChild ? 10 : 6), 0, 100);
                 else s.Hunger = Clamp(s.Hunger - 26, 0, 100);
 
-                if (State.Warmth <= 0) s.Cold = Clamp(s.Cold + (s.IsChild ? 28 : 20), 0, 100);
-                else if (State.Warmth < coldThreshold) s.Cold = Clamp(s.Cold + (s.IsChild ? 16 : 11), 0, 100);
+                int cabinColdCut = State.HasBuilding(BuildingId.InsulatedCabin) ? 5 : 0;
+                if (State.Warmth <= 0) s.Cold = Clamp(s.Cold + Math.Max(4, (s.IsChild ? 28 : 20) - cabinColdCut), 0, 100);
+                else if (State.Warmth < coldThreshold) s.Cold = Clamp(s.Cold + Math.Max(2, (s.IsChild ? 16 : 11) - cabinColdCut), 0, 100);
                 else if (State.Warmth >= 55) s.Cold = Clamp(s.Cold - 28, 0, 100);
                 else s.Cold = Clamp(s.Cold - 20, 0, 100);
 

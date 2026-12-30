@@ -103,6 +103,7 @@ namespace HardWinterCamp.Presentation
             GUI.DrawTexture(new Rect(originX, originY, W * Scale, H * Scale), _ground);
 
             DrawStores(state, originX, originY);
+            DrawCampUpgrades(state, originX, originY, time);
             DrawFire(state, originX, originY, time, nightAmount);
             DrawFamilyCabinSmoke(state, originX, originY, time);
 
@@ -239,6 +240,71 @@ namespace HardWinterCamp.Presentation
         {
             Texture2D tex = _sprites[key];
             GUI.DrawTexture(new Rect(ox + sx * Scale, oy + sy * Scale, tex.width * Scale, tex.height * Scale), tex);
+        }
+
+        void DrawCampUpgrades(GameState state, float ox, float oy, float time)
+        {
+            if (state.HasBuilding(BuildingId.InsulatedCabin))
+            {
+                RectAt(ox, oy, 70, 149, 44, 3, new Color(0.74f, 0.56f, 0.34f));
+                RectAt(ox, oy, 206, 149, 44, 3, new Color(0.74f, 0.56f, 0.34f));
+            }
+            if (state.HasBuilding(BuildingId.Smokehouse))
+            {
+                RectAt(ox, oy, 236, 134, 24, 3, new Color(0.54f, 0.56f, 0.60f));
+                float drift = Mathf.Sin(time * 1.8f) * 2f;
+                RectAt(ox, oy, 247 + drift, 111 - ((time * 5f) % 8f), 3, 3, new Color(0.84f, 0.86f, 0.90f, 0.48f));
+            }
+            if (state.HasBuilding(BuildingId.TrapLine))
+            {
+                Color stake = new Color(0.56f, 0.39f, 0.22f);
+                RectAt(ox, oy, 256, 82, 2, 7, stake);
+                RectAt(ox, oy, 266, 86, 2, 7, stake);
+                RectAt(ox, oy, 276, 83, 2, 7, stake);
+                RectAt(ox, oy, 257, 84, 20, 1, new Color(0.76f, 0.72f, 0.62f, 0.8f));
+            }
+            if (state.HasBuilding(BuildingId.WellAndBarrel))
+            {
+                RectAt(ox, oy, 118, 140, 12, 8, new Color(0.52f, 0.55f, 0.60f));
+                RectAt(ox, oy, 120, 141, 8, 4, new Color(0.24f, 0.42f, 0.58f));
+                RectAt(ox, oy, 118, 134, 1, 7, new Color(0.48f, 0.32f, 0.18f));
+                RectAt(ox, oy, 129, 134, 1, 7, new Color(0.48f, 0.32f, 0.18f));
+                RectAt(ox, oy, 117, 132, 14, 3, new Color(0.54f, 0.36f, 0.20f));
+                RectAt(ox, oy, 133, 142, 6, 7, new Color(0.46f, 0.30f, 0.16f));
+                RectAt(ox, oy, 133, 144, 6, 1, new Color(0.32f, 0.34f, 0.38f));
+            }
+            if (state.HasBuilding(BuildingId.Workshop))
+            {
+                RectAt(ox, oy, 42, 128, 22, 14, new Color(0.48f, 0.33f, 0.20f));
+                RectAt(ox, oy, 40, 125, 26, 4, new Color(0.36f, 0.26f, 0.18f));
+                RectAt(ox, oy, 45, 134, 16, 4, new Color(0.68f, 0.52f, 0.32f));
+                RectAt(ox, oy, 58, 131, 4, 3, new Color(0.75f, 0.78f, 0.82f));
+            }
+            if (state.HasBuilding(BuildingId.GardenPlot))
+            {
+                RectAt(ox, oy, 194, 130, 28, 16, new Color(0.32f, 0.23f, 0.15f));
+                RectAt(ox, oy, 193, 129, 30, 1, new Color(0.56f, 0.40f, 0.24f));
+                RectAt(ox, oy, 193, 146, 30, 1, new Color(0.56f, 0.40f, 0.24f));
+                Color sprout = state.Season == Season.Winter ? new Color(0.52f, 0.56f, 0.50f) : new Color(0.36f, 0.74f, 0.30f);
+                for (int r = 0; r < 3; r++)
+                {
+                    for (int c = 0; c < 5; c++)
+                    {
+                        RectAt(ox, oy, 197 + c * 5, 132 + r * 5, 2, 2, sprout);
+                    }
+                }
+            }
+            BuildingDef active = BuildingCatalog.ActiveProject(state);
+            if (active != null)
+            {
+                float sx = active.MapX - 10f;
+                float sy = active.MapY - 8f;
+                Color pole = new Color(0.84f, 0.68f, 0.36f, 0.92f);
+                RectAt(ox, oy, sx, sy, 2, 14, pole);
+                RectAt(ox, oy, sx + 18, sy, 2, 14, pole);
+                RectAt(ox, oy, sx, sy + 4, 20, 2, pole);
+                RectAt(ox, oy, sx, sy + 10, 20, 2, pole);
+            }
         }
 
         void DrawStores(GameState state, float ox, float oy)

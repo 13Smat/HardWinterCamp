@@ -814,6 +814,7 @@ namespace HardWinterCamp.Presentation
         float _panelX = 844f;
         float _panelW = 420f;
         bool _logOpen;
+        bool _buildOpen;
         bool _showChoiceEffects;
         bool _confirmRestart;
         bool _day1HintsDismissed;
@@ -1127,16 +1128,28 @@ namespace HardWinterCamp.Presentation
                     : (state.Log.Count > 0 ? state.Log[state.Log.Count - 1] : ""));
             int size = GUI.skin.label.fontSize;
             GUI.skin.label.fontSize = 14;
-            DrawTinted(new Rect(logX, by + 5, logRight - logX - 84f, 24), latest, new Color(0.78f, 0.81f, 0.86f));
+            DrawTinted(new Rect(logX, by + 5, Mathf.Max(60f, logRight - logX - 180f), 24), latest, new Color(0.78f, 0.81f, 0.86f));
             GUI.skin.label.fontSize = size;
+            string campBtnLabel = _buildOpen ? "Close" : (state.ActiveBuildId >= 0 ? "Camp*" : "Camp");
+            if (GUI.Button(new Rect(logRight - 178f, by, 86, 34), campBtnLabel))
+            {
+                PlayClick();
+                _buildOpen = !_buildOpen;
+                if (_buildOpen) _logOpen = false;
+            }
             if (GUI.Button(new Rect(logRight - 86f, by, 86, 34), _logOpen ? "Close" : "Journal"))
             {
                 PlayClick();
                 _logOpen = !_logOpen;
+                if (_logOpen) _buildOpen = false;
             }
             if (_logOpen)
             {
                 DrawLogDrawer(state, by);
+            }
+            if (_buildOpen)
+            {
+                DrawBuildDrawer(state, by);
             }
 
             if (state.Phase == DayPhase.Planning)
@@ -1794,6 +1807,110 @@ namespace HardWinterCamp.Presentation
             _selectedJob.active.textColor = new Color(0.10f, 0.07f, 0.02f);
             _selectedJob.focused.textColor = new Color(0.10f, 0.07f, 0.02f);
             _selectedJob.fontStyle = FontStyle.Bold;
+        }
+
+        public void SetBuildDrawerOpen(bool open)
+        {
+            _buildOpen = open;
+            if (open) _logOpen = false;
+        }
+
+        void DrawBuildDrawer(GameState state, float bottomBarTop)
+        {
+            float dw = Mathf.Max(420f, _panelW);
+            float dx = _panelX;
+            float dy = _layout.ContentTop;
+            float dh = Mathf.Max(340f, bottomBarTop - dy - 10f);
+            DrawOpaquePanel(new Rect(dx, dy, dw, dh), "CAMP BUILDINGS & UPGRADES");
+
+            int prevSize = GUI.skin.label.fontSize;
+            float cy = dy + 42f;
+            float innerX = dx + 14f;
+            float innerW = dw - 28f;
+
+            BuildingDef active = BuildingCatalog.ActiveProject(state);
+            GUI.skin.label.fontSize = 13;
+            string headerNote = active != null
+                ? ("Active project: " + active.Name + " (" + (BuildingCatalog.GetProgress(state, active.Id)?.DaysDone ?? 0) + "/" + active.LaborDays + " work days)")
+                : "Select a structure to build, then assign someone to Build.";
+            DrawTinted(new Rect(innerX, cy, innerW, 20f), headerNote, new Color(0.95f, 0.80f, 0.45f));
+            cy += 24f;
+
+            IReadOnlyList<BuildingDef> all = BuildingCatalog.All;
+            float rowH = 44f;
+            for (int i = 0; i < all.Count; i++)
+            {
+                BuildingDef def = all[i];
+                BuildingProgress prog = BuildingCatalog.GetProgress(state, def.Id);
+                bool built = prog != null && prog.Built;
+                bool inProg = state.ActiveBuildId == (int)def.Id && !built;
+
+                Fill(new Rect(innerX, cy, innerW, rowH - 4f), inProg ? new Color(0.24f, 0.21f, 0.14f, 0.92f) : new Color(0.14f, 0.16f, 0.21f, 0.88f));
+
+                GUI.skin.label.fontSize = 14;
+                string costText = def.FoodCost > 0 ? (def.WoodCost + "w, " + def.FoodCost + "f · " + def.LaborDays + "d") : (def.WoodCost + "w · " + def.LaborDays + "d");
+                DrawTinted(new Rect(innerX + 8f, cy + 2f, innerW - 110f, 20f), def.Name + "  (" + costText + ")", built ? new Color(0.58f, 0.88f, 0.56f) : Color.white);
+                GUI.skin.label.fontSize = 12;
+                DrawTinted(new Rect(innerX + 8f, cy + 20f, innerW - 110f, 18f), def.EffectSummary, new Color(0.74f, 0.78f, 0.84f));
+
+                Rect btnR = new Rect(innerX + innerW - 96f, cy + 6f, 88f, 28f);
+                if (built)
+                {
+                    DrawTinted(btnR, "Built", new Color(0.56f, 0.88f, 0.54f));
+                }
+                else if (inProg)
+                {
+                    DrawTinted(btnR, (prog != null ? prog.DaysDone : 0) + "/" + def.LaborDays + " days", new Color(0.96f, 0.78f, 0.36f));
+                }
+                else
+                {
+                    string reason;
+                    bool ok = BuildingCatalog.CanStart(state, def.Id, out reason);
+                    bool prevEn = GUI.enabled;
+                    GUI.enabled = prevEn && ok;
+                    string label = def.SpringOnly && state.Season == Season.Winter ? "Spring" : "Start";
+                    if (GUI.Button(btnR, new GUIContent(label, ok ? ("Start " + def.Name) : reason)))
+                    {
+                        PlayClick();
+                        try
+                        {
+                            _sim.StartBuilding(def.Id);
+                            _status = "Started " + def.Name + ".";
+                            SaveNow();
+                        }
+                        catch (Exception ex) { _status = ex.Message; }
+                    }
+                    GUI.enabled = prevEn;
+                }
+                cy += rowH;
+            }
+
+            if (active != null && state.Phase == DayPhase.Planning)
+            {
+                cy += 4f;
+                GUI.skin.label.fontSize = 13;
+                DrawTinted(new Rect(innerX, cy, innerW, 20f), "Assign builder today:", new Color(0.90f, 0.85f, 0.72f));
+                cy += 22f;
+                float bx = innerX;
+                for (int i = 0; i < state.Survivors.Count; i++)
+                {
+                    Survivor s = state.Survivors[i];
+                    if (!s.Alive || s.ForcedRestToday) continue;
+                    string shortName = s.Name.IndexOf(' ') > 0 ? s.Name.Substring(0, s.Name.IndexOf(' ')) : s.Name;
+                    bool assigned = s.Job == Job.Build;
+                    if (GUI.Button(new Rect(bx, cy, 78f, 28f), assigned ? (shortName + "*") : shortName))
+                    {
+                        PlayClick();
+                        _sim.Assign(s.Id, Job.Build);
+                        _status = s.Name + " assigned to build " + active.Name + ".";
+                        SaveNow();
+                    }
+                    bx += 84f;
+                    if (bx + 78f > innerX + innerW) break;
+                }
+            }
+
+            GUI.skin.label.fontSize = prevSize;
         }
 
         void DrawLogDrawer(GameState state, float bottomBarTop)
@@ -2848,6 +2965,10 @@ namespace HardWinterCamp.Presentation
             {
                 GUI.skin.label.fontSize = 13;
                 DrawTinted(new Rect(x, y, w, 22f), "must rest", new Color(1f, 0.48f, 0.40f));
+            }
+            else if (s.Job == Job.Build)
+            {
+                DrawTinted(new Rect(x, y, w, 20f), "build " + s.Health, new Color(0.96f, 0.78f, 0.36f));
             }
             else if (s.Sick)
             {

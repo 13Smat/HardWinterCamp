@@ -10,7 +10,8 @@ namespace HardWinterCamp.Simulation
         Food = 2,
         Heat = 3,
         Scout = 4,
-        Rest = 5
+        Rest = 5,
+        Build = 6
     }
 
     public enum DayPhase
@@ -237,6 +238,8 @@ namespace HardWinterCamp.Simulation
         public List<string> Log = new List<string>();
         public List<string> StoryFlags = new List<string>();
         public List<JournalEntry> Journal = new List<JournalEntry>();
+        public int ActiveBuildId = -1;
+        public List<BuildingProgress> Buildings = new List<BuildingProgress>();
 
         public GameState Clone()
         {
@@ -274,7 +277,8 @@ namespace HardWinterCamp.Simulation
                 WinterEnding = WinterEnding,
                 ReachedSpringDemoEnd = ReachedSpringDemoEnd,
                 DayResolved = DayResolved,
-                OutcomeReason = OutcomeReason
+                OutcomeReason = OutcomeReason,
+                ActiveBuildId = ActiveBuildId
             };
             for (int i = 0; i < Survivors.Count; i++)
             {
@@ -283,6 +287,7 @@ namespace HardWinterCamp.Simulation
             copy.Log.AddRange(Log);
             copy.StoryFlags.AddRange(StoryFlags);
             for (int i = 0; i < Journal.Count; i++) copy.Journal.Add(Journal[i].Clone());
+            for (int i = 0; i < Buildings.Count; i++) copy.Buildings.Add(Buildings[i].Clone());
             return copy;
         }
 
@@ -343,6 +348,11 @@ namespace HardWinterCamp.Simulation
             {
                 StoryFlags.Add(flag);
             }
+        }
+
+        public bool HasBuilding(BuildingId id)
+        {
+            return BuildingCatalog.IsBuilt(this, id);
         }
 
         public Survivor Find(int id)

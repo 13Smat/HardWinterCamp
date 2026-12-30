@@ -44,6 +44,7 @@ namespace HardWinterCamp.Simulation
             WriteBool(sb, "reachedSpringDemoEnd", state.ReachedSpringDemoEnd, false);
             WriteBool(sb, "dayResolved", state.DayResolved, false);
             WriteString(sb, "outcomeReason", state.OutcomeReason ?? "", false);
+            WriteInt(sb, "activeBuildId", state.ActiveBuildId, false);
 
             sb.Append(",\"survivors\":[");
             for (int i = 0; i < state.Survivors.Count; i++)
@@ -74,6 +75,18 @@ namespace HardWinterCamp.Simulation
             {
                 if (i > 0) sb.Append(',');
                 WriteJournalEntry(sb, state.Journal[i]);
+            }
+            sb.Append(']');
+
+            sb.Append(",\"buildings\":[");
+            for (int i = 0; i < state.Buildings.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append('{');
+                WriteInt(sb, "id", (int)state.Buildings[i].Id, true);
+                WriteInt(sb, "daysDone", state.Buildings[i].DaysDone, false);
+                WriteBool(sb, "built", state.Buildings[i].Built, false);
+                sb.Append('}');
             }
             sb.Append(']');
 
@@ -152,6 +165,8 @@ namespace HardWinterCamp.Simulation
                 case "reachedSpringDemoEnd": state.ReachedSpringDemoEnd = reader.ReadBool(); break;
                 case "dayResolved": state.DayResolved = reader.ReadBool(); break;
                 case "outcomeReason": state.OutcomeReason = reader.ReadString(); break;
+                case "activeBuildId": state.ActiveBuildId = reader.ReadInt(); break;
+                case "buildings": ReadBuildings(reader, state); break;
                 case "survivors": ReadSurvivors(reader, state); break;
                 case "log": ReadLog(reader, state); break;
                 case "storyFlags": ReadStringList(reader, state.StoryFlags); break;
@@ -231,6 +246,37 @@ namespace HardWinterCamp.Simulation
                 if (!first) reader.Expect(',');
                 first = false;
                 target.Add(reader.ReadString());
+            }
+            reader.Expect(']');
+        }
+
+        static void ReadBuildings(Reader reader, GameState state)
+        {
+            reader.Expect('[');
+            bool first = true;
+            while (!reader.Peek(']'))
+            {
+                if (!first) reader.Expect(',');
+                first = false;
+                var b = new BuildingProgress();
+                reader.Expect('{');
+                bool bFirst = true;
+                while (!reader.Peek('}'))
+                {
+                    if (!bFirst) reader.Expect(',');
+                    bFirst = false;
+                    string k = reader.ReadString();
+                    reader.Expect(':');
+                    switch (k)
+                    {
+                        case "id": b.Id = (BuildingId)reader.ReadInt(); break;
+                        case "daysDone": b.DaysDone = reader.ReadInt(); break;
+                        case "built": b.Built = reader.ReadBool(); break;
+                        default: reader.SkipValue(); break;
+                    }
+                }
+                reader.Expect('}');
+                state.Buildings.Add(b);
             }
             reader.Expect(']');
         }

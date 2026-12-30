@@ -100,6 +100,10 @@ namespace HardWinterCamp.Simulation
                     {
                         gain += Rules.SpringFoodForageBonus;
                     }
+                    if (state.HasBuilding(BuildingId.Smokehouse))
+                    {
+                        gain += 1;
+                    }
                     if (state.ScoutedToday)
                     {
                         gain += 1;
@@ -127,6 +131,7 @@ namespace HardWinterCamp.Simulation
                 }
             }
 
+            foodGain += BuildingCatalog.PassiveDailyFood(state);
             forecast.FoodGathered = foodGain;
             forecast.WoodGathered = woodGain;
             forecast.HeatWoodUsed = heatWood;
@@ -151,6 +156,7 @@ namespace HardWinterCamp.Simulation
             forecast.HungryPossible = foodAfterMin < foodNeed;
 
             int nightWood = Rules.NightWoodNeedFor(state.Day, eaters);
+            if (state.HasBuilding(BuildingId.InsulatedCabin)) nightWood = Math.Max(1, nightWood - 1);
             int fedLoss = Rules.FedWarmthLossForDay(state.Day);
             bool hearthFedMin = woodAfterMin >= nightWood;
             bool hearthFedMax = woodAfterMax >= nightWood;
