@@ -485,7 +485,7 @@ namespace HardWinterCamp.Presentation
             RefreshSaveRecap();
             bool hasRecap = !string.IsNullOrEmpty(_saveRecapHeader);
             float w = 580f;
-            float h = hasRecap ? 620f : 540f;
+            float h = hasRecap ? 684f : 604f;
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
             if (y < 20f) y = 20f;
@@ -513,7 +513,7 @@ namespace HardWinterCamp.Presentation
 
             GUI.skin.label.fontSize = 13;
             DrawTinted(new Rect(x + 40, y + 170, w - 80, 22),
-                "3 ACTS  •  15 STORY NIGHTS  •  5 ENDINGS",
+                "SEASONS  •  CAMP BUILDING & CRAFTING  •  5 WINTER ENDINGS",
                 new Color(0.76f, 0.82f, 0.88f));
 
             GUI.skin.label.fontSize = prevSize;
@@ -537,7 +537,28 @@ namespace HardWinterCamp.Presentation
             bool menuWasEnabled = GUI.enabled;
             GUI.enabled = menuWasEnabled && !menuModal;
             EnsureSelectedStyle();
-            if (GUI.Button(new Rect(x + 64, cy, w - 128, 44), "New winter", _selectedJob))
+            float modeHalf = (w - 128f - 10f) * 0.5f;
+            if (GUI.Button(new Rect(x + 64, cy, modeHalf, 34), "Ironwood (Permanent)", _selectedDifficulty == DifficultyMode.Ironwood ? _selectedJob : GUI.skin.button))
+            {
+                PlayClick();
+                _selectedDifficulty = DifficultyMode.Ironwood;
+            }
+            if (GUI.Button(new Rect(x + 64 + modeHalf + 10f, cy, modeHalf, 34), "Story (Reload Day)", _selectedDifficulty == DifficultyMode.Story ? _selectedJob : GUI.skin.button))
+            {
+                PlayClick();
+                _selectedDifficulty = DifficultyMode.Story;
+            }
+            GUI.skin.label.fontSize = 12;
+            GUI.skin.label.alignment = TextAnchor.MiddleCenter;
+            string modeNote = _selectedDifficulty == DifficultyMode.Ironwood
+                ? "Ironwood: single autosave, permanent consequences."
+                : "Story: gentler mode — reload the start of any day if things go wrong.";
+            DrawTinted(new Rect(x + 48, cy + 36, w - 96, 20), modeNote, new Color(0.76f, 0.82f, 0.88f));
+            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.alignment = prevAlign;
+            cy += 62f;
+
+            if (GUI.Button(new Rect(x + 64, cy, w - 128, 44), "New campaign", _selectedJob))
             {
                 PlayClick();
                 StartNewRun();
@@ -816,6 +837,7 @@ namespace HardWinterCamp.Presentation
         bool _logOpen;
         bool _buildOpen;
         bool _craftTab;
+        DifficultyMode _selectedDifficulty = DifficultyMode.Ironwood;
         bool _showChoiceEffects;
         bool _confirmRestart;
         bool _day1HintsDismissed;
@@ -930,7 +952,8 @@ namespace HardWinterCamp.Presentation
         {
             DrawModalBackdrop();
             float w = 420f;
-            float h = 344f;
+            bool canReloadDay = _sim != null && _sim.CanReloadDayStart();
+            float h = canReloadDay ? 396f : 344f;
             float x = (_vw - w) * 0.5f;
             float y = (_vh - h) * 0.5f;
             DrawOpaquePanel(new Rect(x, y, w, h), "");
@@ -942,7 +965,7 @@ namespace HardWinterCamp.Presentation
 
             GUI.skin.label.alignment = TextAnchor.MiddleCenter;
             GUI.skin.label.fontSize = Fs(12);
-            DrawTinted(new Rect(x + 24, y + 18, w - 48, 20), "PAUSED  •  ACT " + state.Act + " · DAY " + state.Day + "/" + Rules.WinterDays, new Color(0.95f, 0.72f, 0.32f));
+            DrawTinted(new Rect(x + 24, y + 18, w - 48, 20), "PAUSED  •  " + SeasonCalendar.ShortDayLabel(state.Day).ToUpperInvariant() + "  •  " + state.Difficulty.ToString().ToUpperInvariant(), new Color(0.95f, 0.72f, 0.32f));
             GUI.skin.label.fontStyle = FontStyle.Bold;
             GUI.skin.label.fontSize = Fs(24);
             DrawTinted(new Rect(x + 24, y + 40, w - 48, 34), "Ironwood Pass", new Color(0.97f, 0.95f, 0.90f));
@@ -960,6 +983,20 @@ namespace HardWinterCamp.Presentation
             {
                 PlayClick();
                 _pauseOpen = false;
+            }
+            if (canReloadDay)
+            {
+                by += 50f;
+                if (GUI.Button(new Rect(bx, by, bw, 40f), "Reload start of Day " + state.Day))
+                {
+                    PlayClick();
+                    if (_sim.ReloadDayStart())
+                    {
+                        _pauseOpen = false;
+                        _status = "Reloaded start of Day " + _sim.State.Day + ".";
+                        SaveNow();
+                    }
+                }
             }
             if (GUI.Button(new Rect(bx, by + 54f, bw, 40f), "Settings"))
             {
@@ -2650,7 +2687,19 @@ namespace HardWinterCamp.Presentation
             GUI.skin.label.alignment = prevAlign;
 
             EnsureSelectedStyle();
-            if (GUI.Button(new Rect(x + w * 0.5f - 210f, y + h - 66, 200f, 44f), "Play again", _selectedJob))
+            if (state.Phase == DayPhase.Lost && _sim != null && _sim.CanReloadDayStart())
+            {
+                if (GUI.Button(new Rect(x + w * 0.5f - 220f, y + h - 66, 210f, 44f), "Reload Day " + state.Day, _selectedJob))
+                {
+                    PlayClick();
+                    if (_sim.ReloadDayStart())
+                    {
+                        _status = "Reloaded start of Day " + _sim.State.Day + ".";
+                        SaveNow();
+                    }
+                }
+            }
+            else if (GUI.Button(new Rect(x + w * 0.5f - 210f, y + h - 66, 200f, 44f), "Play again", _selectedJob))
             {
                 StartNewRun();
             }
@@ -2673,7 +2722,7 @@ namespace HardWinterCamp.Presentation
                 _telemetry.QuitRun();
             }
             int runSeed = seed.HasValue ? seed.Value : Environment.TickCount;
-            _sim = GameSim.NewRun(runSeed, _profile.RunCount + 1);
+            _sim = GameSim.NewRun(runSeed, _profile.RunCount + 1, _selectedDifficulty);
             _telemetry.StartRun(_sim.State.Day);
             _profile.RunCount = _telemetry.RunCount;
             _coldOpenIndex = 0;

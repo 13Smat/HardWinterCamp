@@ -19,10 +19,16 @@ namespace HardWinterCamp.Simulation
 
         public static GameSim NewRun(int seed, int runIndex)
         {
+            return NewRun(seed, runIndex, DifficultyMode.Ironwood);
+        }
+
+        public static GameSim NewRun(int seed, int runIndex, DifficultyMode difficulty)
+        {
             uint rng = seed == 0 ? 1u : unchecked((uint)seed);
             var state = new GameState
             {
                 Version = 3,
+                Difficulty = difficulty,
                 Seed = seed,
                 RngState = rng,
                 RunIndex = runIndex,
@@ -47,6 +53,7 @@ namespace HardWinterCamp.Simulation
             sim.BeginMorning();
             string v1 = StoryCatalog.DailyVignette(state);
             sim.AddLog("Day 1. Ironwood Pass is closed—hold 20 days. " + v1);
+            sim.CaptureDayStartSnapshot();
             return sim;
         }
 
@@ -1333,6 +1340,35 @@ namespace HardWinterCamp.Simulation
             {
                 AddLog("Scouts warn of a storm coming today.");
             }
+            CaptureDayStartSnapshot();
+        }
+
+        public bool CanReloadDayStart()
+        {
+            return State.Difficulty == DifficultyMode.Story && !string.IsNullOrEmpty(State.DayStartSnapshotJson);
+        }
+
+        public void CaptureDayStartSnapshot()
+        {
+            if (State.Difficulty != DifficultyMode.Story)
+            {
+                State.DayStartSnapshotJson = "";
+                return;
+            }
+            GameState snap = State.Clone();
+            snap.DayStartSnapshotJson = "";
+            State.DayStartSnapshotJson = SaveCodec.Write(snap);
+        }
+
+        public bool ReloadDayStart()
+        {
+            if (!CanReloadDayStart()) return false;
+            string snapJson = State.DayStartSnapshotJson;
+            GameState restored = SaveCodec.Read(snapJson);
+            restored.DayStartSnapshotJson = snapJson;
+            State = restored;
+            _todayCtx = null;
+            return true;
         }
 
         bool HasLivingNurse(int excludeId)

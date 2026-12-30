@@ -44,6 +44,12 @@ namespace HardWinterCamp.Simulation
         StrangersTakeIn = 9
     }
 
+    public enum DifficultyMode
+    {
+        Ironwood = 0,
+        Story = 1
+    }
+
     public enum RationLevel
     {
         Full = 0,
@@ -202,6 +208,8 @@ namespace HardWinterCamp.Simulation
     public sealed class GameState
     {
         public int Version = 3;
+        public DifficultyMode Difficulty = DifficultyMode.Ironwood;
+        public string DayStartSnapshotJson = "";
         public int Seed;
         public uint RngState;
         public int RunIndex;
@@ -248,6 +256,8 @@ namespace HardWinterCamp.Simulation
             var copy = new GameState
             {
                 Version = Version,
+                Difficulty = Difficulty,
+                DayStartSnapshotJson = DayStartSnapshotJson,
                 Seed = Seed,
                 RngState = RngState,
                 RunIndex = RunIndex,

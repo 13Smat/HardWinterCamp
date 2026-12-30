@@ -12,6 +12,8 @@ namespace HardWinterCamp.Simulation
             var sb = new StringBuilder();
             sb.Append('{');
             WriteInt(sb, "version", state.Version, true);
+            WriteInt(sb, "difficulty", (int)state.Difficulty, false);
+            WriteString(sb, "dayStartSnapshot", state.DayStartSnapshotJson ?? "", false);
             WriteInt(sb, "seed", state.Seed, false);
             WriteUInt(sb, "rngState", state.RngState, false);
             WriteInt(sb, "runIndex", state.RunIndex, false);
@@ -142,6 +144,8 @@ namespace HardWinterCamp.Simulation
             switch (key)
             {
                 case "version": state.Version = reader.ReadInt(); break;
+                case "difficulty": state.Difficulty = (DifficultyMode)reader.ReadInt(); break;
+                case "dayStartSnapshot": state.DayStartSnapshotJson = reader.ReadString(); break;
                 case "seed": state.Seed = reader.ReadInt(); break;
                 case "rngState": state.RngState = reader.ReadUInt(); break;
                 case "runIndex": state.RunIndex = reader.ReadInt(); break;
