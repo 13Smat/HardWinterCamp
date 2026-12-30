@@ -1465,6 +1465,7 @@ namespace HardWinterCamp.Simulation
 
         public static int ActForDay(int day)
         {
+            if (day > Rules.WinterDays) return 4;
             if (day >= 14) return 3;
             if (day >= 7) return 2;
             return 1;
@@ -1472,6 +1473,7 @@ namespace HardWinterCamp.Simulation
 
         public static ChapterDef ChapterForAct(int act)
         {
+            if (act == SpringStoryCatalog.Chapter4.Act) return SpringStoryCatalog.Chapter4;
             for (int i = 0; i < Chapters.Count; i++)
             {
                 if (Chapters[i].Act == act) return Chapters[i];
@@ -1481,6 +1483,7 @@ namespace HardWinterCamp.Simulation
 
         public static ChapterDef ChapterStartingOnDay(int day)
         {
+            if (day == SpringStoryCatalog.Chapter4.StartDay) return SpringStoryCatalog.Chapter4;
             for (int i = 0; i < Chapters.Count; i++)
             {
                 if (Chapters[i].StartDay == day) return Chapters[i];
@@ -1501,6 +1504,10 @@ namespace HardWinterCamp.Simulation
 
         public static StoryBeatDef BeatForDay(GameState state, int day)
         {
+            if (day > Rules.WinterDays)
+            {
+                return SpringStoryCatalog.BeatForDay(state, day);
+            }
             // Prefer conditional beats whose requirement matches, then fall back to unconditional beat for that day
             // provided its required living characters are alive.
             StoryBeatDef fallback = null;
@@ -1529,7 +1536,7 @@ namespace HardWinterCamp.Simulation
             {
                 if (Beats[i].Id == id) return Beats[i];
             }
-            return null;
+            return SpringStoryCatalog.FindBeat(id);
         }
 
         public static bool HasBeatOnDay(int day)
@@ -1629,6 +1636,9 @@ namespace HardWinterCamp.Simulation
             if (state.HasFlag("couple_arc_resolved")) lines.Add("David and Clara made peace across the table on the eve of rescue.");
             else if (state.HasFlag("couple_arc_strained")) lines.Add("David and Clara split the final watch in silence, leaving their winter strain unspoken.");
 
+            if (state.HasFlag("roof_patched")) lines.Add("Patched the bunkhouse ridge with fresh cedar shakes during the spring thaw.");
+            if (state.HasFlag("creek_weir")) lines.Add("Built a stone weir across thawed Frozen Creek to haul in the spring trout run.");
+            if (state.HasFlag("harlan_friend")) lines.Add("Struck up a valley supply link with Harlan on the mud road.");
             if (state.HasFlag("guided_plow")) lines.Add("Marked Milepost 12 with a lantern to guide the plow in the whiteout.");
             else if (state.HasFlag("burned_camp")) lines.Add("Broke up the spare bunks to keep the hearth roaring through the whiteout.");
             else if (state.HasFlag("huddled_together")) lines.Add("Huddled together beside the coals for the last two nights.");
@@ -1730,6 +1740,10 @@ namespace HardWinterCamp.Simulation
             if (state.Day == Rules.WinterDays)
             {
                 return "At first light, everyone pauses by the woodpile to listen down-valley for the rumble of the county plow.";
+            }
+            if (state.Day > Rules.WinterDays)
+            {
+                return SpringStoryCatalog.QuietVignette(state);
             }
             // Quiet day fallback when no authored story beat is scheduled today
             if (BeatForDay(state) == null)

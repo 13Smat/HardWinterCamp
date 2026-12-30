@@ -64,6 +64,8 @@ namespace HardWinterCamp.Simulation
     public static class Rules
     {
         public const int WinterDays = 20;
+        public const int CampaignEndDay = SeasonCalendar.SpringDemoEndDay;
+        public const int SpringFoodForageBonus = 1;
         public const int StartFood = 11;
         public const int StartWood = 10;
         public const int StartWarmth = 60;
@@ -93,6 +95,13 @@ namespace HardWinterCamp.Simulation
         /// <summary>Base hearth wood rises in Act 2; heating both cabins for 4+ survivors takes +1 wood/night.</summary>
         public static int NightWoodNeedFor(int day, int livingCount)
         {
+            if (day > WinterDays)
+            {
+                // Spring thaw: stove needs far less wood than deep winter.
+                int springBase = 1;
+                if (day <= 27 && livingCount >= 5) springBase += 1;
+                return springBase;
+            }
             int baseWood = day >= 7 ? 3 : NightWoodNeed;
             if (livingCount >= 5 && day >= 14) baseWood += 2;
             else if (livingCount >= 4) baseWood += 1;
@@ -101,6 +110,8 @@ namespace HardWinterCamp.Simulation
 
         public static int FedWarmthLossForDay(int day)
         {
+            if (day >= 28) return 4;
+            if (day > WinterDays) return 6;
             if (day >= 14) return 19;
             if (day >= 7) return 13;
             return FedWarmthLoss;
@@ -175,11 +186,12 @@ namespace HardWinterCamp.Simulation
 
     public sealed class GameState
     {
-        public int Version = 2;
+        public int Version = 3;
         public int Seed;
         public uint RngState;
         public int RunIndex;
         public int Day;
+        public Season Season = Season.Winter;
         public int Act = 1;
         public int PendingChapter;
         public bool PendingJournal;
@@ -203,6 +215,8 @@ namespace HardWinterCamp.Simulation
         public string LastExpeditionSiteName = "";
         public string LastExpeditionReport = "";
         public EndingId Ending;
+        public EndingId WinterEnding;
+        public bool ReachedSpringDemoEnd;
         public bool DayResolved;
         public string OutcomeReason;
         public List<Survivor> Survivors = new List<Survivor>();
@@ -219,6 +233,7 @@ namespace HardWinterCamp.Simulation
                 RngState = RngState,
                 RunIndex = RunIndex,
                 Day = Day,
+                Season = Season,
                 Act = Act,
                 PendingChapter = PendingChapter,
                 PendingJournal = PendingJournal,
@@ -242,6 +257,8 @@ namespace HardWinterCamp.Simulation
                 LastExpeditionSiteName = LastExpeditionSiteName,
                 LastExpeditionReport = LastExpeditionReport,
                 Ending = Ending,
+                WinterEnding = WinterEnding,
+                ReachedSpringDemoEnd = ReachedSpringDemoEnd,
                 DayResolved = DayResolved,
                 OutcomeReason = OutcomeReason
             };

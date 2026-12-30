@@ -25,6 +25,7 @@ namespace HardWinterCamp.Simulation
         Pause,
         TextSize,
         Quit,
+        SkipToSpring,
         Help
     }
 
@@ -220,6 +221,9 @@ namespace HardWinterCamp.Simulation
                 case "quit":
                 case "exit":
                     parsed.Verb = PlaytestVerb.Quit;
+                    break;
+                case "skiptospring":
+                    parsed.Verb = PlaytestVerb.SkipToSpring;
                     break;
                 case "help":
                     parsed.Verb = PlaytestVerb.Help;

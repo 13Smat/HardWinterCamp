@@ -34,8 +34,9 @@ namespace HardWinterCamp.Simulation
 
             int eaters = st.LivingCount();
             sim.SetRations(st.Food < eaters ? RationLevel.Short : RationLevel.Full);
-            bool needHeat = st.Warmth < 58 && st.Wood >= 3;
-            bool needWood = st.Wood < 6;
+            bool isSpring = st.Season != Season.Winter;
+            bool needHeat = isSpring ? (st.Warmth < 36 && st.Wood >= 2) : (st.Warmth < 58 && st.Wood >= 3);
+            bool needWood = isSpring ? st.Wood < 3 : st.Wood < 6;
             bool needFood = st.Food < eaters * 2 + 2;
 
             // Assign specialists first.
@@ -44,7 +45,7 @@ namespace HardWinterCamp.Simulation
                 Survivor stoker = TakeBest(workers, Trait.Hearthwise, allowChild: true);
                 if (stoker != null) sim.Assign(stoker.Id, Job.Heat);
             }
-            if (needWood || st.Wood < 9)
+            if (needWood || (!isSpring && st.Wood < 9))
             {
                 Survivor chopper = TakeBest(workers, Trait.Woodwise, allowChild: false);
                 if (chopper != null) sim.Assign(chopper.Id, Job.Wood);
@@ -68,7 +69,7 @@ namespace HardWinterCamp.Simulation
                 {
                     sim.Assign(s.Id, Job.Food);
                 }
-                else if (st.Wood < 7)
+                else if (st.Wood < (isSpring ? 3 : 7))
                 {
                     sim.Assign(s.Id, Job.Wood);
                 }
@@ -77,7 +78,7 @@ namespace HardWinterCamp.Simulation
                     sim.SetExpedition(PickExpedition(st));
                     sim.Assign(s.Id, Job.Scout);
                 }
-                else if (st.Warmth < 70 && st.Wood >= 4)
+                else if (st.Warmth < (isSpring ? 45 : 70) && st.Wood >= (isSpring ? 2 : 4))
                 {
                     sim.Assign(s.Id, Job.Heat);
                 }
@@ -238,7 +239,8 @@ namespace HardWinterCamp.Simulation
         {
             _base.Assign(sim);
             int eaters = sim.State.LivingCount();
-            sim.SetRations(sim.State.Food <= eaters + 1 ? RationLevel.Short : RationLevel.Full);
+            int shortThreshold = sim.State.Season == Season.Winter ? eaters + 1 : eaters - 1;
+            sim.SetRations(sim.State.Food <= shortThreshold ? RationLevel.Short : RationLevel.Full);
         }
         public EventChoice Choose(GameSim sim)
         {
@@ -253,7 +255,8 @@ namespace HardWinterCamp.Simulation
                 "strip_radio", "milo_stay_inside", "tell_milo_sleep", "elias_refused", "push_harder",
                 "skip_birthday", "milo_crawl", "come_down_early", "conserve_signal",
                 "patch_with_bunks", "nora_refused", "scold_milo", "milo_back_bunk", "debt_ration",
-                "turn_in_early", "padlock_larder", "final_burn", "couple_keep_distance"
+                "turn_in_early", "padlock_larder", "final_burn", "couple_keep_distance",
+                "keep_independent", "patch_timber", "fish_careful", "trade_wood_for_food", "bank_stove"
             };
             for (int p = 0; p < preferred.Length; p++)
             {
@@ -312,10 +315,24 @@ namespace HardWinterCamp.Simulation
 
         public static RunSummary PlayDetail(int seed, IPlayPolicy policy)
         {
+            return PlayDetail(seed, policy, true);
+        }
+
+        public static RunSummary PlayCampaign(int seed, IPlayPolicy policy)
+        {
+            return PlayDetail(seed, policy, false);
+        }
+
+        public static RunSummary PlayDetail(int seed, IPlayPolicy policy, bool stopAfterWinter)
+        {
             GameSim sim = GameSim.NewRun(seed, 1);
             int guard = 0;
-            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 120)
+            while (sim.State.Phase != DayPhase.Won && sim.State.Phase != DayPhase.Lost && guard < 160)
             {
+                if (stopAfterWinter && sim.State.Season != Season.Winter)
+                {
+                    break;
+                }
                 guard++;
                 if (sim.State.PendingJournal) sim.DismissJournal();
                 if (sim.State.PendingChapter > 0) sim.DismissChapter();
@@ -336,10 +353,13 @@ namespace HardWinterCamp.Simulation
                     }
                 }
             }
-            EndingId ending = sim.State.Ending != EndingId.None ? sim.State.Ending : StoryCatalog.EvaluateEnding(sim.State);
+            DayPhase finalPhase = (stopAfterWinter && sim.State.Season != Season.Winter) ? DayPhase.Won : sim.State.Phase;
+            EndingId ending = sim.State.WinterEnding != EndingId.None && stopAfterWinter
+                ? sim.State.WinterEnding
+                : (sim.State.Ending != EndingId.None ? sim.State.Ending : StoryCatalog.EvaluateEnding(sim.State));
             return new RunSummary
             {
-                Phase = sim.State.Phase,
+                Phase = finalPhase,
                 Ending = ending,
                 Day = sim.State.Day,
                 Living = sim.State.LivingCount(),

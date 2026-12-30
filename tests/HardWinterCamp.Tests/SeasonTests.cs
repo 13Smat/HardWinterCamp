@@ -1,0 +1,147 @@
+using System;
+using HardWinterCamp.Simulation;
+using Xunit;
+
+namespace HardWinterCamp.Tests
+{
+    public sealed class SeasonTests
+    {
+        [Fact]
+        public void Calendar_maps_winter_and_spring_days_and_labels()
+        {
+            Assert.Equal(Season.Winter, SeasonCalendar.SeasonForDay(1));
+            Assert.Equal(Season.Winter, SeasonCalendar.SeasonForDay(20));
+            Assert.Equal(Season.Spring, SeasonCalendar.SeasonForDay(21));
+            Assert.Equal(Season.Spring, SeasonCalendar.SeasonForDay(35));
+            Assert.Equal(1, SeasonCalendar.DayOfSeason(21));
+            Assert.Equal(15, SeasonCalendar.DayOfSeason(35));
+            Assert.Equal("Winter Day 1/20", SeasonCalendar.ShortDayLabel(1));
+            Assert.Equal("Spring Day 1/15", SeasonCalendar.ShortDayLabel(21));
+            Assert.Equal(0, SeasonCalendar.VisualStage(20));
+            Assert.Equal(1, SeasonCalendar.VisualStage(21));
+            Assert.Equal(2, SeasonCalendar.VisualStage(28));
+        }
+
+        [Fact]
+        public void Surviving_day_20_transitions_into_spring_instead_of_ending()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.State.Day = Rules.WinterDays;
+            sim.State.Food = 18;
+            sim.State.Wood = 18;
+            sim.State.Warmth = 70;
+            for (int i = 0; i < sim.State.Survivors.Count; i++)
+            {
+                if (sim.State.Survivors[i].Alive) sim.Assign(sim.State.Survivors[i].Id, Job.Food);
+            }
+            sim.EndDay();
+            if (sim.State.Phase == DayPhase.AwaitingEvent)
+            {
+                if (sim.State.PendingEvent == EventKind.Story)
+                {
+                    var opts = sim.AvailableStoryOptions();
+                    sim.ChooseStory(opts[0].Id);
+                }
+                else
+                {
+                    var ch = sim.AvailableChoices();
+                    sim.ChooseEvent(ch[0]);
+                }
+            }
+            Assert.Equal(DayPhase.Planning, sim.State.Phase);
+            Assert.Equal(21, sim.State.Day);
+            Assert.Equal(Season.Spring, sim.State.Season);
+            Assert.Equal(4, sim.State.Act);
+            Assert.Equal(4, sim.State.PendingChapter);
+            Assert.NotEqual(EndingId.None, sim.State.WinterEnding);
+        }
+
+        [Fact]
+        public void Spring_foraging_gives_bonus_and_uses_less_firewood()
+        {
+            Assert.True(Rules.NightWoodNeedFor(21, 3) < Rules.NightWoodNeedFor(14, 3));
+            Assert.True(Rules.FedWarmthLossForDay(28) < Rules.FedWarmthLossForDay(14));
+
+            GameSim winterSim = GameSim.NewRun(12, 1);
+            winterSim.State.Day = 5;
+            winterSim.State.Season = Season.Winter;
+            winterSim.State.TodayStorm = false;
+            for (int i = 0; i < winterSim.State.Survivors.Count; i++)
+                winterSim.Assign(winterSim.State.Survivors[i].Id, Job.Food);
+            NightForecast winterFc = winterSim.ForecastTonight();
+
+            GameSim springSim = GameSim.NewRun(12, 1);
+            springSim.State.Day = 23;
+            springSim.State.Season = Season.Spring;
+            springSim.State.TodayStorm = false;
+            for (int i = 0; i < springSim.State.Survivors.Count; i++)
+                springSim.Assign(springSim.State.Survivors[i].Id, Job.Food);
+            NightForecast springFc = springSim.ForecastTonight();
+
+            Assert.True(springFc.FoodGathered > winterFc.FoodGathered, "Spring foraging should yield bonus food.");
+        }
+
+        [Fact]
+        public void Spring_story_beats_exist_and_epilogue_triggers_on_day_35()
+        {
+            Assert.NotNull(StoryCatalog.BeatForDay(null, 21));
+            Assert.NotNull(StoryCatalog.BeatForDay(null, 24));
+            Assert.NotNull(StoryCatalog.BeatForDay(null, 27));
+            Assert.NotNull(StoryCatalog.BeatForDay(null, 30));
+            Assert.NotNull(StoryCatalog.BeatForDay(null, 33));
+
+            GameSim sim = GameSim.NewRun(5, 1);
+            sim.JumpToSpringForPlaytest();
+            sim.State.Day = SeasonCalendar.SpringDemoEndDay;
+            sim.State.Food = 20;
+            sim.State.Wood = 15;
+            sim.State.Warmth = 75;
+            for (int i = 0; i < sim.State.Survivors.Count; i++)
+                sim.Assign(sim.State.Survivors[i].Id, Job.Food);
+            sim.EndDay();
+            if (sim.State.Phase == DayPhase.AwaitingEvent)
+            {
+                if (sim.State.PendingEvent == EventKind.Story)
+                    sim.ChooseStory(sim.AvailableStoryOptions()[0].Id);
+                else
+                    sim.ChooseEvent(sim.AvailableChoices()[0]);
+            }
+            Assert.Equal(DayPhase.Won, sim.State.Phase);
+            Assert.True(sim.State.ReachedSpringDemoEnd);
+            SpringEpilogueInfo ep = SpringStoryCatalog.BuildDemoEpilogue(sim.State);
+            Assert.Equal("Spring Takes Hold", ep.Title);
+            Assert.NotEmpty(ep.Paragraphs);
+        }
+
+        [Fact]
+        public void SaveCodec_migrates_v2_saves_and_rejects_corrupt_or_future_versions()
+        {
+            GameSim sim = GameSim.NewRun(19, 1);
+            sim.State.Day = 9;
+            string v3Json = sim.Save();
+            string v2Json = v3Json.Replace("\"version\":3", "\"version\":2").Replace(",\"season\":0", "");
+            GameState migrated = SaveCodec.Read(v2Json);
+            Assert.Equal(3, migrated.Version);
+            Assert.Equal(Season.Winter, migrated.Season);
+            Assert.Equal(9, migrated.Day);
+
+            string futureJson = v3Json.Replace("\"version\":3", "\"version\":99");
+            Assert.Throws<InvalidOperationException>(() => SaveCodec.Read(futureJson));
+            Assert.Throws<InvalidOperationException>(() => SaveCodec.Read(""));
+            Assert.Throws<InvalidOperationException>(() => SaveCodec.Read("{bad json"));
+        }
+
+        [Fact]
+        public void Full_campaign_sensible_policy_reaches_spring_demo_end()
+        {
+            int wins = 0;
+            var policy = new SensiblePolicy();
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                RunSummary r = PolicyRunner.PlayCampaign(seed, policy);
+                if (r.Phase == DayPhase.Won) wins++;
+            }
+            Assert.True(wins >= 10, "Sensible policy should complete Winter + Early Spring reliably (got " + wins + "/20).");
+        }
+    }
+}

@@ -22,7 +22,7 @@ namespace HardWinterCamp.Simulation
             uint rng = seed == 0 ? 1u : unchecked((uint)seed);
             var state = new GameState
             {
-                Version = 2,
+                Version = 3,
                 Seed = seed,
                 RngState = rng,
                 RunIndex = runIndex,
@@ -193,6 +193,26 @@ namespace HardWinterCamp.Simulation
                 }
             }
             return list;
+        }
+
+        /// <summary>Playtest-only helper to jump cleanly to Spring Day 1 (Day 21) with a viable camp.</summary>
+        public void JumpToSpringForPlaytest()
+        {
+            State.WinterEnding = StoryCatalog.EvaluateEnding(State);
+            State.Day = SeasonCalendar.SpringStartDay;
+            State.Season = Season.Spring;
+            State.Act = 4;
+            State.PendingChapter = 0;
+            State.PendingJournal = false;
+            State.Phase = DayPhase.Planning;
+            State.PendingEvent = EventKind.None;
+            State.PendingStoryId = "";
+            State.DayResolved = false;
+            State.TodayStorm = false;
+            State.Food = Math.Max(State.Food, 10);
+            State.Wood = Math.Max(State.Wood, 8);
+            State.Warmth = Math.Max(State.Warmth, 72);
+            BeginMorning();
         }
 
         public void ForceStormToday(bool warned)
@@ -670,6 +690,10 @@ namespace HardWinterCamp.Simulation
                     if (_todayCtx != null) _todayCtx.FoodWorkers.Add(s.Name);
                     int baseYield = s.IsChild ? Rules.ChildFoodYield : Rules.FoodYield;
                     int gain = baseYield + (s.Trait == Trait.Forager ? 1 : 0);
+                    if (State.Season == Season.Spring)
+                    {
+                        gain += Rules.SpringFoodForageBonus;
+                    }
                     if (State.ScoutedToday)
                     {
                         gain += 1;
@@ -900,7 +924,7 @@ namespace HardWinterCamp.Simulation
             else
             {
                 State.Wood = 0;
-                warmth -= Rules.UnfedWarmthLoss;
+                warmth -= State.Season == Season.Winter ? Rules.UnfedWarmthLoss : 10;
                 AddLog("The hearth goes hungry for wood.");
             }
 
@@ -909,10 +933,15 @@ namespace HardWinterCamp.Simulation
                 warmth -= 10;
             }
 
-            if (State.Day >= 5 && storm == StormMode.None && rng.Chance(State.Day >= 14 ? 50 : 36))
+            if (State.Season == Season.Winter && State.Day >= 5 && storm == StormMode.None && rng.Chance(State.Day >= 14 ? 50 : 36))
             {
                 warmth -= State.Day >= 14 ? 11 : 8;
                 AddLog("A bitter north wind sweeps Ironwood Pass.");
+            }
+            else if (State.Season == Season.Spring && storm == StormMode.None && rng.Chance(18))
+            {
+                warmth -= 4;
+                AddLog("Cold spring rain sweeps across the clearing.");
             }
             State.Warmth = Clamp(warmth, 0, 100);
             if (State.Day >= 6 && State.Warmth < 48 && rng.Chance(State.Warmth < 30 ? 45 : 25))
@@ -928,19 +957,22 @@ namespace HardWinterCamp.Simulation
                     }
                 }
             }
+            int coldThreshold = State.Season == Season.Winter ? Rules.ColdThreshold : 20;
+            int coldDmg = State.Season == Season.Winter ? Rules.ColdDamage : 5;
+            int freezeDmg = State.Season == Season.Winter ? Rules.FreezeDamage : 10;
             if (State.Warmth <= 0)
             {
                 if (_todayCtx != null) _todayCtx.Froze = true;
-                DamageAll(Rules.FreezeDamage);
-                ShiftAllMorale(-8);
-                AddLog("The camp freezes.");
+                DamageAll(freezeDmg);
+                ShiftAllMorale(State.Season == Season.Winter ? -8 : -4);
+                AddLog(State.Season == Season.Winter ? "The camp freezes." : "Damp spring chill soaks the bunkhouse.");
             }
-            else if (State.Warmth < Rules.ColdThreshold)
+            else if (State.Warmth < coldThreshold)
             {
                 if (_todayCtx != null) _todayCtx.ColdNight = true;
-                DamageAll(Rules.ColdDamage);
-                ShiftAllMorale(-4);
-                AddLog("The cold bites through the walls.");
+                DamageAll(coldDmg);
+                ShiftAllMorale(State.Season == Season.Winter ? -4 : -2);
+                AddLog(State.Season == Season.Winter ? "The cold bites through the walls." : "A chilly spring night creeps under the eaves.");
             }
             else if (unfed == 0 && rations == RationLevel.Full && State.Warmth >= 55)
             {
@@ -1078,18 +1110,40 @@ namespace HardWinterCamp.Simulation
                 return;
             }
 
-            if (State.Day >= Rules.WinterDays)
+            if (State.Day >= SeasonCalendar.SpringDemoEndDay)
             {
                 State.Phase = DayPhase.Won;
+                State.ReachedSpringDemoEnd = true;
                 State.PendingEvent = EventKind.None;
                 State.PendingStoryId = "";
-                State.Ending = StoryCatalog.EvaluateEnding(State);
-                State.OutcomeReason = StoryCatalog.FindEnding(State.Ending).Subtitle;
+                State.Ending = State.WinterEnding != EndingId.None ? State.WinterEnding : StoryCatalog.EvaluateEnding(State);
+                State.OutcomeReason = "Spring has taken hold at Ironwood Camp (End of Early-Spring Demo).";
                 AddLog(State.OutcomeReason);
                 return;
             }
 
+            if (State.Day == Rules.WinterDays)
+            {
+                State.WinterEnding = StoryCatalog.EvaluateEnding(State);
+                // The thaw breaks the deep-winter freeze as spring arrives; the county plow leaves a dawn relief sack at the gate.
+                State.Warmth = Math.Max(State.Warmth, 64);
+                State.Food += 3;
+                State.Wood += 2;
+                State.FamilyBond = Clamp(State.FamilyBond + 14, 0, 100);
+                for (int i = 0; i < State.Survivors.Count; i++)
+                {
+                    if (State.Survivors[i].Alive)
+                    {
+                        State.Survivors[i].Health = Clamp(State.Survivors[i].Health + 18, 0, 100);
+                        State.Survivors[i].Morale = Clamp(State.Survivors[i].Morale + 16, 0, 100);
+                        State.Survivors[i].Sick = false;
+                    }
+                }
+                AddLog("The county plow breaks through Ironwood Pass. Winter survived - Spring begins.");
+            }
+
             State.Day += 1;
+            State.Season = SeasonCalendar.SeasonForDay(State.Day);
             State.Act = StoryCatalog.ActForDay(State.Day);
             ChapterDef newChapter = StoryCatalog.ChapterStartingOnDay(State.Day);
             if (newChapter != null)
@@ -1104,9 +1158,12 @@ namespace HardWinterCamp.Simulation
 
         void BeginMorning()
         {
+            State.Season = SeasonCalendar.SeasonForDay(State.Day);
             if (State.Day > 1)
             {
-                AddLog("Day " + State.Day + ".");
+                AddLog(State.Season == Season.Winter
+                    ? ("Day " + State.Day + ".")
+                    : (SeasonCalendar.ShortDayLabel(State.Day) + " (Day " + State.Day + ")."));
                 string vig = StoryCatalog.DailyVignette(State);
                 if (!string.IsNullOrEmpty(vig))
                 {
@@ -1146,7 +1203,8 @@ namespace HardWinterCamp.Simulation
             }
 
             SeededRng rng = Rng();
-            bool storm = State.Day >= 3 && !StoryCatalog.HasBeatOnDay(State.Day) && rng.Chance(22);
+            int stormChance = State.Season == Season.Winter ? 22 : 14;
+            bool storm = State.Day >= 3 && !StoryCatalog.HasBeatOnDay(State.Day) && rng.Chance(stormChance);
             State.RngState = rng.State;
             State.TodayStorm = storm;
             State.StormWarned = storm && State.ScoutedToday;

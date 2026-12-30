@@ -236,6 +236,12 @@ namespace HardWinterCamp.Presentation
                 case PlaytestVerb.TextSize:
                     _game.SetTextSize(command.TextSize.Value);
                     return false;
+                case PlaytestVerb.SkipToSpring:
+                    RequirePlay();
+                    _game.Sim.JumpToSpringForPlaytest();
+                    _game.SetStatus("Jumped to Spring Day 1.");
+                    _game.SaveNow();
+                    return false;
                 case PlaytestVerb.EndDay:
                     RequirePlay();
                     int before = _game.Sim.State.Day;

@@ -93,6 +93,42 @@ namespace HardWinterCamp.Simulation
             "Ironwood Pass goes dead silent after dark when the wind dies."
         };
 
+        static readonly string[] SpringMiloOpeners =
+        {
+            "Mud dried on my bootlaces by the stove while I wrote this.",
+            "The snowbank by the porch dropped another inch today.",
+            "I kept the lantern turned low so we could hear the creek rushing.",
+            "My coat finally smells like rain instead of chimney soot.",
+            "The yard looked half brown and half green from the bunk window.",
+            "I found a dry spot on the porch rail to sketch the mountains.",
+            "Birds were louder than the wind when we stepped outside.",
+            "The stove only needed two splits to keep the cabin warm tonight."
+        };
+
+        static readonly string[] SpringDavidOpeners =
+        {
+            "Bootprints cross the thawing yard from the woodpile to the gate.",
+            "Spring runoff is carving small channels beside the cabin sill.",
+            "I hung the saw under the dry eave after supper.",
+            "The air felt almost mild at noon before the evening chill returned.",
+            "We left the shutter unlatched an extra hour to catch the longer light.",
+            "Mud clings to everything this week, yet the camp feels alive again.",
+            "Fresh pine shavings cover the porch step where I dressed a plank.",
+            "With the pass road visible below, every repair feels worth the sweat."
+        };
+
+        static readonly string[] SpringClaraOpeners =
+        {
+            "Damp wool steams gently from the drying line over the hearth.",
+            "The thaw brings mud and leaks, yet everyone breathes easier.",
+            "I rinsed muddy bowls in clear meltwater before lighting the lamp.",
+            "Green shoots are pushing along the sunny foundation stones.",
+            "The bunkroom feels lighter now that frost no longer seals the glass.",
+            "We lingered over hot tea with the door cracked to the wet pine air.",
+            "Spring light lasts noticeably longer on the ridge above the fence.",
+            "For the first time in weeks, the night outside sounds like water instead of ice."
+        };
+
         static readonly string[] MiloOpeners =
         {
             "Mom let me write in the camp notebook tonight.",
@@ -321,8 +357,10 @@ namespace HardWinterCamp.Simulation
             var sb = new StringBuilder();
             int pick = Math.Abs(state.Seed * 31 + ctx.Day * 17);
 
-            // 1. Opening line in author's distinct voice
-            string[] openers = author == "Milo" ? MiloOpeners : (author == "David" ? DavidOpeners : ClaraOpeners);
+            // 1. Opening line in author's distinct voice (Spring uses fresh seasonal openers)
+            string[] openers = ctx.Day > Rules.WinterDays
+                ? (author == "Milo" ? SpringMiloOpeners : (author == "David" ? SpringDavidOpeners : SpringClaraOpeners))
+                : (author == "Milo" ? MiloOpeners : (author == "David" ? DavidOpeners : ClaraOpeners));
             sb.Append(PickUnused(openers, pick, used));
 
             // 2. Main beat of the day (emotional & sensory, zero stat dumps)
@@ -383,6 +421,29 @@ namespace HardWinterCamp.Simulation
 
             if (ctx.HadStorm)
             {
+                if (ctx.Day > Rules.WinterDays)
+                {
+                    string[] rainLines = ctx.StormSheltered
+                        ? new[]
+                        {
+                            "We waited out the spring downpour indoors while rain drummed steadily on the cedar shakes.",
+                            "Sheets of cold April rain swept the clearing while we kept dry beside the stove.",
+                            "The squall turned the yard into dark mud, so we stayed under cover and mended gear.",
+                            "Rain rattled the shutters all afternoon while runoff raced down the drainage trench."
+                        }
+                        : new[]
+                        {
+                            "We worked right through the cold spring squall, soaked to the collar in mud and rain.",
+                            "Slick clay and driving rain slowed every trip across the yard until dusk.",
+                            "Heavy spring rain chilled our hands through wet gloves, though the chores got done.",
+                            "Gusts of sleet and rain whipped across the pass while we hauled supplies inside.",
+                            "Cold rain ran down our collars while we kept the yard chores moving through the mud.",
+                            "We slogged back and forth in wet boots through the squall until the wood stack was covered.",
+                            "Gray clouds sat low on the pines all afternoon, soaking everyone who stepped past the porch.",
+                            "Wind-driven rain turned the paths to soup, yet nobody quit before the day's work was done."
+                        };
+                    return PickUnused(rainLines, pick + ctx.Day, used);
+                }
                 string[] lines = ctx.StormSheltered
                     ? (author == "Milo"
                         ? new[]
@@ -411,6 +472,19 @@ namespace HardWinterCamp.Simulation
 
             if (ctx.Froze)
             {
+                if (ctx.Day > Rules.WinterDays)
+                {
+                    string[] chillLines = new[]
+                    {
+                        "The stove went out in the spring rain and damp chill soaked straight through the blankets.",
+                        "Without dry wood for the grate, the bunkroom stayed clammy and cold until sunrise.",
+                        "A wet April chill crept under the floorboards once the coals died down.",
+                        "We slept in our coats as spring dampness settled into every corner of the cabin.",
+                        "The unlit stove left the cabin smelling of wet ash and cold rain all night.",
+                        "Cold runoff air slipped through the chinking while we huddled under extra quilts."
+                    };
+                    return PickUnused(chillLines, pick + ctx.Day, used);
+                }
                 string[] lines = author == "Milo"
                     ? new[]
                     {
@@ -732,12 +806,53 @@ namespace HardWinterCamp.Simulation
             bool hasElias = HasLivingName(state, "Elias");
             bool hasNora = HasLivingName(state, "Nora");
 
-            if (left == 0)
+            if (ctx.Day == Rules.WinterDays)
             {
                 string[] finalLines = author == "Milo"
                     ? new[] { "Twenty nights done. If the county plow is really on the high road, I'm going to be the first one to hear it." }
                     : new[] { "Twenty nights behind us. If the county plow broke through the switchbacks, we'll hear diesel at first light." };
                 return PickUnused(finalLines, pick, used);
+            }
+            if (ctx.Day > Rules.WinterDays)
+            {
+                string[] springLines = author == "Milo"
+                    ? new[]
+                    {
+                        "Water is dripping off the eaves all night now, and the creek sounds loud in the dark.",
+                        "My boots are caked with mud by the stove, which is way better than snowdrifts.",
+                        "I saw green tips pushing up by the fence today—spring is actually winning.",
+                        "The pass road looks dark and muddy from the porch, not white anymore.",
+                        "Birds woke us up before the sun did, and nobody had to wear mittens at breakfast.",
+                        "Dad let me check the runoff trench with a lantern before we turned in.",
+                        "Even the pines smell different after rain—like summer camp instead of a freezer.",
+                        "We left the stove damper half shut tonight and the bunkroom still stayed cozy.",
+                        "I found a flat skipping stone down by the bridge and put it on my bunk shelf.",
+                        "The clearing looks bigger now that the snowbanks are shrinking back into the woods.",
+                        "Mom hung damp wool socks over the rail and promised fresh greens with supper tomorrow.",
+                        "If we fix up this place right, I think it could really feel like ours.",
+                        "Stars came out bright after the rain shower, and the air smelled clean and wet.",
+                        "Hard to believe we used to count every stick of birch like gold—still careful, just not scared.",
+                        "Fifteen spring days in the pass and the yard is turning green around the cabins."
+                    }
+                    : new[]
+                    {
+                        "Snowmelt runs steadily under the porch boards; the pass is finally letting go of winter.",
+                        "Mud is everywhere, yet every patch of bare earth feels like a small reprieve.",
+                        "The stove burns easy tonight on a fraction of winter's timber, leaving room to plan ahead.",
+                        "Thawed creek water and wild greens change the whole mood at the supper table.",
+                        "We traded winter's panic for spring's long list of repairs, and I'll take that bargain any day.",
+                        "Rain drums softly on the cedar shakes while the yard softens into dark April mud.",
+                        "With the road punched through below the gate, the camp feels less like a trap and more like a choice.",
+                        "The nights are still crisp enough for a banked fire, though frost no longer climbs the inside walls.",
+                        "Every mended board and cleared trench makes this timber yard look a little more like a homestead.",
+                        "Red-winged blackbirds settled along the palisade at dusk—the first real sound of spring up here.",
+                        "Our coats smell of wet cedar and woodsmoke, and everyone sleeps deeper without the blizzard howling.",
+                        "Tomorrow brings more mud and heavy lifting, but for once the season is working with us.",
+                        "Green shoots along the south wall remind us why holding on through the freeze was worth it.",
+                        "We sat by the doorway after supper listening to the creek rush over thawed stones.",
+                        "Early spring is nearly behind us; the camp stands dry, stocked, and ready for what comes next."
+                    };
+                return PickUnused(springLines, pick + ctx.Day, used);
             }
 
             if (ctx.Day == 14 && state.HasFlag("milo_arc_brave") && HasLivingName(state, "Milo"))
@@ -765,7 +880,7 @@ namespace HardWinterCamp.Simulation
                 return line;
             }
 
-            if (left <= 3)
+            if (ctx.Day <= Rules.WinterDays && left <= 3)
             {
                 string unit = left == 1 ? "One night left" : (left + " nights left");
                 string[] countdown = author == "Milo"

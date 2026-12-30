@@ -16,6 +16,7 @@ namespace HardWinterCamp.Simulation
             WriteUInt(sb, "rngState", state.RngState, false);
             WriteInt(sb, "runIndex", state.RunIndex, false);
             WriteInt(sb, "day", state.Day, false);
+            WriteInt(sb, "season", (int)state.Season, false);
             WriteInt(sb, "act", state.Act, false);
             WriteInt(sb, "pendingChapter", state.PendingChapter, false);
             WriteBool(sb, "pendingJournal", state.PendingJournal, false);
@@ -39,6 +40,8 @@ namespace HardWinterCamp.Simulation
             WriteString(sb, "lastExpeditionSiteName", state.LastExpeditionSiteName ?? "", false);
             WriteString(sb, "lastExpeditionReport", state.LastExpeditionReport ?? "", false);
             WriteInt(sb, "ending", (int)state.Ending, false);
+            WriteInt(sb, "winterEnding", (int)state.WinterEnding, false);
+            WriteBool(sb, "reachedSpringDemoEnd", state.ReachedSpringDemoEnd, false);
             WriteBool(sb, "dayResolved", state.DayResolved, false);
             WriteString(sb, "outcomeReason", state.OutcomeReason ?? "", false);
 
@@ -100,9 +103,14 @@ namespace HardWinterCamp.Simulation
                 ReadField(reader, state, key);
             }
             reader.Expect('}');
-            if (state.Version < 1 || state.Version > 2)
+            if (state.Version < 1 || state.Version > 3)
             {
                 throw new InvalidOperationException("Unsupported save version.");
+            }
+            if (state.Version <= 2)
+            {
+                state.Season = SeasonCalendar.SeasonForDay(state.Day);
+                state.Version = 3;
             }
             return state;
         }
@@ -116,6 +124,7 @@ namespace HardWinterCamp.Simulation
                 case "rngState": state.RngState = reader.ReadUInt(); break;
                 case "runIndex": state.RunIndex = reader.ReadInt(); break;
                 case "day": state.Day = reader.ReadInt(); break;
+                case "season": state.Season = (Season)reader.ReadInt(); break;
                 case "act": state.Act = reader.ReadInt(); break;
                 case "pendingChapter": state.PendingChapter = reader.ReadInt(); break;
                 case "pendingJournal": state.PendingJournal = reader.ReadBool(); break;
@@ -139,6 +148,8 @@ namespace HardWinterCamp.Simulation
                 case "lastExpeditionSiteName": state.LastExpeditionSiteName = reader.ReadString(); break;
                 case "lastExpeditionReport": state.LastExpeditionReport = reader.ReadString(); break;
                 case "ending": state.Ending = (EndingId)reader.ReadInt(); break;
+                case "winterEnding": state.WinterEnding = (EndingId)reader.ReadInt(); break;
+                case "reachedSpringDemoEnd": state.ReachedSpringDemoEnd = reader.ReadBool(); break;
                 case "dayResolved": state.DayResolved = reader.ReadBool(); break;
                 case "outcomeReason": state.OutcomeReason = reader.ReadString(); break;
                 case "survivors": ReadSurvivors(reader, state); break;

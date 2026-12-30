@@ -18,6 +18,7 @@ namespace HardWinterCamp.Presentation
 
         readonly Texture2D _pixel;
         Texture2D _ground;
+        int _groundStage = -1;
         Texture2D _radialGlow;
         readonly Dictionary<string, Texture2D> _sprites = new Dictionary<string, Texture2D>();
 
@@ -98,7 +99,7 @@ namespace HardWinterCamp.Presentation
         {
             Scale = scale;
             _anyWalking = false;
-            EnsureGround();
+            EnsureGround(SeasonCalendar.VisualStage(state.Day));
             GUI.DrawTexture(new Rect(originX, originY, W * Scale, H * Scale), _ground);
 
             DrawStores(state, originX, originY);
@@ -340,6 +341,27 @@ namespace HardWinterCamp.Presentation
 
         void DrawSnowfall(GameState state, float ox, float oy, float time, bool storm)
         {
+            if (state.Season == Season.Spring)
+            {
+                int dropCount = storm ? 70 : 12;
+                Color prevR = GUI.color;
+                if (storm)
+                {
+                    GUI.color = new Color(0.38f, 0.46f, 0.56f, 0.20f);
+                    GUI.DrawTexture(new Rect(ox, oy, W * Scale, H * Scale), _pixel);
+                }
+                for (int i = 0; i < dropCount; i++)
+                {
+                    float speed = (storm ? 110f : 55f) + (i % 4) * 18f;
+                    float x = ((i * 47 + time * (storm ? 26f : 8f)) % W + W) % W;
+                    float y = (i * 31 + time * speed) % H;
+                    float alpha = storm ? 0.55f : 0.22f;
+                    GUI.color = new Color(0.70f, 0.80f, 0.90f, alpha);
+                    GUI.DrawTexture(new Rect(ox + x * Scale, oy + y * Scale, 1.2f * Scale * 0.5f, (storm ? 7f : 4f) * Scale * 0.5f), _pixel);
+                }
+                GUI.color = prevR;
+                return;
+            }
             int count = CampSceneLayout.SnowFlakeCount(state);
             float drift = CampSceneLayout.SnowWindDrift(state);
             Color prev = GUI.color;
@@ -608,38 +630,69 @@ namespace HardWinterCamp.Presentation
 
         // ---------- static ground ----------
 
-        void EnsureGround()
+        void EnsureGround(int stage)
         {
-            if (_ground != null) return;
+            if (_ground != null && _groundStage == stage) return;
+            if (_ground != null) UnityEngine.Object.Destroy(_ground);
+            _groundStage = stage;
             _ground = NewTex(W, H);
             for (int y = 0; y < H; y++)
             {
                 for (int x = 0; x < W; x++)
                 {
                     int h = ((x * 73856093) ^ (y * 19349663)) & 63;
-                    Color c = new Color(0.80f, 0.85f, 0.91f);
-                    if (h == 0) c = new Color(0.89f, 0.93f, 0.97f);
-                    else if (h == 7) c = new Color(0.75f, 0.81f, 0.88f);
-                    else if (h == 21 && (x % 3 == 0)) c = new Color(0.86f, 0.90f, 0.95f);
-                    if (y < 30)
+                    Color c;
+                    if (stage == 0)
                     {
-                        c = h < 12 ? new Color(0.60f, 0.66f, 0.76f) : new Color(0.50f, 0.56f, 0.66f);
-                        if (h == 40) c = new Color(0.84f, 0.88f, 0.94f);
-                        if (y > 26) c = Color.Lerp(c, new Color(0.80f, 0.85f, 0.91f), (y - 26) / 4f);
+                        c = new Color(0.80f, 0.85f, 0.91f);
+                        if (h == 0) c = new Color(0.89f, 0.93f, 0.97f);
+                        else if (h == 7) c = new Color(0.75f, 0.81f, 0.88f);
+                        else if (h == 21 && (x % 3 == 0)) c = new Color(0.86f, 0.90f, 0.95f);
+                        if (y < 30)
+                        {
+                            c = h < 12 ? new Color(0.60f, 0.66f, 0.76f) : new Color(0.50f, 0.56f, 0.66f);
+                            if (h == 40) c = new Color(0.84f, 0.88f, 0.94f);
+                            if (y > 26) c = Color.Lerp(c, new Color(0.80f, 0.85f, 0.91f), (y - 26) / 4f);
+                        }
+                    }
+                    else if (stage == 1)
+                    {
+                        int patch = ((x / 9) * 31 + (y / 7) * 17) & 15;
+                        c = patch < 5
+                            ? new Color(0.72f, 0.77f, 0.82f)
+                            : (patch < 11 ? new Color(0.42f, 0.36f, 0.30f) : new Color(0.38f, 0.46f, 0.33f));
+                        if (h == 3) c = Color.Lerp(c, new Color(0.30f, 0.25f, 0.20f), 0.35f);
+                        else if (h == 17) c = Color.Lerp(c, new Color(0.50f, 0.58f, 0.42f), 0.30f);
+                    }
+                    else
+                    {
+                        c = new Color(0.36f, 0.50f, 0.31f);
+                        if (h < 6) c = new Color(0.42f, 0.57f, 0.35f);
+                        else if (h == 12 || h == 29) c = new Color(0.31f, 0.44f, 0.27f);
+                        else if (h == 44) c = new Color(0.44f, 0.37f, 0.28f);
                     }
                     Set(x, y, c);
                 }
             }
 
-            // Layered snow-capped Ironwood Pass peaks along the horizon
             PaintMountainRange();
 
-            // Subtle snowdrifts and soft packed-snow trails (instead of stark grey bars)
-            PaintSnowdrifts();
-            Path(160, 194, 160, 114);
-            Path(154, 110, 52, 110);
-            Path(166, 110, 270, 110);
-            Path(160, 98, 160, 58);
+            if (stage == 0)
+            {
+                PaintSnowdrifts();
+                Path(160, 194, 160, 114);
+                Path(154, 110, 52, 110);
+                Path(166, 110, 270, 110);
+                Path(160, 98, 160, 58);
+            }
+            else
+            {
+                Color mud = stage == 1 ? new Color(0.34f, 0.27f, 0.21f) : new Color(0.46f, 0.38f, 0.28f);
+                FillG(156, 114, 9, 80, mud);
+                FillG(52, 107, 102, 7, mud);
+                FillG(166, 107, 104, 7, mud);
+                FillG(156, 58, 9, 40, mud);
+            }
             PaintHearthRing(160, 108);
 
             // Pines on the left, berry bushes on the right.

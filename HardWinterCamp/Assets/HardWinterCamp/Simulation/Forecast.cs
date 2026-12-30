@@ -96,6 +96,10 @@ namespace HardWinterCamp.Simulation
                 {
                     int baseYield = s.IsChild ? Rules.ChildFoodYield : Rules.FoodYield;
                     int gain = baseYield + (s.Trait == Trait.Forager ? 1 : 0);
+                    if (state.Season == Season.Spring)
+                    {
+                        gain += Rules.SpringFoodForageBonus;
+                    }
                     if (state.ScoutedToday)
                     {
                         gain += 1;
@@ -154,8 +158,9 @@ namespace HardWinterCamp.Simulation
             forecast.WoodMax = hearthFedMax ? woodAfterMax - nightWood : 0;
             forecast.HearthShortPossible = !hearthFedMin;
 
-            int warmthLow = state.Warmth + heatGain - (hearthFedMin ? fedLoss : Rules.UnfedWarmthLoss);
-            int warmthHigh = state.Warmth + heatGain - (hearthFedMax ? fedLoss : Rules.UnfedWarmthLoss);
+            int unfedLoss = state.Season == Season.Winter ? Rules.UnfedWarmthLoss : 10;
+            int warmthLow = state.Warmth + heatGain - (hearthFedMin ? fedLoss : unfedLoss);
+            int warmthHigh = state.Warmth + heatGain - (hearthFedMax ? fedLoss : unfedLoss);
             forecast.WarmthMin = Clamp(warmthLow);
             forecast.WarmthMax = Clamp(warmthHigh);
             forecast.ColdPossible = forecast.WarmthMin < Rules.ColdThreshold;

@@ -1030,10 +1030,10 @@ namespace HardWinterCamp.Presentation
             TextAnchor align = GUI.skin.label.alignment;
             GUI.skin.label.fontStyle = FontStyle.Bold;
             GUI.skin.label.fontSize = 20;
-            GUI.Label(new Rect(x, y, 196, 30), "Act " + state.Act + " · Day " + state.Day + "/" + Rules.WinterDays);
+            GUI.Label(new Rect(x, y, 212, 30), SeasonCalendar.ShortDayLabel(state.Day));
             GUI.skin.label.fontStyle = FontStyle.Normal;
             GUI.skin.label.fontSize = 18;
-            x += 190f;
+            x += 206f;
             x = DrawResource(x, y, 0, state.Food.ToString(), state.Food == 0);
             x = DrawResource(x, y, 1, state.Wood.ToString(), state.Wood == 0);
             x = DrawResource(x, y, 2, state.Warmth.ToString(), state.Warmth < Rules.ColdThreshold);
@@ -2391,22 +2391,26 @@ namespace HardWinterCamp.Presentation
 
             GUI.skin.label.alignment = TextAnchor.MiddleCenter;
             GUI.skin.label.fontSize = 13;
-            string epEyebrow = (state.Phase == DayPhase.Won ? "EPILOGUE  •  IRONWOOD PASS" : "EPILOGUE  •  WINTER'S END") + (_lastRunNewEnding ? "  •  NEW ENDING UNLOCKED" : "");
+            SpringEpilogueInfo springEp = state.ReachedSpringDemoEnd ? SpringStoryCatalog.BuildDemoEpilogue(state) : null;
+            string epEyebrow = (springEp != null
+                ? "EPILOGUE  •  END OF EARLY-SPRING DEMO"
+                : (state.Phase == DayPhase.Won ? "EPILOGUE  •  IRONWOOD PASS" : "EPILOGUE  •  WINTER'S END")) + (_lastRunNewEnding ? "  •  NEW ENDING UNLOCKED" : "");
             DrawTinted(new Rect(x + 32, y + 20, w - 64, 20), epEyebrow, accent);
 
             GUI.skin.label.fontStyle = FontStyle.Bold;
             GUI.skin.label.fontSize = 28;
-            DrawTinted(new Rect(x + 32, y + 42, w - 64, 38), ending.Title, new Color(0.97f, 0.95f, 0.90f));
+            DrawTinted(new Rect(x + 32, y + 42, w - 64, 38), springEp != null ? springEp.Title : ending.Title, new Color(0.97f, 0.95f, 0.90f));
             GUI.skin.label.fontStyle = prevStyle;
 
             GUI.skin.label.fontSize = 15;
-            DrawTinted(new Rect(x + 32, y + 82, w - 64, 24), ending.Subtitle, accent);
+            DrawTinted(new Rect(x + 32, y + 82, w - 64, 24), springEp != null ? (springEp.Subtitle + "  •  " + springEp.WinterMilestone) : ending.Subtitle, accent);
 
             Fill(new Rect(x + w * 0.25f, y + 112, w * 0.50f, 1), new Color(1f, 1f, 1f, 0.16f));
 
             GUI.skin.label.alignment = TextAnchor.UpperLeft;
             GUI.skin.label.fontSize = Fs(15);
-            DrawTinted(new Rect(x + 40, y + 118, w - 80, 112), ending.Epilogue, new Color(0.92f, 0.93f, 0.95f));
+            string mainEpBody = springEp != null ? string.Join("\n\n", springEp.Paragraphs) : ending.Epilogue;
+            DrawTinted(new Rect(x + 40, y + 118, w - 80, 112), mainEpBody, new Color(0.92f, 0.93f, 0.95f));
 
             float cursorY = y + 232f;
             if (arcs.Count > 0)
@@ -2441,7 +2445,7 @@ namespace HardWinterCamp.Presentation
             }
 
             GUI.skin.label.fontSize = 13;
-            string stats = "Days: " + state.Day + "/" + Rules.WinterDays +
+            string stats = SeasonCalendar.ShortDayLabel(state.Day) + " (Day " + state.Day + ")" +
                            "   •   Alive: " + state.LivingCount() + "/" + state.Survivors.Count +
                            "   •   Bond: " + state.FamilyBond +
                            "   •   Food " + state.Food + "  Wood " + state.Wood + "  Warmth " + state.Warmth;
