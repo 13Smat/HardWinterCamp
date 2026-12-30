@@ -1411,7 +1411,15 @@ namespace HardWinterCamp.Presentation
                 {
                     coat = new Color(0.35f, 0.36f, 0.40f);
                 }
-                Fill(ToRect(r.Swatch), coat);
+                if (s.Alive)
+                {
+                    Rect miniBox = new Rect(r.Swatch.X - 3f, r.Swatch.Y - 4f, r.Swatch.W + 8f, r.Swatch.H + 8f);
+                    DrawPortrait(miniBox, s.Name);
+                }
+                else
+                {
+                    Fill(ToRect(r.Swatch), coat);
+                }
 
                 string tip = TraitLabel(s.Trait) + " - " + TraitHint(s.Trait) + (string.IsNullOrEmpty(s.Backstory) ? "" : "\n" + s.Backstory)
                     + "\nHP " + s.Health + "  ·  Morale " + s.Morale
@@ -2203,6 +2211,21 @@ namespace HardWinterCamp.Presentation
             return new Color(0.95f, 0.72f, 0.32f);
         }
 
+        Survivor FindSpeakerSurvivor(string speaker)
+        {
+            if (_sim == null || _sim.State == null || string.IsNullOrEmpty(speaker)) return null;
+            string low = speaker.ToLowerInvariant();
+            for (int i = 0; i < _sim.State.Survivors.Count; i++)
+            {
+                Survivor sv = _sim.State.Survivors[i];
+                if (sv.Name != null && low.Contains(sv.Name.Split(' ')[0].ToLowerInvariant()))
+                {
+                    return sv;
+                }
+            }
+            return null;
+        }
+
         void DrawPortrait(Rect box, string speaker)
         {
             Color accent = SpeakerAccent(speaker);
@@ -2211,60 +2234,113 @@ namespace HardWinterCamp.Presentation
             bool isClara = s.Contains("clara");
             bool isElias = s.Contains("elias");
             bool isNora = s.Contains("nora");
+            bool isDavid = s.Contains("david");
+            bool isMini = box.width < 34f;
 
-            // Framed slate portrait backdrop
-            Fill(box, new Color(0.11f, 0.14f, 0.20f, 1f));
-            Fill(new Rect(box.x, box.y, box.width, 2), accent);
-            Fill(new Rect(box.x, box.yMax - 2, box.width, 2), accent);
-            Fill(new Rect(box.x, box.y, 2, box.height), accent);
-            Fill(new Rect(box.xMax - 2, box.y, 2, box.height), accent);
+            Survivor live = FindSpeakerSurvivor(speaker);
+            bool distressed = live != null && (live.Sick || live.IsInjured() || live.Cold >= 55 || live.Hunger >= 55 || live.Health < 45);
+            bool upbeat = live != null && !distressed && live.Morale >= 72;
+
+            // Framed layered backdrop with subtle warm hearth rim
+            Fill(box, new Color(0.10f, 0.13f, 0.19f, 1f));
+            Fill(new Rect(box.x + 2, box.y + box.height * 0.55f, box.width - 4, box.height * 0.45f - 2), new Color(0.15f, 0.17f, 0.23f, 0.75f));
+            float border = isMini ? 1f : 2f;
+            Fill(new Rect(box.x, box.y, box.width, border), accent);
+            Fill(new Rect(box.x, box.yMax - border, box.width, border), accent);
+            Fill(new Rect(box.x, box.y, border, box.height), accent);
+            Fill(new Rect(box.xMax - border, box.y, border, box.height), accent);
 
             float cx = box.x + box.width * 0.5f;
             float unit = box.width / 16f;
-            Color skin = new Color(0.92f, 0.76f, 0.61f);
-            Color hair = isElias ? new Color(0.78f, 0.80f, 0.84f)
-                : (isClara ? new Color(0.42f, 0.26f, 0.18f)
-                : (isNora ? new Color(0.22f, 0.16f, 0.14f) : new Color(0.26f, 0.18f, 0.12f)));
-            Color eye = new Color(0.14f, 0.12f, 0.12f);
+            Color skin = distressed ? new Color(0.84f, 0.76f, 0.66f) : new Color(0.93f, 0.76f, 0.60f);
+            Color skinShade = Color.Lerp(skin, new Color(0.56f, 0.40f, 0.30f), 0.26f);
+            Color hair = isElias ? new Color(0.76f, 0.79f, 0.84f)
+                : (isClara ? new Color(0.46f, 0.27f, 0.17f)
+                : (isNora ? new Color(0.20f, 0.15f, 0.14f) : new Color(0.28f, 0.18f, 0.12f)));
+            Color eye = new Color(0.12f, 0.10f, 0.10f);
 
-            // Shoulders / winter coat
-            float shW = (isChild ? 9.5f : 11.5f) * unit;
-            float shH = (isChild ? 4.8f : 5.5f) * unit;
-            Fill(new Rect(cx - shW * 0.5f, box.yMax - shH - 2, shW, shH), accent);
-            // Collar / scarf
-            Color scarf = isClara ? new Color(0.86f, 0.84f, 0.78f) : new Color(accent.r * 0.7f, accent.g * 0.7f, accent.b * 0.7f);
-            Fill(new Rect(cx - 3.2f * unit, box.yMax - shH - 2, 6.4f * unit, 1.5f * unit), scarf);
+            // Shoulders / layered winter coat + lapel shading
+            float shW = (isChild ? 10.0f : 12.0f) * unit;
+            float shH = (isChild ? 4.8f : 5.6f) * unit;
+            float shY = box.yMax - shH - border;
+            Fill(new Rect(cx - shW * 0.5f, shY, shW, shH), accent);
+            Fill(new Rect(cx - shW * 0.5f, shY, shW * 0.28f, shH), Color.Lerp(accent, Color.black, 0.22f));
+            Fill(new Rect(cx - 0.5f * unit, shY + 1.2f * unit, 1.0f * unit, shH - 1.2f * unit), Color.Lerp(accent, Color.black, 0.35f));
 
-            // Head
-            float headW = (isChild ? 5.2f : 5.8f) * unit;
-            float headH = (isChild ? 5.2f : 5.8f) * unit;
-            float headY = box.y + (isChild ? 4.2f : 3.2f) * unit;
+            // Distinct collar / scarf
+            Color scarf = isClara ? new Color(0.88f, 0.83f, 0.72f)
+                : (isDavid ? new Color(0.62f, 0.22f, 0.18f)
+                : (isElias ? new Color(0.82f, 0.80f, 0.75f)
+                : (isNora ? new Color(0.42f, 0.30f, 0.48f) : new Color(0.78f, 0.62f, 0.32f))));
+            Fill(new Rect(cx - 3.6f * unit, shY - 0.3f * unit, 7.2f * unit, 1.8f * unit), scarf);
+
+            // Neck
+            Fill(new Rect(cx - 1.3f * unit, shY - 1.3f * unit, 2.6f * unit, 1.4f * unit), skinShade);
+
+            // Head with cheek highlight & jaw shade
+            float headW = (isChild ? 5.6f : 6.2f) * unit;
+            float headH = (isChild ? 5.4f : 6.2f) * unit;
+            float headY = box.y + (isChild ? 4.2f : 3.0f) * unit;
             Fill(new Rect(cx - headW * 0.5f, headY, headW, headH), skin);
+            Fill(new Rect(cx - headW * 0.5f, headY + headH - 1.2f * unit, headW, 1.2f * unit), skinShade);
+            if (!isMini && !distressed)
+            {
+                // Subtle cold-air rosy cheeks
+                Fill(new Rect(cx - 2.3f * unit, headY + 3.2f * unit, 1.1f * unit, 0.7f * unit), new Color(0.92f, 0.56f, 0.50f, 0.35f));
+                Fill(new Rect(cx + 1.2f * unit, headY + 3.2f * unit, 1.1f * unit, 0.7f * unit), new Color(0.92f, 0.56f, 0.50f, 0.35f));
+            }
 
-            // Hair / knit hat
+            // Hair / knit beanie / beard
             if (isChild)
             {
-                Fill(new Rect(cx - headW * 0.56f, headY - 1.2f * unit, headW * 1.12f, 2.4f * unit), new Color(0.28f, 0.52f, 0.30f));
-                Fill(new Rect(cx - 1.2f * unit, headY - 2.0f * unit, 2.4f * unit, 1.0f * unit), new Color(0.88f, 0.84f, 0.74f));
+                Fill(new Rect(cx - headW * 0.58f, headY - 1.4f * unit, headW * 1.16f, 2.5f * unit), new Color(0.24f, 0.50f, 0.30f));
+                Fill(new Rect(cx - headW * 0.58f, headY + 0.5f * unit, headW * 1.16f, 0.8f * unit), new Color(0.86f, 0.78f, 0.52f));
+                Fill(new Rect(cx - 1.3f * unit, headY - 2.2f * unit, 2.6f * unit, 1.1f * unit), new Color(0.90f, 0.86f, 0.76f));
             }
             else
             {
-                Fill(new Rect(cx - headW * 0.54f, headY - 0.6f * unit, headW * 1.08f, 2.0f * unit), hair);
+                Fill(new Rect(cx - headW * 0.56f, headY - 0.8f * unit, headW * 1.12f, 2.2f * unit), hair);
                 if (isClara || isNora)
                 {
-                    Fill(new Rect(cx - headW * 0.58f, headY + 1.0f * unit, 1.1f * unit, 4.4f * unit), hair);
-                    Fill(new Rect(cx + headW * 0.58f - 1.1f * unit, headY + 1.0f * unit, 1.1f * unit, 4.4f * unit), hair);
+                    Fill(new Rect(cx - headW * 0.62f, headY + 0.8f * unit, 1.3f * unit, 4.8f * unit), hair);
+                    Fill(new Rect(cx + headW * 0.62f - 1.3f * unit, headY + 0.8f * unit, 1.3f * unit, 4.8f * unit), hair);
                 }
-                else
+                else if (isDavid || isElias)
                 {
-                    // Subtle beard/jaw shadow for David & Elias
-                    Fill(new Rect(cx - headW * 0.44f, headY + headH - 1.4f * unit, headW * 0.88f, 1.4f * unit), new Color(hair.r, hair.g, hair.b, 0.75f));
+                    Fill(new Rect(cx - headW * 0.48f, headY + headH - 1.9f * unit, headW * 0.96f, 1.9f * unit), new Color(hair.r, hair.g, hair.b, 0.85f));
                 }
             }
 
-            // Eyes
-            Fill(new Rect(cx - 1.6f * unit, headY + 2.5f * unit, 0.9f * unit, 0.9f * unit), eye);
-            Fill(new Rect(cx + 0.7f * unit, headY + 2.5f * unit, 0.9f * unit, 0.9f * unit), eye);
+            // Eyes & expressive brows
+            float eyeY = headY + 2.5f * unit;
+            Fill(new Rect(cx - 1.8f * unit, eyeY, 0.95f * unit, 0.95f * unit), eye);
+            Fill(new Rect(cx + 0.85f * unit, eyeY, 0.95f * unit, 0.95f * unit), eye);
+            if (!isMini)
+            {
+                // Eye catchlight
+                Fill(new Rect(cx - 1.6f * unit, eyeY, 0.35f * unit, 0.35f * unit), new Color(1f, 1f, 1f, 0.75f));
+                Fill(new Rect(cx + 1.05f * unit, eyeY, 0.35f * unit, 0.35f * unit), new Color(1f, 1f, 1f, 0.75f));
+                // Eyebrows (furrowed when distressed)
+                float browOffset = distressed ? 0.35f * unit : 0f;
+                Fill(new Rect(cx - 2.0f * unit, eyeY - 0.8f * unit + browOffset, 1.3f * unit, 0.45f * unit), hair);
+                Fill(new Rect(cx + 0.7f * unit, eyeY - 0.8f * unit + browOffset, 1.3f * unit, 0.45f * unit), hair);
+                // Mouth expression (upbeat / steady / distressed)
+                float mouthY = headY + headH - 1.5f * unit;
+                if (distressed)
+                {
+                    Fill(new Rect(cx - 1.0f * unit, mouthY + 0.2f * unit, 2.0f * unit, 0.45f * unit), new Color(0.42f, 0.24f, 0.20f));
+                }
+                else if (upbeat)
+                {
+                    Fill(new Rect(cx - 1.1f * unit, mouthY, 2.2f * unit, 0.45f * unit), new Color(0.48f, 0.26f, 0.22f));
+                    Fill(new Rect(cx - 1.3f * unit, mouthY - 0.25f * unit, 0.4f * unit, 0.35f * unit), new Color(0.48f, 0.26f, 0.22f));
+                    Fill(new Rect(cx + 0.9f * unit, mouthY - 0.25f * unit, 0.4f * unit, 0.35f * unit), new Color(0.48f, 0.26f, 0.22f));
+                }
+                else
+                {
+                    Fill(new Rect(cx - 0.9f * unit, mouthY, 1.8f * unit, 0.42f * unit), new Color(0.45f, 0.25f, 0.20f));
+                }
+            }
         }
 
         void DrawNightJournal(GameState state)
