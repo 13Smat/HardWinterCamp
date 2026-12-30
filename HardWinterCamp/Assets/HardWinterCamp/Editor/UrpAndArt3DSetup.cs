@@ -399,8 +399,10 @@ namespace HardWinterCamp.Editor
                 // Extract embedded 1K PNG textures cleanly
                 imp.ExtractTextures(charTexDir);
 
+                imp.humanDescription = new HumanDescription();
                 imp.animationType = ModelImporterAnimationType.Human;
                 imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                imp.autoGenerateAvatarMappingIfUnspecified = true;
                 imp.importAnimation = false;
                 imp.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
                 imp.materialLocation = ModelImporterMaterialLocation.InPrefab;
@@ -481,8 +483,10 @@ namespace HardWinterCamp.Editor
                 var aimp = AssetImporter.GetAtPath(apath) as ModelImporter;
                 if (aimp == null) continue;
 
+                aimp.humanDescription = new HumanDescription();
                 aimp.animationType = ModelImporterAnimationType.Human;
                 aimp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                aimp.autoGenerateAvatarMappingIfUnspecified = true;
                 aimp.importAnimation = true;
 
                 var clips = aimp.defaultClipAnimations;
@@ -493,13 +497,14 @@ namespace HardWinterCamp.Editor
                         clips[i].name = aname;
                         clips[i].loopTime = true;
                         clips[i].loopPose = true;
+                        bool isLocomotion = aname == "Anim_Walk" || aname == "Anim_WalkInjured" || aname == "Anim_Run";
                         clips[i].lockRootRotation = true;
-                        clips[i].keepOriginalOrientation = true;
+                        clips[i].keepOriginalOrientation = !isLocomotion; // Body Orientation for CMU mocap so +Z matches heading
                         clips[i].lockRootHeightY = true;
                         clips[i].keepOriginalPositionY = false;
                         clips[i].heightFromFeet = true; // Ground feet cleanly at Y=0 across all heights (incl. Milo)
-                        clips[i].lockRootPositionXZ = true;
-                        clips[i].keepOriginalPositionXZ = true;
+                        clips[i].lockRootPositionXZ = !isLocomotion; // Keep real XZ root motion for locomotion clips
+                        clips[i].keepOriginalPositionXZ = !isLocomotion;
                     }
                     aimp.clipAnimations = clips;
                 }
@@ -702,16 +707,16 @@ namespace HardWinterCamp.Editor
                 Debug.Log($"[HWC-VERIFY] Character {cname}: prefab={prefab != null}, avatarValid={avatar != null && avatar.isValid}, isHuman={avatar != null && avatar.isHuman}");
             }
 
-            string[] animNames = { "Anim_Idle", "Anim_Walk", "Anim_Run", "Anim_Chop", "Anim_Forage", "Anim_TendFire", "Anim_Scout", "Anim_Rest", "Anim_SickRest" };
+            string[] animNames = { "Anim_Idle", "Anim_Walk", "Anim_WalkInjured", "Anim_Run", "Anim_Chop", "Anim_Forage", "Anim_TendFire", "Anim_Scout", "Anim_Rest", "Anim_SickRest" };
             int validClips = 0;
             foreach (string aname in animNames)
             {
                 var clip = LoadAnimationClip(animRoot + "/" + aname + ".fbx");
                 bool ok = clip != null && clip.isHumanMotion && clip.length > 0.05f && clip.isLooping;
                 if (ok) validClips++;
-                Debug.Log($"[HWC-VERIFY] Clip {aname}: ok={ok}, human={clip != null && clip.isHumanMotion}, len={(clip != null ? clip.length : 0f):F2}s, loop={clip != null && clip.isLooping}");
+                Debug.Log($"[HWC-VERIFY] Clip {aname}: ok={ok}, human={clip != null && clip.isHumanMotion}, len={(clip != null ? clip.length : 0f):F2}s, avgSpeed={(clip != null ? clip.averageSpeed.magnitude : 0f):F2}m/s, loop={clip != null && clip.isLooping}");
             }
-            Debug.Log($"[HWC-VERIFY] Summary: {validAvatars}/5 valid Humanoid avatars, {validClips}/9 valid looping Humanoid clips, controller={manifest.SurvivorAnimatorController != null}");
+            Debug.Log($"[HWC-VERIFY] Summary: {validAvatars}/5 valid Humanoid avatars, {validClips}/10 valid looping Humanoid clips, controller={manifest.SurvivorAnimatorController != null}");
         }
     }
 }

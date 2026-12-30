@@ -38,6 +38,7 @@ namespace HardWinterCamp.Presentation
         Vector3 _faceTarget;
         bool _hasTarget;
         bool _pendingMove;
+        bool _pivotingInPlace;
         float _moveDelayTimer;
         float _stridePhase;
         float _walkBlend;
@@ -107,9 +108,11 @@ namespace HardWinterCamp.Presentation
             _agent.radius = 0.36f;
             _agent.height = _headHeight;
             _agent.speed = Camp3DMovement.WalkSpeedMps(_isChild, false, false);
-            _agent.angularSpeed = 0f; // manual smooth Slerp turning with turn-slowdown
-            _agent.acceleration = 2.4f;
-            _agent.stoppingDistance = 0.25f;
+            _agent.angularSpeed = 0f; // manual smooth RotateTowards turning with turn-slowdown
+            _agent.updateRotation = false;
+            if (_useModelRig) _agent.updatePosition = false;
+            _agent.acceleration = 2.0f;
+            _agent.stoppingDistance = 0.30f;
             _agent.autoBraking = true;
             _agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
 
@@ -153,6 +156,8 @@ namespace HardWinterCamp.Presentation
                 if (snapImmediate)
                 {
                     _agent.Warp(desired);
+                    transform.position = desired;
+                    _agent.nextPosition = desired;
                     _lastPos = desired;
                     FacePointImmediate(_faceTarget);
                 }
@@ -186,6 +191,7 @@ namespace HardWinterCamp.Presentation
                     _pendingMove = false;
                     if (_agent.isOnNavMesh)
                     {
+                        _agent.nextPosition = transform.position;
                         _agent.SetDestination(_targetPos);
                     }
                 }
@@ -217,8 +223,8 @@ namespace HardWinterCamp.Presentation
                 _agent.speed = baseSpeed * Camp3DMovement.ComputeTurnSpeedScale(angleToPath);
 
                 Quaternion look = Quaternion.LookRotation(desiredDir, Vector3.up);
-                float turnRate = angleToPath > 45f ? 8.5f : 6.0f;
-                transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-turnRate * dt));
+                float maxDegPerSec = angleToPath > 40f ? 260f : 190f;
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, look, maxDegPerSec * dt);
             }
             else if (_smoothedSpeed > 0.14f && delta.sqrMagnitude > 1e-5f)
             {
@@ -243,19 +249,46 @@ namespace HardWinterCamp.Presentation
             _walkBlend = Mathf.Lerp(_walkBlend, targetBlend, 1f - Mathf.Exp(-8f * dt));
             _stridePhase = Camp3DMovement.AdvanceStridePhase(_stridePhase, distMoved, Camp3DMovement.StrideLengthMeters(_isChild));
 
-            CurrentAnimState = Camp3DMovement.MapPoseToAnimState(_pose, _smoothedSpeed, IsSick, _injured);
+            float stateSpeed = activelyNavigating ? Mathf.Max(_smoothedSpeed, Camp3DMovement.WalkThresholdMps + 0.10f) : _smoothedSpeed;
+            CurrentAnimState = Camp3DMovement.MapPoseToAnimState(_pose, stateSpeed, IsSick, _injured);
             _workTimer += dt;
 
-            // Drive Humanoid Animator when using real 3D character models
+            // Drive Humanoid Animator when using real 3D character models (Root Motion coupled to NavMeshAgent)
             if (ExternalAnimator != null)
             {
-                float locBlend = Camp3DMovement.ComputeLocomotionBlend(_smoothedSpeed, _isChild);
-                float walkRate = Camp3DMovement.ComputeAnimatorWalkRate(_smoothedSpeed, _isChild, _injured, _cold);
+                float targetLoc = 0f;
+                if (activelyNavigating && desiredVel.sqrMagnitude > 0.01f)
+                {
+                    float angleToPath = Vector3.Angle(transform.forward, desiredVel.normalized);
+                    float rem = _agent.pathPending ? 2.0f : _agent.remainingDistance;
+                    if (_pivotingInPlace)
+                    {
+                        if (angleToPath < 25f) _pivotingInPlace = false;
+                    }
+                    else
+                    {
+                        if (angleToPath > 65f) _pivotingInPlace = true;
+                    }
+                    // Pivot cleanly in place on sharp turns with hysteresis; stride at full cadence once aligned
+                    if (!_pivotingInPlace && rem > _agent.stoppingDistance + 0.12f)
+                    {
+                        targetLoc = 1.0f;
+                    }
+                }
+                else
+                {
+                    _pivotingInPlace = false;
+                }
+
+                // True 1:1 mocap cadence (slight cold slowdown); Unity scales root motion by each character's own leg length!
+                float walkRate = _cold ? 0.92f : 1.0f;
                 float workRate = Camp3DMovement.ComputeWorkSpeedMultiplier(_injured, _cold);
-                ExternalAnimator.SetFloat("Speed", locBlend, 0.14f, dt);
+                float curLoc = ExternalAnimator.GetFloat("Speed");
+                float damp = targetLoc > curLoc ? 0.05f : 0.08f;
+                ExternalAnimator.SetFloat("Speed", targetLoc, damp, dt);
                 ExternalAnimator.SetInteger("Pose", (int)CurrentAnimState);
                 ExternalAnimator.SetBool("Injured", _injured);
-                ExternalAnimator.SetFloat("WalkRate", walkRate, 0.10f, dt);
+                ExternalAnimator.SetFloat("WalkRate", walkRate, 0.12f, dt);
                 ExternalAnimator.SetFloat("WorkRate", workRate);
             }
 
@@ -469,7 +502,10 @@ namespace HardWinterCamp.Presentation
             var anim = model.GetComponent<Animator>();
             if (anim == null) anim = model.AddComponent<Animator>();
             anim.runtimeAnimatorController = assets.SurvivorAnimatorController;
-            anim.applyRootMotion = false;
+            anim.applyRootMotion = true;
+            var relay = model.GetComponent<AnimatorRootMotionRelay>();
+            if (relay == null) relay = model.AddComponent<AnimatorRootMotionRelay>();
+            relay.Owner = this;
             anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             ExternalAnimator = anim;
 
@@ -641,6 +677,54 @@ namespace HardWinterCamp.Presentation
                 case CharacterKind.Clara: return new Color(0.76f, 0.70f, 0.58f);
                 case CharacterKind.Milo: return new Color(0.80f, 0.64f, 0.26f);
                 default: return new Color(0.36f, 0.32f, 0.28f);
+            }
+        }
+
+        internal void HandleAnimatorMove(Vector3 deltaPos)
+        {
+            if (!_useModelRig || _agent == null || !_agent.isOnNavMesh) return;
+            deltaPos.y = 0f;
+
+            bool inLocomotion = ExternalAnimator != null
+                && !ExternalAnimator.IsInTransition(0)
+                && (ExternalAnimator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion")
+                    || ExternalAnimator.GetCurrentAnimatorStateInfo(0).IsName("LocomotionInjured"));
+
+            // Only translate during full-stride locomotion; keep work poses, crossfades, and idle ramp-up anchored
+            float locSpeed = ExternalAnimator != null ? ExternalAnimator.GetFloat("Speed") : 0f;
+            if (IsWalking && inLocomotion && locSpeed >= 0.75f && deltaPos.sqrMagnitude > 1e-8f)
+            {
+                Vector3 candidate = transform.position + deltaPos * 0.915f;
+                candidate.y = _agent.nextPosition.y;
+                if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 0.6f, NavMesh.AllAreas))
+                {
+                    candidate.x = hit.position.x;
+                    candidate.z = hit.position.z;
+                }
+                transform.position = candidate;
+            }
+
+            // Lock NavMeshAgent position cleanly to exact Root Motion position (zero artificial pull/slide)
+            _agent.nextPosition = transform.position;
+        }
+    }
+
+    /// <summary>Relays Unity OnAnimatorMove from ModelRoot child Animator to SurvivorAvatar3D.</summary>
+    public sealed class AnimatorRootMotionRelay : MonoBehaviour
+    {
+        public SurvivorAvatar3D Owner;
+        Animator _anim;
+
+        void Awake()
+        {
+            _anim = GetComponent<Animator>();
+        }
+
+        void OnAnimatorMove()
+        {
+            if (Owner != null && _anim != null)
+            {
+                Owner.HandleAnimatorMove(_anim.deltaPosition);
             }
         }
     }

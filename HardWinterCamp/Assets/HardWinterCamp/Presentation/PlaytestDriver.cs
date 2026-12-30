@@ -454,6 +454,7 @@ namespace HardWinterCamp.Presentation
                 string json = _game.GetWalkMetricsJson3D();
                 _game.SetWalkMetrics3D(false, false);
                 File.WriteAllText(Path.Combine(_outbox, "walkmetrics.json"), json);
+                File.WriteAllText(Path.Combine(_outbox, "walk_trace.csv"), _game.GetWalkTraceCsv3D());
             }
             else
             {

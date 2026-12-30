@@ -78,7 +78,7 @@ namespace HardWinterCamp.Simulation
     public sealed class WalkMetricsTracker
     {
         public const float MinWalkSpeedMps = 0.30f;
-        public const float StanceAboveMinM = 0.065f;
+        public const float StanceAboveMinM = 0.022f;
         public const float StanceMaxAbsRelYM = 0.20f;
         public const float MinStanceDurationSec = 0.08f;
         public const int MinStanceFrames = 3;
@@ -89,6 +89,9 @@ namespace HardWinterCamp.Simulation
         readonly List<float> _rootFacingDeg = new List<float>();
         readonly List<float> _bodyFacingDeg = new List<float>();
         readonly List<float> _armAbductionDeg = new List<float>();
+        readonly List<string> _trace = new List<string>();
+        float _traceTime;
+        public IList<string> TraceLines { get { return _trace; } }
 
         float _walkingSeconds;
         float _walkingDistanceM;
@@ -120,6 +123,8 @@ namespace HardWinterCamp.Simulation
             _rootFacingDeg.Clear();
             _bodyFacingDeg.Clear();
             _armAbductionDeg.Clear();
+            _trace.Clear();
+            _traceTime = 0f;
             _walkingSeconds = 0f;
             _walkingDistanceM = 0f;
             _minLeftFootRelY = float.MaxValue;
@@ -144,6 +149,13 @@ namespace HardWinterCamp.Simulation
             }
 
             _walkingSeconds += s.Dt;
+            _traceTime += s.Dt;
+            if (_trace.Count < 80)
+            {
+                _trace.Add(string.Format(CultureInfo.InvariantCulture,
+                    "{0:0.000},{1:0.000},{2:0.000},{3:0.000},{4:0.000},{5:0.000},{6:0.000},{7:0.000}",
+                    _traceTime, speed, s.LeftFootX, s.LeftFootRelY, s.LeftFootZ, s.RightFootX, s.RightFootRelY, s.RightFootZ));
+            }
             _walkingDistanceM += speed * s.Dt;
 
             float vx = s.VelX / speed;

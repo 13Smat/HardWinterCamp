@@ -320,6 +320,10 @@ namespace HardWinterCamp.Presentation
         {
             return _camp3D != null ? _camp3D.BuildWalkMetricsJson() : "{\"survivors\":[],\"aggregate\":{}}";
         }
+        internal string GetWalkTraceCsv3D()
+        {
+            return _camp3D != null ? _camp3D.BuildWalkTraceCsv() : "";
+        }
 
         internal string ScreenName
         {

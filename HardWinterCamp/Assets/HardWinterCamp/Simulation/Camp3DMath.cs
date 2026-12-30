@@ -314,8 +314,8 @@ namespace HardWinterCamp.Simulation
         public static float WalkSpeedMps(bool isChild, bool injured, bool cold)
         {
             // Grounded, weighty winter snow-walking speeds (no frantic power-walking)
-            float speed = isChild ? 1.08f : 1.26f;
-            if (injured) speed *= 0.68f;
+            float speed = isChild ? 0.94f : 1.20f;
+            if (injured) speed *= 0.74f;
             else if (cold) speed *= 0.88f;
             return speed;
         }
@@ -323,7 +323,7 @@ namespace HardWinterCamp.Simulation
         public static float StrideLengthMeters(bool isChild)
         {
             // Matches retargeted CMU 02_01 two-step stride (1.32m adult; shorter quicker steps for Milo)
-            return isChild ? 0.94f : 1.32f;
+            return isChild ? 0.98f : 1.32f;
         }
 
         public static float StaggerDelaySeconds(int survivorId)
@@ -345,9 +345,9 @@ namespace HardWinterCamp.Simulation
         /// <summary>
         /// Natural horizontal speed (m/s) baked into our retargeted CMU mocap walk/injured/run clips.
         /// </summary>
-        public const float WalkClipNaturalSpeedMps = 1.16f;
-        public const float InjuredWalkClipNaturalSpeedMps = 0.94f;
-        public const float RunClipNaturalSpeedMps = 2.45f;
+        public const float WalkClipNaturalSpeedMps = 1.20f;
+        public const float InjuredWalkClipNaturalSpeedMps = 0.932f;
+        public const float RunClipNaturalSpeedMps = 3.56f;
 
         /// <summary>
         /// Slows NavMesh movement when the desired path direction differs sharply from current facing,
@@ -356,10 +356,10 @@ namespace HardWinterCamp.Simulation
         public static float ComputeTurnSpeedScale(float angleToPathDeg)
         {
             float absAngle = Math.Abs(angleToPathDeg);
-            if (absAngle <= 30f) return 1.0f;
-            if (absAngle >= 115f) return 0.22f;
-            float t = (absAngle - 30f) / 85f;
-            return 1.0f - t * 0.78f;
+            if (absAngle <= 15f) return 1.0f;
+            if (absAngle >= 85f) return 0.08f;
+            float t = (absAngle - 15f) / 70f;
+            return 1.0f - t * 0.92f;
         }
 
         /// <summary>

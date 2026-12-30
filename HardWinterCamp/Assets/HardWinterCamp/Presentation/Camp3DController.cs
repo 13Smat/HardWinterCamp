@@ -197,6 +197,22 @@ namespace HardWinterCamp.Presentation
             return sb.ToString();
         }
 
+        public string BuildWalkTraceCsv()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("name,t,speed,lfx,lfy,lfz,rfx,rfy,rfz");
+            foreach (var kv in _avatars)
+            {
+                if (kv.Value == null || kv.Value.WalkMetrics == null) continue;
+                var lines = kv.Value.WalkMetrics.TraceLines;
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    sb.Append(kv.Value.DisplayName).Append(",").AppendLine(lines[i]);
+                }
+            }
+            return sb.ToString();
+        }
+
         public void SetNightOverride(float amount)
         {
             _nightOverride = amount;
