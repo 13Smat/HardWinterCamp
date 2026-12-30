@@ -166,6 +166,37 @@ namespace HardWinterCamp.Presentation
             ApplyCameraTransform();
         }
 
+        bool _walkMetricsRecording;
+
+        public void SetWalkMetricsRecording(bool active, bool reset)
+        {
+            _walkMetricsRecording = active;
+            foreach (var kv in _avatars)
+            {
+                if (kv.Value != null) kv.Value.SetWalkMetricsRecording(active, reset);
+            }
+        }
+
+        public string BuildWalkMetricsJson()
+        {
+            var trackers = new List<WalkMetricsTracker>();
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"survivors\":[");
+            bool first = true;
+            foreach (var kv in _avatars)
+            {
+                if (kv.Value == null || kv.Value.WalkMetrics == null) continue;
+                trackers.Add(kv.Value.WalkMetrics);
+                if (!first) sb.Append(",");
+                first = false;
+                sb.Append(kv.Value.WalkMetrics.Summarize().ToJson());
+            }
+            sb.Append("],\"aggregate\":");
+            sb.Append(WalkMetricsTracker.Aggregate("All", trackers).ToJson());
+            sb.Append("}");
+            return sb.ToString();
+        }
+
         public void SetNightOverride(float amount)
         {
             _nightOverride = amount;
@@ -189,6 +220,7 @@ namespace HardWinterCamp.Presentation
                     Color coat = CampSceneView.CoatColor(p.ColorIndex);
                     av = SurvivorAvatar3D.Create(p, _assets, coat, _env.Root.transform);
                     _avatars[p.Id] = av;
+                    if (_walkMetricsRecording) av.SetWalkMetricsRecording(true, true);
                 }
                 av.SyncFromLayout(p, false);
             }

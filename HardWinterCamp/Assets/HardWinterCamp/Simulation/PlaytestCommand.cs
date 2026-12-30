@@ -34,6 +34,7 @@ namespace HardWinterCamp.Simulation
         Camera,
         NightPreview,
         Record,
+        WalkMetrics,
         Help
     }
 
@@ -274,6 +275,11 @@ namespace HardWinterCamp.Simulation
                     if (parts.Length < 2) { error = "Usage: record <subdir> [frames] [fps]"; return false; }
                     parsed.Argument1 = parts[1];
                     parsed.Argument2 = parts.Length >= 3 ? string.Join(" ", parts, 2, parts.Length - 2) : "120 20";
+                    break;
+                case "walkmetrics":
+                case "wm":
+                    parsed.Verb = PlaytestVerb.WalkMetrics;
+                    parsed.Argument1 = parts.Length >= 2 ? parts[1].ToLowerInvariant() : "report";
                     break;
                 case "help":
                     parsed.Verb = PlaytestVerb.Help;

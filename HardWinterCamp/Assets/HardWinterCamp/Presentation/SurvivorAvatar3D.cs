@@ -52,6 +52,19 @@ namespace HardWinterCamp.Presentation
         float _pelvisBaseY;
         float _headHeight;
         bool _useModelRig;
+        WalkMetricsTracker _walkMetrics;
+        bool _walkMetricsActive;
+        Vector3 _metricsLastPos;
+
+        public WalkMetricsTracker WalkMetrics { get { return _walkMetrics; } }
+
+        public void SetWalkMetricsRecording(bool active, bool reset)
+        {
+            if (_walkMetrics == null) _walkMetrics = new WalkMetricsTracker(DisplayName);
+            if (reset) _walkMetrics.Reset();
+            _walkMetricsActive = active;
+            _metricsLastPos = transform.position;
+        }
 
         public Vector3 HeadWorldPosition
         {
@@ -254,6 +267,82 @@ namespace HardWinterCamp.Presentation
             {
                 ApplyRigPose(Time.time + _idleSeed);
             }
+        }
+
+        void LateUpdate()
+        {
+            if (!_walkMetricsActive || _walkMetrics == null || ExternalAnimator == null || !ExternalAnimator.isHuman) return;
+            float dt = Time.deltaTime;
+            if (dt <= 0f || dt > 0.25f) return;
+
+            Vector3 pos = transform.position;
+            Vector3 vel = (pos - _metricsLastPos) / dt;
+            _metricsLastPos = pos;
+
+            Transform lf = ExternalAnimator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            Transform rf = ExternalAnimator.GetBoneTransform(HumanBodyBones.RightFoot);
+            Transform lua = ExternalAnimator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            Transform lla = ExternalAnimator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            Transform rua = ExternalAnimator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            Transform rla = ExternalAnimator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            Transform hips = ExternalAnimator.GetBoneTransform(HumanBodyBones.Hips);
+            Transform chest = ExternalAnimator.GetBoneTransform(HumanBodyBones.Chest);
+            if (chest == null) chest = ExternalAnimator.GetBoneTransform(HumanBodyBones.Spine);
+
+            if (lf == null || rf == null) return;
+
+            Vector3 rootFwd = transform.forward;
+            rootFwd.y = 0f;
+
+            Vector3 bodyFwd = rootFwd;
+            if (lua != null && rua != null)
+            {
+                Vector3 rVec = rua.position - lua.position;
+                rVec.y = 0f;
+                if (rVec.sqrMagnitude > 1e-4f)
+                {
+                    bodyFwd = Vector3.Cross(rVec, Vector3.up).normalized;
+                }
+            }
+
+            Vector3 torsoDown = -Vector3.up;
+            if (hips != null && chest != null)
+            {
+                Vector3 td = hips.position - chest.position;
+                if (td.sqrMagnitude > 1e-4f) torsoDown = td.normalized;
+            }
+
+            float lAbd = -1f;
+            if (lua != null && lla != null)
+            {
+                Vector3 v = lla.position - lua.position;
+                if (v.sqrMagnitude > 1e-4f) lAbd = Vector3.Angle(v.normalized, torsoDown);
+            }
+            float rAbd = -1f;
+            if (rua != null && rla != null)
+            {
+                Vector3 v = rla.position - rua.position;
+                if (v.sqrMagnitude > 1e-4f) rAbd = Vector3.Angle(v.normalized, torsoDown);
+            }
+
+            _walkMetrics.Record(new WalkMetricsSample
+            {
+                Dt = dt,
+                VelX = vel.x,
+                VelZ = vel.z,
+                RootFwdX = rootFwd.x,
+                RootFwdZ = rootFwd.z,
+                BodyFwdX = bodyFwd.x,
+                BodyFwdZ = bodyFwd.z,
+                LeftFootX = lf.position.x,
+                LeftFootRelY = lf.position.y - pos.y,
+                LeftFootZ = lf.position.z,
+                RightFootX = rf.position.x,
+                RightFootRelY = rf.position.y - pos.y,
+                RightFootZ = rf.position.z,
+                LeftArmAbductionDeg = lAbd,
+                RightArmAbductionDeg = rAbd
+            });
         }
 
         void ApplyRigPose(float t)

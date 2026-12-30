@@ -172,5 +172,48 @@ namespace HardWinterCamp.Tests
             Assert.True(PlaytestCommandParser.TryParse("night 0.95", out var c3, out _));
             Assert.Equal(PlaytestVerb.NightPreview, c3.Verb);
         }
+
+        [Fact]
+        public void WalkMetricsTracker_MeasuresFootSlideFacingAndArmAbduction()
+        {
+            var tracker = new WalkMetricsTracker("David");
+            // Simulate 20 frames (1.0s) walking along +Z at 1.2 m/s with planted left foot (0 slide) then right foot (4 cm slide)
+            for (int i = 0; i < 10; i++)
+            {
+                tracker.Record(new WalkMetricsSample
+                {
+                    Dt = 0.05f,
+                    VelX = 0f, VelZ = 1.2f,
+                    RootFwdX = 0f, RootFwdZ = 1f,
+                    BodyFwdX = 0.1736f, BodyFwdZ = 0.9848f, // ~10 deg off
+                    LeftFootX = -0.1f, LeftFootRelY = 0.08f, LeftFootZ = 0.0f, // planted, 0 slide
+                    RightFootX = 0.1f, RightFootRelY = 0.22f, RightFootZ = i * 0.06f,
+                    LeftArmAbductionDeg = 14f, RightArmAbductionDeg = 16f
+                });
+            }
+            for (int i = 0; i < 10; i++)
+            {
+                tracker.Record(new WalkMetricsSample
+                {
+                    Dt = 0.05f,
+                    VelX = 0f, VelZ = 1.2f,
+                    RootFwdX = 0f, RootFwdZ = 1f,
+                    BodyFwdX = 0.1736f, BodyFwdZ = 0.9848f,
+                    LeftFootX = -0.1f, LeftFootRelY = 0.22f, LeftFootZ = i * 0.06f,
+                    RightFootX = 0.1f, RightFootRelY = 0.08f, RightFootZ = 0.60f + i * (0.04f / 9f), // 4 cm slide
+                    LeftArmAbductionDeg = 14f, RightArmAbductionDeg = 16f
+                });
+            }
+
+            var sum = tracker.Summarize();
+            Assert.Equal(2, sum.Steps);
+            Assert.Equal(1.2f, sum.AvgSpeedMps, 2);
+            Assert.Equal(2.0f, sum.StepsPerSec, 2);
+            Assert.InRange(sum.FootSlideMedianCm, 1.5f, 2.5f); // median of 0 and 4 is 2 cm
+            Assert.InRange(sum.FootSlideP95Cm, 3.5f, 4.1f);
+            Assert.Equal(0f, sum.RootFacingP95Deg, 2);
+            Assert.InRange(sum.BodyFacingP95Deg, 9.5f, 10.5f);
+            Assert.Equal(15f, sum.ArmAbductionMeanDeg, 2);
+        }
     }
 }

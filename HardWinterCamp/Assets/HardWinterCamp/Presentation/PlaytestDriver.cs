@@ -375,6 +375,9 @@ namespace HardWinterCamp.Presentation
                 case PlaytestVerb.Record:
                     StartRecordBurst(command.Argument1, command.Argument2);
                     return false;
+                case PlaytestVerb.WalkMetrics:
+                    HandleWalkMetrics(command.Argument1);
+                    return false;
                 case PlaytestVerb.Quit:
                     return true;
                 default:
@@ -439,23 +442,46 @@ namespace HardWinterCamp.Presentation
             _recordRoutine = StartCoroutine(RecordBurstCoroutine(dir, count, fps));
         }
 
+        void HandleWalkMetrics(string action)
+        {
+            string act = (action ?? "report").ToLowerInvariant();
+            if (act == "start")
+            {
+                _game.SetWalkMetrics3D(true, true);
+            }
+            else if (act == "stop")
+            {
+                string json = _game.GetWalkMetricsJson3D();
+                _game.SetWalkMetrics3D(false, false);
+                File.WriteAllText(Path.Combine(_outbox, "walkmetrics.json"), json);
+            }
+            else
+            {
+                string json = _game.GetWalkMetricsJson3D();
+                File.WriteAllText(Path.Combine(_outbox, "walkmetrics.json"), json);
+            }
+        }
+
         IEnumerator RecordBurstCoroutine(string dir, int count, float fps)
         {
-            float interval = 1f / fps;
-            float nextAt = Time.realtimeSinceStartup;
-            for (int i = 1; i <= count; i++)
+            int targetFps = Mathf.Clamp(Mathf.RoundToInt(fps), 5, 30);
+            int prevCapture = Time.captureFramerate;
+            Time.captureFramerate = targetFps;
+            try
             {
-                while (Time.realtimeSinceStartup < nextAt)
+                for (int i = 1; i <= count; i++)
                 {
-                    yield return null;
+                    yield return new WaitForEndOfFrame();
+                    string fpath = Path.Combine(dir, "f_" + i.ToString("0000", CultureInfo.InvariantCulture) + ".png");
+                    ScreenCapture.CaptureScreenshot(fpath);
                 }
-                nextAt += interval;
-                string fpath = Path.Combine(dir, "f_" + i.ToString("0000", CultureInfo.InvariantCulture) + ".png");
-                ScreenCapture.CaptureScreenshot(fpath);
-                yield return null;
+                File.WriteAllText(Path.Combine(dir, "done.txt"), count.ToString(CultureInfo.InvariantCulture));
             }
-            File.WriteAllText(Path.Combine(dir, "done.txt"), count.ToString(CultureInfo.InvariantCulture));
-            _recordRoutine = null;
+            finally
+            {
+                Time.captureFramerate = prevCapture;
+                _recordRoutine = null;
+            }
         }
 
         void RequirePlay()

@@ -311,6 +311,16 @@ namespace HardWinterCamp.Presentation
             if (_camp3D != null) _camp3D.SetNightOverride(amount);
         }
 
+        internal void SetWalkMetrics3D(bool active, bool reset)
+        {
+            if (_camp3D != null) _camp3D.SetWalkMetricsRecording(active, reset);
+        }
+
+        internal string GetWalkMetricsJson3D()
+        {
+            return _camp3D != null ? _camp3D.BuildWalkMetricsJson() : "{\"survivors\":[],\"aggregate\":{}}";
+        }
+
         internal string ScreenName
         {
             get { return _screen.ToString(); }
