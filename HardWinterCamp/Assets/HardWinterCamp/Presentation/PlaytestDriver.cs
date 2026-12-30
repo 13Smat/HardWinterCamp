@@ -453,6 +453,7 @@ namespace HardWinterCamp.Presentation
             Field(sb, "id", id, true);
             Field(sb, "command", command, true);
             sb.Append("  \"ok\": ").Append(ok ? "true" : "false").Append(",\n");
+            sb.Append("  \"frameMs\": ").Append((Time.smoothDeltaTime * 1000f).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)).Append(",\n");
             Field(sb, "error", error, true);
             Field(sb, "screen", _game.ScreenName, true);
             Field(sb, "status", _game.StatusText, true);
