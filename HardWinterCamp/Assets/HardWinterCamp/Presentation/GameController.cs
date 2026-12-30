@@ -2725,7 +2725,9 @@ namespace HardWinterCamp.Presentation
                 ? "EPILOGUE  •  A FULL YEAR ON IRONWOOD PASS"
                 : (springEp != null
                     ? "EPILOGUE  •  END OF EARLY-SPRING DEMO"
-                    : (state.Phase == DayPhase.Won ? "EPILOGUE  •  IRONWOOD PASS" : "EPILOGUE  •  WINTER'S END"))) + (_lastRunNewEnding ? "  •  NEW ENDING UNLOCKED" : "");
+                    : (state.Phase == DayPhase.Won
+                        ? "EPILOGUE  •  IRONWOOD PASS"
+                        : (state.Day > Rules.WinterDays ? "EPILOGUE  •  LOST TO THE PASS" : "EPILOGUE  •  WINTER'S END")))) + (_lastRunNewEnding ? "  •  NEW ENDING UNLOCKED" : "");
             DrawTinted(new Rect(x + 32, y + 20, w - 64, 20), epEyebrow, accent);
 
             GUI.skin.label.fontStyle = FontStyle.Bold;
@@ -2734,7 +2736,7 @@ namespace HardWinterCamp.Presentation
             GUI.skin.label.fontStyle = prevStyle;
 
             GUI.skin.label.fontSize = 15;
-            DrawTinted(new Rect(x + 32, y + 82, w - 64, 24), springEp != null ? (springEp.Subtitle + "  •  " + springEp.WinterMilestone) : ending.Subtitle, accent);
+            DrawTinted(new Rect(x + 32, y + 82, w - 64, 24), springEp != null ? (springEp.Subtitle + "  •  " + springEp.WinterMilestone) : StoryCatalog.DescribeEndingSubtitle(state, eid), accent);
 
             Fill(new Rect(x + w * 0.25f, y + 112, w * 0.50f, 1), new Color(1f, 1f, 1f, 0.16f));
 
@@ -2742,7 +2744,7 @@ namespace HardWinterCamp.Presentation
             GUI.skin.label.fontSize = Fs(14);
             string mainEpBody = springEp != null
                 ? string.Join("\n\n", springEp.Paragraphs.Count > 2 ? new[] { springEp.Paragraphs[0], springEp.Paragraphs[1] } : springEp.Paragraphs.ToArray())
-                : ending.Epilogue;
+                : StoryCatalog.DescribeEndingEpilogue(state, eid);
             DrawTinted(new Rect(x + 40, y + 118, w - 80, 134), mainEpBody, new Color(0.92f, 0.93f, 0.95f));
 
             float cursorY = y + 256f;

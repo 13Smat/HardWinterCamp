@@ -249,8 +249,15 @@ namespace HardWinterCamp.Simulation
             {
                 return "Warm late-May wind rolls over the green clearing—the mud has dried, the garden is sprouted, and high summer waits just over the ridge.";
             }
-            int idx = Math.Abs(state.Seed * 17 + state.Day * 11) % Vignettes.Length;
-            return Vignettes[idx];
+            bool miloAlive = StoryCatalog.IsNamedSurvivorAlive(state, "Milo");
+            int start = Math.Abs(state.Seed * 17 + state.Day * 11) % Vignettes.Length;
+            for (int step = 0; step < Vignettes.Length; step++)
+            {
+                string cand = Vignettes[(start + step) % Vignettes.Length];
+                if (!miloAlive && cand.IndexOf("Milo", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                return cand;
+            }
+            return Vignettes[0];
         }
 
         public static SpringEpilogueInfo BuildDemoEpilogue(GameState state)
@@ -268,10 +275,13 @@ namespace HardWinterCamp.Simulation
             info.WinterMilestone = "Winter Milestone: " + wDef.Title;
 
             int living = state != null ? state.LivingCount() : 0;
+            int food = state != null ? state.Food : 0;
+            int wood = state != null ? state.Wood : 0;
+            string storesPhrase = AutumnStoryCatalog.FormatStoresPhrase(food, wood);
             info.Paragraphs.Add(
                 "By the end of the thaw, Ironwood Camp no longer looks like a place you stumbled into out of a blizzard. " +
                 living + " " + (living == 1 ? "survivor stands" : "survivors stand") +
-                " by the mud road with " + (state != null ? state.Food : 0) + " food and " + (state != null ? state.Wood : 0) + " wood in the yard."
+                " by the mud road with " + storesPhrase + " in the yard."
             );
 
             if (state != null && state.HasFlag("roof_patched"))
@@ -843,8 +853,19 @@ namespace HardWinterCamp.Simulation
             {
                 return "The first yellow birch leaves drift across the clearing—summer is spent and autumn stands at the gate.";
             }
-            int idx = Math.Abs(state.Seed * 23 + state.Day * 13) % Vignettes.Length;
-            return Vignettes[idx];
+            bool miloAlive = StoryCatalog.IsNamedSurvivorAlive(state, "Milo");
+            bool hasWeir = state.HasBuilding(BuildingId.FishingWeir);
+            bool hasWell = state.HasBuilding(BuildingId.WellAndBarrel);
+            int start = Math.Abs(state.Seed * 23 + state.Day * 13) % Vignettes.Length;
+            for (int step = 0; step < Vignettes.Length; step++)
+            {
+                string cand = Vignettes[(start + step) % Vignettes.Length];
+                if (!miloAlive && cand.IndexOf("Milo", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (!hasWeir && cand.IndexOf("fishing weir", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (!hasWell && cand.IndexOf("rain barrel", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                return cand;
+            }
+            return Vignettes[0];
         }
 
         static List<StoryBeatDef> BuildBeats()
@@ -1240,7 +1261,7 @@ namespace HardWinterCamp.Simulation
             StartDay = 71,
             Title = "Chapter 7: The Turning Leaves",
             Subtitle = "Harvest & Smoke",
-            Body = "September arrives crisp and clear on Ironwood Pass. Birch leaves turn gold along the creek, squash and root crops sit heavy in the garden beds, and every jar put up now is a winter night you won't have to fear."
+            Body = "September arrives crisp and clear on Ironwood Pass. Birch leaves turn gold along the creek, late squash and root crops sit ready to harvest along the clearing, and every jar put up now is a winter night you won't have to fear."
         };
 
         public static readonly ChapterDef Chapter8 = new ChapterDef
@@ -1303,8 +1324,33 @@ namespace HardWinterCamp.Simulation
             {
                 return "Grey snow-clouds bank over Ironwood Peak as the county prepares to close the upper pass for winter.";
             }
-            int idx = Math.Abs(state.Seed * 23 + state.Day * 13) % Vignettes.Length;
-            return Vignettes[idx];
+            bool miloAlive = StoryCatalog.IsNamedSurvivorAlive(state, "Milo");
+            bool hasWell = state.HasBuilding(BuildingId.WellAndBarrel);
+            int start = Math.Abs(state.Seed * 23 + state.Day * 13) % Vignettes.Length;
+            for (int step = 0; step < Vignettes.Length; step++)
+            {
+                string cand = Vignettes[(start + step) % Vignettes.Length];
+                if (!miloAlive && cand.IndexOf("Milo", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (!hasWell && cand.IndexOf("rain barrel", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                return cand;
+            }
+            return Vignettes[0];
+        }
+
+        public static string FormatStoresPhrase(int food, int wood)
+        {
+            if (food > 0 && wood > 0) return food + " food and " + wood + " wood";
+            if (food > 0) return food + " food and a bare woodpile";
+            if (wood > 0) return wood + " wood and a bare larder";
+            return "almost nothing left in the larder or woodpile";
+        }
+
+        public static bool HasWorkingRadio(GameState state)
+        {
+            if (state == null) return false;
+            if (state.HasFlag("exp_ranger_radio")) return true;
+            if (state.HasFlag("radio_stripped")) return false;
+            return state.HasFlag("radio_repaired") || state.HasFlag("radio_milo");
         }
 
         public static SpringEpilogueInfo BuildCampaignEpilogue(GameState state)
@@ -1316,18 +1362,19 @@ namespace HardWinterCamp.Simulation
             EndingDef eDef = StoryCatalog.FindEnding(endId);
             info.Title = eDef.Title;
 
-            string fateTag = "A Full Year on Ironwood Pass (Days 1-" + (state != null ? state.Day : SeasonCalendar.AutumnEndDay) + ")";
+            int day = state != null ? state.Day : SeasonCalendar.AutumnEndDay;
+            string fateTag = "A Full Year on Ironwood Pass (Days 1-" + day + ")";
             if (state != null && state.HasFlag("autumn_waystation_pact"))
             {
-                fateTag = "Ironwood Winter Waystation  •  Days 1-" + state.Day;
+                fateTag = "Ironwood Winter Waystation  •  Days 1-" + day;
             }
             else if (state != null && state.HasFlag("autumn_stayed_ironwood"))
             {
-                fateTag = "Ironwood Homestead  •  Days 1-" + state.Day;
+                fateTag = "Ironwood Homestead  •  Days 1-" + day;
             }
             else if (state != null && state.HasFlag("autumn_wintered_valley"))
             {
-                fateTag = "Down-Valley for Winter, Back in Spring  •  Days 1-" + state.Day;
+                fateTag = "Down-Valley for Winter, Back in Spring  •  Days 1-" + day;
             }
             info.Subtitle = fateTag;
 
@@ -1337,42 +1384,174 @@ namespace HardWinterCamp.Simulation
             int living = state != null ? state.LivingCount() : 0;
             int built = BuildingCatalog.BuiltCount(state);
             int tools = (state != null && state.CraftedTools != null) ? state.CraftedTools.Count : 0;
+            int food = state != null ? state.Food : 0;
+            int wood = state != null ? state.Wood : 0;
+
+            string campDesc;
+            if (built >= 4)
+            {
+                campDesc = "in a camp rebuilt from bare timber.";
+            }
+            else if (built >= 1)
+            {
+                campDesc = "in a camp mended and expanded over the year.";
+            }
+            else
+            {
+                campDesc = "in the old timber camp they held through every season.";
+            }
+
+            var clauses = new List<string>();
+            if (built > 0)
+            {
+                clauses.Add(built + (built == 1 ? " structure raised" : " structures raised"));
+            }
+            if (tools > 0)
+            {
+                clauses.Add(tools + " workshop " + (tools == 1 ? "tool forged" : "tools forged"));
+            }
+            string storesPhrase = FormatStoresPhrase(food, wood);
+            if (food > 0 || wood > 0)
+            {
+                clauses.Add(storesPhrase + " laid up");
+            }
+            else
+            {
+                clauses.Add(storesPhrase);
+            }
+
+            string joinedClauses;
+            if (clauses.Count == 3)
+            {
+                joinedClauses = clauses[0] + ", " + clauses[1] + ", and " + clauses[2];
+            }
+            else if (clauses.Count == 2)
+            {
+                joinedClauses = clauses[0] + " and " + clauses[1];
+            }
+            else
+            {
+                joinedClauses = clauses[0];
+            }
+
+            string closingTone;
+            if (endId == EndingId.EmptyChair)
+            {
+                closingTone = "the second winter arrives quieter than the first, with an empty seat beside the stove.";
+            }
+            else if (endId == EndingId.HardBargain)
+            {
+                closingTone = "the camp is braced for the snow, though the year's hard bargains still sit heavy at the table.";
+            }
+            else if (endId == EndingId.TheOpenDoor)
+            {
+                closingTone = "the second winter holds none of the blind terror of the first, and the table is wider for the neighbors you brought through.";
+            }
+            else if ((built == 0 && tools == 0) || (food < 10 && wood < 10))
+            {
+                closingTone = "the camp still faces the second winter on grit and stubbornness more than timber.";
+            }
+            else
+            {
+                closingTone = "the second winter holds none of the blind terror of the first.";
+            }
 
             info.Paragraphs.Add(
                 "Four seasons after the truck threw a rod below Ironwood Pass, " +
-                living + " " + (living == 1 ? "survivor stands" : "survivors stand") +
-                " in a camp rebuilt from bare timber. With " + built + " " + (built == 1 ? "structure" : "structures") +
-                " raised, " + tools + " workshop " + (tools == 1 ? "tool" : "tools") + " forged, and " +
-                (state != null ? state.Food : 0) + " food and " + (state != null ? state.Wood : 0) +
-                " wood laid up, the second winter holds none of the blind terror of the first."
+                living + " " + (living == 1 ? "survivor stands" : "survivors stand") + " " + campDesc +
+                " With " + joinedClauses + ", " + closingTone
             );
+
+            bool hasRadio = HasWorkingRadio(state);
+            bool hasSmokehouse = state != null && state.HasBuilding(BuildingId.Smokehouse);
+            bool hasRootCellar = state != null && state.HasBuilding(BuildingId.RootCellar);
+            bool wellStocked = food >= 15;
+            bool davidAlive = StoryCatalog.IsNamedSurvivorAlive(state, "David");
+            bool claraAlive = StoryCatalog.IsNamedSurvivorAlive(state, "Clara");
+            bool miloAlive = StoryCatalog.IsNamedSurvivorAlive(state, "Milo");
 
             if (state != null && state.HasFlag("autumn_waystation_pact"))
             {
+                string prepClause;
+                if (hasRadio && hasSmokehouse && wellStocked)
+                {
+                    prepClause = "Between the forestry radio and a stocked smokehouse, ";
+                }
+                else if (hasRadio && hasRootCellar && wellStocked)
+                {
+                    prepClause = "Between the forestry radio and a stocked root cellar, ";
+                }
+                else if (hasRadio)
+                {
+                    prepClause = "With the forestry radio tuned to the county band and a warm hearth inside, ";
+                }
+                else if (hasSmokehouse && wellStocked)
+                {
+                    prepClause = "With a stocked smokehouse and a warm hearth inside, ";
+                }
+                else if (hasRootCellar && wellStocked)
+                {
+                    prepClause = "With a stocked root cellar and a warm hearth inside, ";
+                }
+                else
+                {
+                    prepClause = "With the lookout lantern burning and a warm hearth inside, ";
+                }
                 info.Paragraphs.Add(
                     "When the first November snow closes the switchbacks, the lantern on the lookout tower stays lit. " +
-                    "Between the forestry radio and a full smokehouse, Ironwood Camp stands open as the pass's winter waystation—so no other stranded family has to face the cold alone."
+                    prepClause + "Ironwood Camp stands open as the pass's winter waystation—so no other stranded family has to face the cold alone."
                 );
             }
             else if (state != null && state.HasFlag("autumn_wintered_valley"))
             {
+                string lockClause = hasRootCellar ? "bolt the root cellar" : "latch the larder door";
+                string familyLine;
+                if (davidAlive && claraAlive && miloAlive)
+                {
+                    familyLine = "Milo gets a warm schoolroom for the winter, Clara gets dry floors, and the deeds in David's coat pocket guarantee you'll be back when the snow melts.";
+                }
+                else if (miloAlive)
+                {
+                    familyLine = "Milo gets a warm schoolroom for the winter, and the camp deeds stay tucked safe in a coat pocket until the spring thaw opens the road.";
+                }
+                else if (davidAlive && claraAlive)
+                {
+                    familyLine = "David and Clara trade the ridge for dry valley floors, keeping the camp deeds tucked safe until the spring thaw opens the road.";
+                }
+                else
+                {
+                    familyLine = "You trade the ridge for dry valley floors, keeping the camp deeds tucked safe until the spring thaw opens the road.";
+                }
                 info.Paragraphs.Add(
-                    "You shutter the cabins tight, bolt the root cellar, and roll down-valley behind Harlan's flatbed as the first flakes fall. " +
-                    "Milo gets a warm schoolroom for the winter, Clara gets dry floors, and the deeds in David's coat pocket guarantee you'll be back when the snow melts."
+                    "You shutter the cabins tight, " + lockClause + ", and roll down-valley behind Harlan's flatbed as the first flakes fall. " +
+                    familyLine
                 );
             }
             else
             {
+                string storageClause;
+                if (hasRootCellar && wellStocked)
+                {
+                    storageClause = "the root cellar is stacked to the joists";
+                }
+                else if (hasRootCellar)
+                {
+                    storageClause = "the root cellar door is bolted tight";
+                }
+                else if (wellStocked)
+                {
+                    storageClause = "the larder shelves are stocked for the freeze";
+                }
+                else
+                {
+                    storageClause = "the cabin shutters are drawn tight";
+                }
                 info.Paragraphs.Add(
                     "You wave Harlan's convoy down the switchback and bar the palisade gate against the rising wind. " +
-                    "The stove draws clean, the root cellar is stacked to the joists, and this time Ironwood Pass isn't a wreck you survived—it's home."
+                    "The stove draws clean, " + storageClause + ", and this time Ironwood Pass isn't a wreck you survived—it's home."
                 );
             }
 
-            if (!string.IsNullOrEmpty(eDef.Epilogue))
-            {
-                info.Paragraphs.Add(eDef.Epilogue);
-            }
             return info;
         }
 
@@ -1731,12 +1910,12 @@ namespace HardWinterCamp.Simulation
                     {
                         Id = "convoy_to_valley",
                         Label = "Drive down-valley for winter, return in spring",
-                        Hint = "Shutter camp & winter in town for Milo's school (+6 bond, +6 morale)",
+                        Hint = "Shutter camp & winter in town until spring (+6 bond, +6 morale)",
                         BondDelta = 6,
                         MoraleDelta = 6,
                         ChildMoraleDelta = 8,
                         SetFlag = "autumn_wintered_valley",
-                        OutcomeText = "You bar the shutters, lock the root cellar, and load the pickup behind Harlan's flatbed. Ironwood Pass isn't lost—it's waiting for you when the spring thaw opens the road."
+                        OutcomeText = "You bar the shutters, latch the larder, and load the pickup behind Harlan's flatbed. Ironwood Pass isn't lost—it's waiting for you when the spring thaw opens the road."
                     },
                     new StoryOptionDef
                     {
@@ -1746,7 +1925,7 @@ namespace HardWinterCamp.Simulation
                         BondDelta = 8,
                         MoraleDelta = 7,
                         SetFlag = "autumn_waystation_pact",
-                        OutcomeText = "You hang the brass lantern high on the lookout rail and check in on the forestry band. If another storm traps a traveler on Ironwood Pass, they'll find a warm door waiting."
+                        OutcomeText = "You hang the brass lantern high on the lookout rail and bank the hearth for the pass road. If another storm traps a traveler on Ironwood Pass, they'll find a warm door waiting."
                     }
                 }
             });

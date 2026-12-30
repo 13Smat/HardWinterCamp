@@ -1577,6 +1577,48 @@ namespace HardWinterCamp.Simulation
             return Endings[0];
         }
 
+        public static string DescribeEndingSubtitle(GameState state, EndingId id)
+        {
+            EndingDef def = FindEnding(id);
+            if (state == null || id != EndingId.CampLost || state.Day <= Rules.WinterDays)
+            {
+                return def.Subtitle;
+            }
+            Season season = SeasonCalendar.SeasonForDay(state.Day);
+            switch (season)
+            {
+                case Season.Spring:
+                    return "The thaw came, but the camp could not hold through spring.";
+                case Season.Summer:
+                    return "Heat, smoke, and thin stores emptied the camp before autumn.";
+                case Season.Autumn:
+                    return "The hearth went cold on the edge of the second winter.";
+                default:
+                    return def.Subtitle;
+            }
+        }
+
+        public static string DescribeEndingEpilogue(GameState state, EndingId id)
+        {
+            EndingDef def = FindEnding(id);
+            if (state == null || id != EndingId.CampLost || state.Day <= Rules.WinterDays)
+            {
+                return def.Epilogue;
+            }
+            Season season = SeasonCalendar.SeasonForDay(state.Day);
+            switch (season)
+            {
+                case Season.Spring:
+                    return "When Harlan's pickup finally climbs the mud ruts in late spring, the palisade gate stands ajar and the stove is cold ash. Inside the main cabin, a damp camp notebook lies open beside a dead lantern—careful pages that stop too soon. Wild clover grows right up to the porch step.";
+                case Season.Summer:
+                    return "When a Forest Service truck pulls off the pass road in late summer, the clearing is silent beneath the pines. The bunkhouse shutters swing in the dry wind and a camp notebook lies open on the table beside an empty water tin. The ridge closes back over the timber yard.";
+                case Season.Autumn:
+                    return "When the first November snow settles over Ironwood Pass, no smoke rises from the timber camp chimney. Inside the shuttered bunkhouse, a worn notebook lies open beside a cold stove—nearly a full year of careful pages that ran out just short of the second winter.";
+                default:
+                    return def.Epilogue;
+            }
+        }
+
         public static EndingId EvaluateEnding(GameState state)
         {
             if (state.LivingCount() <= 0 || state.Phase == DayPhase.Lost)
@@ -1625,10 +1667,10 @@ namespace HardWinterCamp.Simulation
         public static List<string> ChoicesThatMattered(GameState state)
         {
             var lines = new List<string>();
-            if (state.HasFlag("autumn_waystation_pact")) lines.Add("Stayed on Ironwood Pass as an official winter waystation with the forestry radio.");
+            if (state.HasFlag("autumn_waystation_pact")) lines.Add(AutumnStoryCatalog.HasWorkingRadio(state) ? "Stayed on Ironwood Pass as an official winter waystation with the forestry radio." : "Stayed on Ironwood Pass as an official winter waystation.");
             else if (state.HasFlag("autumn_stayed_ironwood")) lines.Add("Chose to stay and face the second winter at Ironwood Homestead.");
             else if (state.HasFlag("autumn_wintered_valley")) lines.Add("Shuttered the cabins for winter and rode down-valley with plans to return in spring.");
-            if (state.HasFlag("autumn_elk_harvest")) lines.Add("Stalked the high bench in autumn and filled the smokehouse for winter.");
+            if (state.HasFlag("autumn_elk_harvest")) lines.Add(state.HasBuilding(BuildingId.Smokehouse) ? "Stalked the high bench in autumn and filled the smokehouse for winter." : "Stalked the high bench in autumn and laid up venison for winter.");
             if (state.HasFlag("exp_ranger_map")) lines.Add("Recovered the Ironwood Pass topo map from the Ranger Station.");
             if (state.HasFlag("exp_lodge_signs")) lines.Add("Found signs at the Collapsed Ski Lodge that six others reached the lower road.");
             if (state.HasFlag("exp_mine_coal")) lines.Add("Hauled dry anthracite coal out of the Old Mine to keep the stove roaring.");
@@ -1690,20 +1732,27 @@ namespace HardWinterCamp.Simulation
             bool claraAlive = IsNamedSurvivorAlive(state, "Clara");
             bool miloAlive = IsNamedSurvivorAlive(state, "Milo");
 
+            bool fullYear = state.Day >= SeasonCalendar.AutumnEndDay;
+            bool stayedOnPass = fullYear && !state.HasFlag("autumn_wintered_valley");
+
             if (miloAlive)
             {
                 if (state.HasFlag("milo_arc_brave") ||
                     (state.HasFlag("milo_brave_step") && state.HasFlag("milo_praised") && !state.HasFlag("milo_arc_scared")))
                 {
-                    arcs.Add("Milo walked off Ironwood Pass taller than he arrived—steady with a lantern, unafraid of the dark, and proud of the winter he helped hold.");
+                    arcs.Add(stayedOnPass
+                        ? "After a full year on Ironwood Pass, Milo stands taller than the boy who climbed out of the snow—steady with a lantern, unafraid of the dark, and proud of the homestead he helped build."
+                        : "Milo left Ironwood Pass taller than he arrived—steady with a lantern, unafraid of the dark, and proud of the camp he helped hold.");
                 }
                 else if (state.HasFlag("milo_arc_scared") || state.HasFlag("milo_sheltered") || state.HasFlag("milo_sent_crawlspace"))
                 {
-                    arcs.Add("Milo came down the mountain quiet and watchful, still flinching when a shutter slams and keeping a pocket flashlight beside his bed all spring.");
+                    arcs.Add(stayedOnPass
+                        ? "Milo enters the second winter quiet and watchful, still flinching when a shutter slams and keeping a pocket flashlight beside his bunk every night."
+                        : "Milo came down the mountain quiet and watchful, still flinching when a shutter slams and keeping a pocket flashlight beside his bed.");
                 }
                 else
                 {
-                    arcs.Add("Milo grew up faster than an eleven-year-old should on that ridge, carrying both quiet pride and the long shadows of the snow.");
+                    arcs.Add("Milo grew up faster than an eleven-year-old should on that ridge, carrying both quiet pride and the long shadows of the mountain.");
                 }
             }
 
@@ -1711,11 +1760,15 @@ namespace HardWinterCamp.Simulation
             {
                 if (state.HasFlag("couple_arc_resolved") || (state.FamilyBond >= 75 && !state.HasFlag("couple_arc_strained")))
                 {
-                    arcs.Add("David and Clara left the pass closer than they entered it—their hard arguments worn down to honesty, reaching for each other's hand before the truck cleared the summit.");
+                    arcs.Add(stayedOnPass
+                        ? "David and Clara face the second winter closer than they entered the first—their hard arguments worn down to honesty, reaching for each other's hand across the hearth."
+                        : "David and Clara left the pass closer than they entered it—their hard arguments worn down to honesty, reaching for each other's hand before the truck cleared the summit.");
                 }
                 else if (state.HasFlag("couple_arc_strained") || state.FamilyBond < 55)
                 {
-                    arcs.Add("Between David and Clara, the winter left a quiet frost neither rushed to name; they kept the family breathing, even if the thaw between them would take all spring.");
+                    arcs.Add(fullYear
+                        ? "Between David and Clara, the long year left a quiet frost neither rushed to name; they kept the family breathing, even if the thaw between them still takes time."
+                        : "Between David and Clara, the winter left a quiet frost neither rushed to name; they kept the family breathing, even if the thaw between them would take all spring.");
                 }
                 else
                 {
@@ -1726,7 +1779,7 @@ namespace HardWinterCamp.Simulation
             return arcs;
         }
 
-        static bool IsNamedSurvivorAlive(GameState state, string firstName)
+        public static bool IsNamedSurvivorAlive(GameState state, string firstName)
         {
             if (state == null || state.Survivors == null) return false;
             for (int i = 0; i < state.Survivors.Count; i++)
