@@ -29,10 +29,17 @@ namespace HardWinterCamp.Tests
             Assert.InRange(wx, -18.5f, 18.5f);
             Assert.InRange(wz, -10.5f, 13.5f);
 
-            var tender = new MapPerson { Id = 2, X = 122f, Y = 120f, Pose = MapPose.Tend };
-            Camp3DCoords.ResolveJobTarget(tender, out _, out _, out float tfx, out float tfz);
+            var tender1 = new MapPerson { Id = 2, X = 122f, Y = 120f, Pose = MapPose.Tend };
+            Camp3DCoords.ResolveJobTarget(tender1, out float tx1, out float tz1, out float tfx, out float tfz);
             Assert.Equal(0f, tfx, 3);
             Assert.Equal(0f, tfz, 3);
+            float dist1 = (float)Math.Sqrt(tx1 * tx1 + tz1 * tz1);
+            Assert.InRange(dist1, 1.0f, 1.6f);
+
+            var tender2 = new MapPerson { Id = 3, X = 122f, Y = 120f, Pose = MapPose.Tend };
+            Camp3DCoords.ResolveJobTarget(tender2, out float tx2, out float tz2, out _, out _);
+            float sep = (float)Math.Sqrt((tx1 - tx2) * (tx1 - tx2) + (tz1 - tz2) * (tz1 - tz2));
+            Assert.True(sep > 0.8f);
         }
 
         [Fact]

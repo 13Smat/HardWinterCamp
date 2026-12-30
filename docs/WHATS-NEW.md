@@ -1,5 +1,18 @@
 # What's New in Hard Winter Camp
 
+## 3D Walking Overhaul & Camp Visual Polish (`3d-camp` Branch, Dec 30, 2026)
+
+- **Natural 3D walking & locomotion:**
+  - Replaced the earlier CMU `07_01.bvh` retarget with a clean world-vector retarget of **CMU Mocap `02_01.bvh`** (`Anim_Walk.fbx`, 1.16 m/s natural snow walk) plus a slower, hunched **injured walk** (`Anim_WalkInjured.fbx`, 0.94 m/s) for high-injury or severe-cold survivors.
+  - Fixed the MPFB2 A-pose vs. Mixamo T-pose arm bind offset so arms hang and swing naturally instead of splaying wide, grounded stance feet to `z = 0` with a smooth cyclic loop seam, and left finger bones at neutral rest.
+  - Enabled Unity Humanoid **Foot IK** and **Height From Feet** (`Y = 0` grounding), tuned NavMesh speeds to grounded snow walking (1.26 m/s adult, 1.08 m/s Milo with quicker child cadence), eliminated `Anim_Run` bleed during normal walks, added Animator `Speed` damping, and slowed movement smoothly on sharp turns to stop sideways skating.
+- **Firepit & fire tenders:**
+  - Rebuilt the firepit with 12 snow-dusted granite ring stones, a charred ash bed, glowing orange ember chunks, and crisscrossed logs.
+  - Survivors assigned to tend the fire now gather directly around the stone ring (1.42 m radius, spread across 5 angles facing the flames) with softened `TendFire` and `Chop` arm poses.
+- **Distinct Clara outfit & framed cabin windows:**
+  - Rebuilt Clara Mercer's 3D model with a burgundy coat, cream knitted shoulder shawl, and cream scarf so she reads clearly apart from David.
+  - Upgraded cabin windows with dark timber frames, sills, and 4-pane cross mullions—subdued reflective slate glass by day and warm amber glow at dusk/night.
+
 ## Semi-Realistic 3D Characters, Humanoid Animations & Camp Props (`3d-camp` Branch, Dec 30, 2026)
 
 - **5 Custom 3D Humanoid Characters (MPFB2 / MakeHuman CC0):**

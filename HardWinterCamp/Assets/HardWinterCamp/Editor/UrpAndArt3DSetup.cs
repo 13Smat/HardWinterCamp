@@ -260,14 +260,14 @@ namespace HardWinterCamp.Editor
                 new Color(0.13f, 0.24f, 0.17f), 0.14f, 0.0f, Vector2.one, 1.0f);
 
             manifest.WarmWindow = MakeLitMat("WarmWindow", lit, null, null,
-                new Color(1.0f, 0.76f, 0.36f), 0.4f, 0.0f, Vector2.one, 1.0f);
+                new Color(0.22f, 0.28f, 0.34f), 0.78f, 0.08f, Vector2.one, 1.0f);
             manifest.WarmWindow.EnableKeyword("_EMISSION");
-            manifest.WarmWindow.SetColor("_EmissionColor", new Color(1.8f, 1.12f, 0.42f));
+            manifest.WarmWindow.SetColor("_EmissionColor", new Color(0.04f, 0.03f, 0.02f));
 
             manifest.CharcoalEmbers = MakeLitMat("CharcoalEmbers", lit, null, null,
-                new Color(0.16f, 0.10f, 0.08f), 0.1f, 0.0f, Vector2.one, 1.0f);
+                new Color(0.09f, 0.06f, 0.05f), 0.14f, 0.0f, Vector2.one, 1.0f);
             manifest.CharcoalEmbers.EnableKeyword("_EMISSION");
-            manifest.CharcoalEmbers.SetColor("_EmissionColor", new Color(2.4f, 0.75f, 0.18f));
+            manifest.CharcoalEmbers.SetColor("_EmissionColor", new Color(1.45f, 0.32f, 0.05f));
 
             manifest.FabricBase = MakeLitMat("FabricBase", lit,
                 ArtRoot + "/Textures/rough_linen/rough_linen_diff_1k.jpg",
@@ -389,6 +389,12 @@ namespace HardWinterCamp.Editor
                 string fbxPath = charRoot + "/" + cname + ".fbx";
                 var imp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
                 if (imp == null) continue;
+
+                // Clear any stale/null external material remaps (e.g. after regenerating a character FBX)
+                foreach (var kv in imp.GetExternalObjectMap())
+                {
+                    if (kv.Value == null) imp.RemoveRemap(kv.Key);
+                }
 
                 // Extract embedded 1K PNG textures cleanly
                 imp.ExtractTextures(charTexDir);

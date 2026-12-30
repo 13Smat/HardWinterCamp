@@ -506,10 +506,13 @@ CHARACTERS = [
         "eye_mat": "eyes/materials/bluegreen.mhmat",
         "eyebrow": "eyebrows/eyebrow005/eyebrow005.mhclo",
         "hair": ("hair/bob02/bob02.mhclo", (0.30, 0.19, 0.11), 1.6),
-        "suit": ("clothes/male_casualsuit05/male_casualsuit05.mhclo", (0.44, 0.18, 0.21)),
+        "suit": ("clothes/male_casualsuit05/male_casualsuit05.mhclo", (0.66, 0.15, 0.24)),
+        "suit_strength": 0.90,
+        "suit_boost": 2.05,
         "shoes": ("clothes/shoes02/shoes02.mhclo", (0.16, 0.11, 0.09)),
         "bun": (0.26, 0.16, 0.10),
-        "scarf": (0.78, 0.72, 0.62),
+        "shawl": (0.86, 0.80, 0.68),
+        "scarf": (0.84, 0.77, 0.65),
     },
     {
         "id": "Milo",
@@ -636,7 +639,7 @@ def build_character(spec, out_dir):
     )
     if suit:
         suit.name = f"{cid}_Suit"
-        apply_tinted_mat(suit, f"{cid}_CoatMat", suit_col, roughness=0.88, has_alpha=False, strength=0.76)
+        apply_tinted_mat(suit, f"{cid}_CoatMat", suit_col, roughness=0.88, has_alpha=False, strength=spec.get("suit_strength", 0.76), boost=spec.get("suit_boost", 1.65))
         decimate_if_needed(suit, 6500)
         equipped.append(suit)
 

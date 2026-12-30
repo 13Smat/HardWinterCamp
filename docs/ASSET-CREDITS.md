@@ -24,14 +24,14 @@ Generated with Blender 4.2 + [MPFB2 (MakeHuman Plugin for Blender)](https://gith
 | Character | Base Mesh & Skin | Eyes & Eyebrows | Hair | Clothing & Footwear | Hats & Custom Winter Accessories |
 |---|---|---|---|---|---|
 | **David Mercer** | `middleage_caucasian_male.mhmat` | `eyes/low-poly/low-poly.mhclo` (`brown.mhmat`), `eyebrow002.mhclo` | `hair/short02/short02.mhclo` | `male_casualsuit05.mhclo`, `shoes03.mhclo` | `jujube_newsboy_cap.mhclo`, procedural beard & wool scarf |
-| **Clara Mercer** | `middleage_caucasian_female.mhmat` | `eyes/low-poly/low-poly.mhclo` (`bluegreen.mhmat`), `eyebrow005.mhclo` | `hair/bob02/bob02.mhclo` | `male_casualsuit05.mhclo`, `shoes02.mhclo` | Procedural hair bun & cream wool scarf |
+| **Clara Mercer** | `middleage_caucasian_female.mhmat` | `eyes/low-poly/low-poly.mhclo` (`bluegreen.mhmat`), `eyebrow005.mhclo` | `hair/bob02/bob02.mhclo` | `male_casualsuit05.mhclo` (burgundy recolor), `shoes02.mhclo` | Procedural hair bun, cream knitted shoulder shawl & cream wool scarf |
 | **Milo Mercer** | `young_caucasian_male.mhmat` | `eyes/low-poly/low-poly.mhclo` (`brownlight.mhmat`), `eyebrow001.mhclo` | `hair/short01/short01.mhclo` | `male_casualsuit05.mhclo`, `shoes01.mhclo` | Procedural pom-pom beanie & scarf |
 | **Elias Vance** | `old_caucasian_male.mhmat` | `eyes/low-poly/low-poly.mhclo` (`grey.mhmat`), `eyebrow003.mhclo` | `hair/short04/short04.mhclo` | `male_casualsuit05.mhclo`, `shoes04.mhclo` | `fedora01.mhclo`, procedural silver beard & scarf |
 | **Nora Hale** | `young_caucasian_female.mhmat` | `eyes/low-poly/low-poly.mhclo` (`green.mhmat`), `eyebrow006.mhclo` | `hair/braid01/braid01.mhclo` | `male_casualsuit05.mhclo`, `shoes05.mhclo` | Procedural winter hood & scarf |
 
 ## CMU Graphics Lab Motion Capture Database (Locomotion Clips)
 
-- **Clips used:** `Anim_Walk.fbx` (retargeted from CMU Mocap `07_01.bvh`) and `Anim_Run.fbx` (retargeted from CMU Mocap `09_01.bvh`).
+- **Clips used:** `Anim_Walk.fbx` and `Anim_WalkInjured.fbx` (retargeted from CMU Mocap `02_01.bvh`, Subject 02 Trial 01) and `Anim_Run.fbx` (retargeted from CMU Mocap `09_01.bvh`). (Earlier `07_01.bvh` walk retarget was replaced by `02_01.bvh` for a cleaner, more natural winter stride.)
 - **Required citation:** *"The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."*
 - **Keyframed clips (original, CC0 / project-owned):** `Anim_Idle`, `Anim_Chop`, `Anim_Forage`, `Anim_TendFire`, `Anim_Scout`, `Anim_Rest`, `Anim_SickRest` (generated via `tools/blender/generate_animations.py`).
 

@@ -8,42 +8,47 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Clara_BootMat
-    second: {fileID: 2100000, guid: 32f8b1841f7dcb14482d300d4573148d, type: 2}
+    second: {fileID: 2100000, guid: 12525f784a8971f4583b6c4922caca44, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Clara_Bun_Mat
-    second: {fileID: 2100000, guid: 4e635a1304ba54e409be77a304f1b609, type: 2}
+    second: {fileID: 2100000, guid: d62011e80922e63448e31f33529def40, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Clara_CoatMat
-    second: {fileID: 2100000, guid: 730b30933746f3e41a3ed1655a8f096d, type: 2}
+    second: {fileID: 2100000, guid: 54d7ea2cf88fa4d4f91bf0791100961b, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Clara_EyebrowMat
-    second: {fileID: 2100000, guid: b10baf6b18cb7c54fb26421f0be9b67a, type: 2}
+    second: {fileID: 2100000, guid: f6ec22d33dcfc7d43a86501dcd2bd1cb, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Clara_Eyes_Mat_0
-    second: {fileID: 2100000, guid: 9e0e15c3236e0014cb0f11c37ef5a47c, type: 2}
+    second: {fileID: 2100000, guid: 5c24643c22d272d418e4e2322e61f09a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Clara_HairMat
-    second: {fileID: 2100000, guid: f4ee956f6040ff94f827fa244d469254, type: 2}
+    second: {fileID: 2100000, guid: 241588c2ac3528a4ab94f8bb6aa63157, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Clara_Scarf_Mat
-    second: {fileID: 2100000, guid: d6e1c7fb5e8e95843a7343d8ccd9315f, type: 2}
+    second: {fileID: 2100000, guid: aeb5edc55500d534fab034651482a2c5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Clara_Shawl_Mat
+    second: {fileID: 2100000, guid: 58a83313afd819c489e494b034923f2b, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Clara_Skin_Mat_0
-    second: {fileID: 2100000, guid: 2f90df06b12f08048a5f271c3bff7f43, type: 2}
+    second: {fileID: 2100000, guid: 619c81b08aed3334b9c6f9574d60d3f6, type: 2}
   materials:
     materialImportMode: 2
     materialName: 1

@@ -147,9 +147,18 @@ namespace HardWinterCamp.Simulation
                     faceZ = ForageEdgeZ;
                     break;
                 case MapPose.Tend:
+                {
+                    // Gather around the firepit stone ring (1.42m radius) and spread multiple tenders evenly
+                    float[] ringAnglesDeg = { -135f, -55f, 20f, 110f, 175f };
+                    int slot = Math.Abs(person.Id) % ringAnglesDeg.Length;
+                    double rad = ringAnglesDeg[slot] * (Math.PI / 180.0);
+                    const float fireRingRadius = 1.42f;
+                    wx = (float)Math.Cos(rad) * fireRingRadius;
+                    wz = (float)Math.Sin(rad) * fireRingRadius;
                     faceX = 0f;
                     faceZ = 0f;
                     break;
+                }
                 case MapPose.Scout:
                     faceX = LookoutX;
                     faceZ = LookoutZ + 8.0f;

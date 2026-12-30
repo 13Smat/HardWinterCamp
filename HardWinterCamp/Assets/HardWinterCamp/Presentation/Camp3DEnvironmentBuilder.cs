@@ -278,31 +278,67 @@ namespace HardWinterCamp.Presentation
             fp.transform.SetParent(parent, false);
             fp.transform.position = Vector3.zero;
 
-            for (int i = 0; i < 11; i++)
+            Material rockMat = assets.GraniteRock != null ? assets.GraniteRock : assets.Stone;
+            for (int i = 0; i < 12; i++)
             {
-                float a = (i / 11f) * Mathf.PI * 2f;
-                float r = 1.05f + (i % 2) * 0.08f;
-                CreatePrimitive(PrimitiveType.Sphere, "Stone_" + i, fp.transform,
-                    new Vector3(Mathf.Cos(a) * r, 0.14f, Mathf.Sin(a) * r),
-                    Quaternion.Euler(i * 17f, i * 33f, i * 11f),
-                    new Vector3(0.42f, 0.28f, 0.36f), assets.Stone, false);
+                float a = (i / 12f) * Mathf.PI * 2f;
+                float r = 0.92f + (i % 3) * 0.04f;
+                Vector3 spos = new Vector3(Mathf.Cos(a) * r, 0.06f, Mathf.Sin(a) * r);
+                Quaternion srot = Quaternion.Euler((i * 13f) % 24f - 12f, i * 47f, (i * 19f) % 20f - 10f);
+                if (assets.WinterRockPrefab != null)
+                {
+                    var rock = Object.Instantiate(assets.WinterRockPrefab, fp.transform);
+                    rock.name = "FireStone_" + i;
+                    rock.transform.localPosition = spos;
+                    rock.transform.localRotation = srot;
+                    float sx = 0.16f + (i % 3) * 0.03f;
+                    float sy = 0.11f + (i % 2) * 0.025f;
+                    float sz = 0.15f + ((i + 1) % 3) * 0.03f;
+                    rock.transform.localScale = new Vector3(sx, sy, sz);
+                    if (rockMat != null)
+                    {
+                        foreach (var mr in rock.GetComponentsInChildren<Renderer>()) mr.sharedMaterial = rockMat;
+                    }
+                    foreach (var col in rock.GetComponentsInChildren<Collider>()) Object.Destroy(col);
+                }
+                else
+                {
+                    CreatePrimitive(PrimitiveType.Cube, "FireStone_" + i, fp.transform,
+                        spos + Vector3.up * 0.06f, srot,
+                        new Vector3(0.32f, 0.20f, 0.26f), rockMat, false);
+                }
             }
 
-            CreatePrimitive(PrimitiveType.Cylinder, "EmberBed", fp.transform,
-                new Vector3(0f, 0.06f, 0f), Quaternion.identity,
-                new Vector3(1.55f, 0.08f, 1.55f), assets.CharcoalEmbers, false);
+            // Dark charred ash base (replaces flat bright yellow disc)
+            CreatePrimitive(PrimitiveType.Cylinder, "AshBed", fp.transform,
+                new Vector3(0f, 0.03f, 0f), Quaternion.identity,
+                new Vector3(1.48f, 0.05f, 1.48f), assets.DarkLeather, false);
 
-            for (int i = 0; i < 4; i++)
+            // Clustered glowing coals & embers in the center
+            for (int e = 0; e < 9; e++)
             {
-                float a = i * 45f + 15f;
+                float ea = e * 1.37f;
+                float er = e == 0 ? 0f : (0.16f + (e % 3) * 0.14f);
+                float es = 0.14f + (e % 3) * 0.045f;
+                CreatePrimitive(PrimitiveType.Cube, "Coal_" + e, fp.transform,
+                    new Vector3(Mathf.Cos(ea) * er, 0.07f, Mathf.Sin(ea) * er),
+                    Quaternion.Euler(e * 23f, e * 41f, e * 17f),
+                    new Vector3(es, 0.07f, es * 0.85f), assets.CharcoalEmbers, false);
+            }
+
+            // Crisscrossed charred firewood logs
+            for (int i = 0; i < 5; i++)
+            {
+                float a = i * 36f + 12f;
                 CreatePrimitive(PrimitiveType.Cylinder, "Log_" + i, fp.transform,
-                    new Vector3(0f, 0.20f, 0f), Quaternion.Euler(74f, a, 0f),
-                    new Vector3(0.14f, 0.62f, 0.14f), assets.PineBark, false);
+                    new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * 0.08f, 0.18f, Mathf.Sin(a * Mathf.Deg2Rad) * 0.08f),
+                    Quaternion.Euler(72f + (i % 2) * 5f, a, 0f),
+                    new Vector3(0.11f, 0.56f, 0.11f), assets.PineBark, false);
             }
 
             var obs = fp.AddComponent<NavMeshObstacle>();
             obs.shape = NavMeshObstacleShape.Capsule;
-            obs.radius = 1.45f;
+            obs.radius = 1.08f;
             obs.height = 1.6f;
             obs.carving = true;
 
@@ -446,15 +482,9 @@ namespace HardWinterCamp.Presentation
                 new Vector3(0f, 0.14f, -d * 0.5f - 0.48f), Quaternion.identity,
                 new Vector3(1.65f, 0.26f, 0.85f), assets.DarkTimber, false);
 
-            // Framed glowing windows
-            var win1 = CreatePrimitive(PrimitiveType.Cube, "WindowL", go.transform,
-                new Vector3(-w * 0.30f, 1.65f, -d * 0.5f - 0.03f), Quaternion.identity,
-                new Vector3(0.76f, 0.72f, 0.06f), assets.WarmWindow, false);
-            var win2 = CreatePrimitive(PrimitiveType.Cube, "WindowR", go.transform,
-                new Vector3(w * 0.30f, 1.65f, -d * 0.5f - 0.03f), Quaternion.identity,
-                new Vector3(0.76f, 0.72f, 0.06f), assets.WarmWindow, false);
-            windows.Add(win1.GetComponent<Renderer>());
-            windows.Add(win2.GetComponent<Renderer>());
+            // Framed mullioned windows (subdued reflective glass by day, warm glow at night)
+            BuildFramedWindow(go.transform, "WindowL", new Vector3(-w * 0.30f, 1.65f, -d * 0.5f - 0.02f), 0.78f, 0.76f, assets, windows);
+            BuildFramedWindow(go.transform, "WindowR", new Vector3(w * 0.30f, 1.65f, -d * 0.5f - 0.02f), 0.78f, 0.76f, assets, windows);
 
             if (hasChimney)
             {
@@ -470,6 +500,31 @@ namespace HardWinterCamp.Presentation
             obs.center = new Vector3(0f, 1.4f, -0.15f);
             obs.size = new Vector3(w + 0.9f, 2.8f, d + 1.1f);
             obs.carving = true;
+        }
+
+        static void BuildFramedWindow(Transform parent, string name, Vector3 pos, float w, float h, Camp3DAssets assets, System.Collections.Generic.List<Renderer> windows)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+
+            // Recessed glass pane
+            var pane = CreatePrimitive(PrimitiveType.Cube, "Glass", root.transform,
+                new Vector3(0f, 0f, 0.00f), Quaternion.identity,
+                new Vector3(w - 0.10f, h - 0.10f, 0.04f), assets.WarmWindow, false);
+            windows.Add(pane.GetComponent<Renderer>());
+
+            // Outer timber frame (top, bottom sill, left, right)
+            float ft = 0.065f;
+            float fd = 0.09f;
+            CreatePrimitive(PrimitiveType.Cube, "FrameTop", root.transform, new Vector3(0f, h * 0.5f - ft * 0.5f, -0.015f), Quaternion.identity, new Vector3(w + 0.04f, ft, fd), assets.DarkTimber, false);
+            CreatePrimitive(PrimitiveType.Cube, "FrameSill", root.transform, new Vector3(0f, -h * 0.5f + ft * 0.5f, -0.03f), Quaternion.identity, new Vector3(w + 0.10f, ft * 1.15f, fd + 0.04f), assets.DarkTimber, false);
+            CreatePrimitive(PrimitiveType.Cube, "FrameL", root.transform, new Vector3(-w * 0.5f + ft * 0.5f, 0f, -0.015f), Quaternion.identity, new Vector3(ft, h, fd), assets.DarkTimber, false);
+            CreatePrimitive(PrimitiveType.Cube, "FrameR", root.transform, new Vector3(w * 0.5f - ft * 0.5f, 0f, -0.015f), Quaternion.identity, new Vector3(ft, h, fd), assets.DarkTimber, false);
+
+            // Cross mullions (4-pane cabin window)
+            CreatePrimitive(PrimitiveType.Cube, "MullionV", root.transform, new Vector3(0f, 0f, -0.02f), Quaternion.identity, new Vector3(0.036f, h - ft, 0.055f), assets.DarkTimber, false);
+            CreatePrimitive(PrimitiveType.Cube, "MullionH", root.transform, new Vector3(0f, 0.02f, -0.02f), Quaternion.identity, new Vector3(w - ft, 0.036f, 0.055f), assets.DarkTimber, false);
         }
 
         static void BuildChimneySmoke(Transform parent, Vector3 localPos, Material mat)

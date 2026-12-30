@@ -357,11 +357,15 @@ namespace HardWinterCamp.Presentation
                 _env.FireLight.range = Mathf.Lerp(17f, 24f, nightAmount);
             }
 
-            // Cabin window glow intensifies at dusk/night
+            // Cabin windows: subdued cool reflective glass in daylight, cozy warm amber glow at dusk/night
             if (_assets != null && _assets.WarmWindow != null)
             {
-                float winGlow = Mathf.Lerp(0.65f, 2.6f, Mathf.Max(duskWarmth * 0.7f, nightAmount));
-                _assets.WarmWindow.SetColor("_EmissionColor", new Color(1.0f, 0.62f, 0.22f) * winGlow);
+                float litT = Mathf.Clamp01(Mathf.Max(duskWarmth * 0.85f, nightAmount));
+                Color dayGlass = new Color(0.22f, 0.28f, 0.34f);
+                Color nightGlass = new Color(0.95f, 0.70f, 0.32f);
+                _assets.WarmWindow.SetColor("_BaseColor", Color.Lerp(dayGlass, nightGlass, litT));
+                float winGlow = Mathf.Lerp(0.03f, 2.4f, litT * litT);
+                _assets.WarmWindow.SetColor("_EmissionColor", new Color(1.0f, 0.60f, 0.20f) * winGlow);
             }
 
             // Snowfall intensity
