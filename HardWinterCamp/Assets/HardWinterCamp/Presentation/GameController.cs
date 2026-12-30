@@ -1362,7 +1362,10 @@ namespace HardWinterCamp.Presentation
                 }
                 Fill(ToRect(r.Swatch), coat);
 
-                string tip = TraitLabel(s.Trait) + " - " + TraitHint(s.Trait) + (string.IsNullOrEmpty(s.Backstory) ? "" : "\n" + s.Backstory) + "\nMorale: " + s.Morale + "/100";
+                string tip = TraitLabel(s.Trait) + " - " + TraitHint(s.Trait) + (string.IsNullOrEmpty(s.Backstory) ? "" : "\n" + s.Backstory)
+                    + "\nHP " + s.Health + "  ·  Morale " + s.Morale
+                    + "\nHunger " + s.Hunger + "/100  ·  Cold " + s.Cold + "/100  ·  Injury " + s.Injury + "/100"
+                    + (s.IsInjured() ? "\nInjured: half work output; Rest heals faster with Clara's nursing." : "");
                 Color prev = GUI.color;
                 GUI.color = s.Alive ? Color.white : new Color(0.55f, 0.56f, 0.60f);
                 GUI.skin.label.fontSize = Fs(14);
@@ -2848,19 +2851,49 @@ namespace HardWinterCamp.Presentation
             }
             else if (s.Sick)
             {
-                DrawTinted(new Rect(x, y, w, 22f), "sick " + s.Health, new Color(1f, 0.62f, 0.32f));
+                DrawTinted(new Rect(x, y, w, 20f), "sick " + s.Health, new Color(1f, 0.62f, 0.32f));
+            }
+            else if (s.IsInjured())
+            {
+                DrawTinted(new Rect(x, y, w, 20f), "hurt " + s.Health, new Color(0.98f, 0.42f, 0.38f));
             }
             else if (s.IsChild && s.ConsecutiveWorkDays >= 2)
             {
-                DrawTinted(new Rect(x, y, w, 22f), "tired " + s.Health, new Color(0.98f, 0.76f, 0.34f));
+                DrawTinted(new Rect(x, y, w, 20f), "tired " + s.Health, new Color(0.98f, 0.76f, 0.34f));
             }
             else
             {
                 Color hp = s.Health < 40 ? new Color(1f, 0.48f, 0.40f) : new Color(0.66f, 0.72f, 0.78f);
-                DrawTinted(new Rect(x, y, w, 22f), s.Health + " hp", hp);
+                DrawTinted(new Rect(x, y, w, 20f), s.Health + " hp", hp);
+            }
+            if (s.Alive)
+            {
+                DrawNeedMicroBars(s, x + w - 58f, y + 21f, 58f);
             }
             GUI.skin.label.alignment = align;
             GUI.skin.label.fontSize = size;
+        }
+
+        void DrawNeedMicroBars(Survivor s, float x, float y, float totalW)
+        {
+            float gap = 3f;
+            float bw = (totalW - gap * 2f) / 3f;
+            float bh = 4f;
+            DrawOneMicroBar(x, y, bw, bh, s.Hunger, new Color(0.95f, 0.68f, 0.24f), "Hunger: " + s.Hunger + "/100");
+            DrawOneMicroBar(x + bw + gap, y, bw, bh, s.Cold, new Color(0.45f, 0.76f, 0.98f), "Cold: " + s.Cold + "/100");
+            DrawOneMicroBar(x + (bw + gap) * 2f, y, bw, bh, s.Injury, new Color(0.94f, 0.34f, 0.34f), "Injury: " + s.Injury + "/100");
+        }
+
+        void DrawOneMicroBar(float x, float y, float w, float h, int val, Color fill, string tip)
+        {
+            Rect r = new Rect(x, y, w, h);
+            Fill(r, new Color(1f, 1f, 1f, 0.12f));
+            if (val > 0)
+            {
+                float frac = Mathf.Clamp01(val / 100f);
+                Fill(new Rect(x, y, Mathf.Max(2f, w * frac), h), fill);
+            }
+            GUI.Label(new Rect(x, y - 3f, w, h + 6f), new GUIContent("", tip));
         }
 
         void DrawBadge(Rect rect, string text, Color fill)

@@ -22,7 +22,7 @@ namespace HardWinterCamp.Simulation
             {
                 Survivor s = st.Survivors[i];
                 if (!s.Alive) continue;
-                if (s.ForcedRestToday || s.Sick || s.Health < 55 || (s.IsChild && s.ConsecutiveWorkDays >= 2))
+                if (s.ForcedRestToday || s.Sick || s.Health < 55 || s.IsInjured() || s.Cold >= 78 || (s.IsChild && s.ConsecutiveWorkDays >= 2))
                 {
                     sim.Assign(s.Id, Job.Rest);
                 }

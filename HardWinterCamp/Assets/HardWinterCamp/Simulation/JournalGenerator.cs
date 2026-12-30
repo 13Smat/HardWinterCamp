@@ -643,6 +643,8 @@ namespace HardWinterCamp.Simulation
                     : new[]
                     {
                         sickWho + " is fighting a wet cough in the sick tent; I kept the broth hot and the blankets dry.",
+                        sickWho + " ran a stubborn low fever after dusk; we piled extra wool quilts over the cot.",
+                        sickWho + " spent the evening hoarse and shivering beside the stove while we steeped pine tea.",
                         "Checked on " + sickWho + " every couple of hours while the rest of the camp pulled double shifts."
                     };
                 return PickUnused(lines, pick, used);

@@ -205,6 +205,9 @@ namespace HardWinterCamp.Simulation
                     case "backstory": s.Backstory = reader.ReadString(); break;
                     case "health": s.Health = reader.ReadInt(); break;
                     case "morale": s.Morale = reader.ReadInt(); break;
+                    case "hunger": s.Hunger = reader.ReadInt(); break;
+                    case "cold": s.Cold = reader.ReadInt(); break;
+                    case "injury": s.Injury = reader.ReadInt(); break;
                     case "consecutiveWorkDays": s.ConsecutiveWorkDays = reader.ReadInt(); break;
                     case "sick": s.Sick = reader.ReadBool(); break;
                     case "alive": s.Alive = reader.ReadBool(); break;
@@ -304,6 +307,9 @@ namespace HardWinterCamp.Simulation
             WriteString(sb, "backstory", s.Backstory ?? "", false);
             WriteInt(sb, "health", s.Health, false);
             WriteInt(sb, "morale", s.Morale, false);
+            WriteInt(sb, "hunger", s.Hunger, false);
+            WriteInt(sb, "cold", s.Cold, false);
+            WriteInt(sb, "injury", s.Injury, false);
             WriteInt(sb, "consecutiveWorkDays", s.ConsecutiveWorkDays, false);
             WriteBool(sb, "sick", s.Sick, false);
             WriteBool(sb, "alive", s.Alive, false);

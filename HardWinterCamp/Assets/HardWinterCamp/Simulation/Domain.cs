@@ -139,6 +139,9 @@ namespace HardWinterCamp.Simulation
         public const int ExtraRationCost = 3;
         public const int TakeInFoodNeed = 5;
         public const int StormShelterWood = 3;
+        public const int InjuryModerateThreshold = 35;
+        public const int NeedHighThreshold = 85;
+        public const int NurseInjuryHealBonus = 14;
     }
 
     public sealed class Survivor
@@ -152,6 +155,9 @@ namespace HardWinterCamp.Simulation
         public string Backstory;
         public int Health;
         public int Morale;
+        public int Hunger;
+        public int Cold;
+        public int Injury;
         public int ConsecutiveWorkDays;
         public bool Sick;
         public bool Alive;
@@ -173,6 +179,9 @@ namespace HardWinterCamp.Simulation
                 Backstory = Backstory,
                 Health = Health,
                 Morale = Morale,
+                Hunger = Hunger,
+                Cold = Cold,
+                Injury = Injury,
                 ConsecutiveWorkDays = ConsecutiveWorkDays,
                 Sick = Sick,
                 Alive = Alive,
@@ -181,6 +190,11 @@ namespace HardWinterCamp.Simulation
                 ForcedRestToday = ForcedRestToday,
                 PreviousJob = PreviousJob
             };
+        }
+
+        public bool IsInjured()
+        {
+            return Injury >= Rules.InjuryModerateThreshold;
         }
     }
 

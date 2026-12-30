@@ -75,7 +75,7 @@ namespace HardWinterCamp.Simulation
                 }
 
                 int yieldDiv = 1;
-                if (s.Sick || s.Health < 40)
+                if (s.Sick || s.Health < 40 || s.IsInjured())
                 {
                     yieldDiv = 2;
                 }

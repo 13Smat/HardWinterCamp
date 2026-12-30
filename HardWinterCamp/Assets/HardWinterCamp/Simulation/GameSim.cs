@@ -663,7 +663,7 @@ namespace HardWinterCamp.Simulation
 
                 bool outdoor = job == Job.Wood || job == Job.Food || job == Job.Scout;
                 int yieldDiv = 1;
-                if (s.Sick || s.Health < 40)
+                if (s.Sick || s.Health < 40 || s.IsInjured())
                 {
                     yieldDiv = 2;
                 }
@@ -767,6 +767,7 @@ namespace HardWinterCamp.Simulation
                     if (exp.Injured)
                     {
                         s.Health = Clamp(s.Health - exp.InjuryDamage, 0, 100);
+                        s.Injury = Clamp(s.Injury + (s.IsChild ? 32 : 24), 0, 100);
                     }
                     if (_todayCtx != null)
                     {
@@ -786,6 +787,12 @@ namespace HardWinterCamp.Simulation
                     if (State.FamilyBond < Rules.LowBondThreshold) heal = Math.Max(3, heal - 1);
                     s.Health = Clamp(s.Health + heal, 0, 100);
                     s.Morale = Clamp(s.Morale + 4, 0, 100);
+                    s.Cold = Clamp(s.Cold - 24, 0, 100);
+                    int injuryHeal = 20 + (HasLivingNurse(s.Id) ? Rules.NurseInjuryHealBonus : 0);
+                    if (s.Injury > 0)
+                    {
+                        s.Injury = Clamp(s.Injury - injuryHeal, 0, 100);
+                    }
                     s.ConsecutiveWorkDays = 0;
                 }
 
@@ -798,6 +805,7 @@ namespace HardWinterCamp.Simulation
                         {
                             s.Health = Clamp(s.Health - Rules.ChildHeavyWorkDamage, 0, 100);
                             s.Morale = Clamp(s.Morale - 5, 0, 100);
+                            s.Injury = Clamp(s.Injury + 14, 0, 100);
                             AddLog(s.Name + " strains hauling heavy logs.");
                             if (_todayCtx != null) _todayCtx.MiloOverworked = true;
                         }
@@ -809,6 +817,29 @@ namespace HardWinterCamp.Simulation
                             if (_todayCtx != null) _todayCtx.MiloOverworked = true;
                         }
                     }
+                }
+
+                if (outdoor)
+                {
+                    int coldAdd = State.Season == Season.Winter
+                        ? (s.IsChild ? 9 : 5) + (storm != StormMode.None ? 4 : 0)
+                        : (s.IsChild ? 5 : 3) + (storm != StormMode.None ? 3 : 0);
+                    s.Cold = Clamp(s.Cold + coldAdd, 0, 100);
+                }
+                else if (job == Job.Heat)
+                {
+                    s.Cold = Clamp(s.Cold - 14, 0, 100);
+                }
+
+                if (job == Job.Wood && !s.IsChild && s.Health < 45 && rng.Chance(10))
+                {
+                    s.Injury = Clamp(s.Injury + 16, 0, 100);
+                    AddLog(s.Name + " wrenches a shoulder hauling frozen timber.");
+                }
+                if (job != Job.Rest && s.Injury >= 40)
+                {
+                    s.Injury = Clamp(s.Injury + 6, 0, 100);
+                    s.Health = Clamp(s.Health - 4, 0, 100);
                 }
 
                 if (storm == StormMode.WorkThrough && outdoor && rng.Chance(35))
@@ -1009,6 +1040,7 @@ namespace HardWinterCamp.Simulation
                     }
                 }
             }
+            UpdateNightlyNeeds(unfed, rations, coldThreshold);
             KillTheDead();
             State.ScoutedToday = scouted;
             State.DayResolved = true;
@@ -1137,6 +1169,9 @@ namespace HardWinterCamp.Simulation
                         State.Survivors[i].Health = Clamp(State.Survivors[i].Health + 18, 0, 100);
                         State.Survivors[i].Morale = Clamp(State.Survivors[i].Morale + 16, 0, 100);
                         State.Survivors[i].Sick = false;
+                        State.Survivors[i].Cold = 0;
+                        State.Survivors[i].Hunger = Clamp(State.Survivors[i].Hunger - 15, 0, 100);
+                        State.Survivors[i].Injury = Clamp(State.Survivors[i].Injury - 15, 0, 100);
                     }
                 }
                 AddLog("The county plow breaks through Ironwood Pass. Winter survived - Spring begins.");
@@ -1211,6 +1246,55 @@ namespace HardWinterCamp.Simulation
             if (State.StormWarned)
             {
                 AddLog("Scouts warn of a storm coming today.");
+            }
+        }
+
+        bool HasLivingNurse(int excludeId)
+        {
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                Survivor s = State.Survivors[i];
+                if (s.Alive && s.Id != excludeId && !s.Sick && s.Injury < 50 && s.Trait == Trait.Hearthwise)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void UpdateNightlyNeeds(int unfed, RationLevel rations, int coldThreshold)
+        {
+            for (int i = 0; i < State.Survivors.Count; i++)
+            {
+                Survivor s = State.Survivors[i];
+                if (!s.Alive) continue;
+
+                if (unfed > 0) s.Hunger = Clamp(s.Hunger + (s.IsChild ? 38 : 30), 0, 100);
+                else if (rations == RationLevel.Meager) s.Hunger = Clamp(s.Hunger + (s.IsChild ? 24 : 16), 0, 100);
+                else if (rations == RationLevel.Short) s.Hunger = Clamp(s.Hunger + (s.IsChild ? 10 : 6), 0, 100);
+                else s.Hunger = Clamp(s.Hunger - 26, 0, 100);
+
+                if (State.Warmth <= 0) s.Cold = Clamp(s.Cold + (s.IsChild ? 28 : 20), 0, 100);
+                else if (State.Warmth < coldThreshold) s.Cold = Clamp(s.Cold + (s.IsChild ? 16 : 11), 0, 100);
+                else if (State.Warmth >= 55) s.Cold = Clamp(s.Cold - 28, 0, 100);
+                else s.Cold = Clamp(s.Cold - 20, 0, 100);
+
+                if (s.Hunger >= Rules.NeedHighThreshold)
+                {
+                    s.Health = Clamp(s.Health - (s.IsChild ? 4 : 2), 0, 100);
+                    s.Morale = Clamp(s.Morale - 2, 0, 100);
+                }
+                if (s.Cold >= Rules.NeedHighThreshold)
+                {
+                    s.Health = Clamp(s.Health - (s.IsChild ? 3 : 2), 0, 100);
+                    s.Morale = Clamp(s.Morale - 1, 0, 100);
+                }
+
+                if (s.Injury > 0 && unfed == 0 && State.Warmth >= coldThreshold)
+                {
+                    int nightHeal = HasLivingNurse(s.Id) ? 8 : 4;
+                    s.Injury = Clamp(s.Injury - nightHeal, 0, 100);
+                }
             }
         }
 
