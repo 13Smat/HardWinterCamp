@@ -262,6 +262,27 @@ namespace HardWinterCamp.Simulation
             AddLog("Started building " + def.Name + " (" + def.LaborDays + " work " + (def.LaborDays == 1 ? "day" : "days") + ").");
         }
 
+        public void Craft(CraftItemId id)
+        {
+            string reason;
+            if (!CraftCatalog.CanCraft(State, id, out reason))
+            {
+                throw new InvalidOperationException(reason);
+            }
+            CraftRecipeDef def = CraftCatalog.Get(id);
+            State.Wood -= def.WoodCost;
+            State.Food -= def.FoodCost;
+            if (def.IsConsumable)
+            {
+                State.MedicineStock += def.ConsumableYield;
+            }
+            else if (!State.CraftedTools.Contains((int)id))
+            {
+                State.CraftedTools.Add((int)id);
+            }
+            AddLog("Crafted " + def.Name + " at the Workshop.");
+        }
+
         public void SetRations(RationLevel rations)
         {
             RequirePhase(DayPhase.Planning);
@@ -695,7 +716,7 @@ namespace HardWinterCamp.Simulation
                 {
                     if (_todayCtx != null) _todayCtx.WoodWorkers.Add(s.Name);
                     int baseYield = s.IsChild ? Rules.ChildWoodYield : Rules.WoodYield;
-                    int gain = baseYield + (s.Trait == Trait.Woodwise ? 1 : 0);
+                    int gain = baseYield + (s.Trait == Trait.Woodwise ? 1 : 0) + (State.HasTool(CraftItemId.AxeUpgrade) ? 1 : 0);
                     if (State.ScoutedToday)
                     {
                         gain += 1;
@@ -840,6 +861,14 @@ namespace HardWinterCamp.Simulation
                     s.Morale = Clamp(s.Morale + 4, 0, 100);
                     s.Cold = Clamp(s.Cold - 24, 0, 100);
                     int injuryHeal = 20 + (HasLivingNurse(s.Id) ? Rules.NurseInjuryHealBonus : 0);
+                    if (State.MedicineStock > 0 && (s.Sick || s.Injury >= 20))
+                    {
+                        State.MedicineStock -= 1;
+                        s.Sick = false;
+                        s.Health = Clamp(s.Health + 14, 0, 100);
+                        injuryHeal += 25;
+                        AddLog(s.Name + " uses a medicine poultice and recovers quickly.");
+                    }
                     if (s.Injury > 0)
                     {
                         s.Injury = Clamp(s.Injury - injuryHeal, 0, 100);
@@ -875,6 +904,7 @@ namespace HardWinterCamp.Simulation
                     int coldAdd = State.Season == Season.Winter
                         ? (s.IsChild ? 9 : 5) + (storm != StormMode.None ? 4 : 0)
                         : (s.IsChild ? 5 : 3) + (storm != StormMode.None ? 3 : 0);
+                    if (State.HasTool(CraftItemId.WarmClothing)) coldAdd = Math.Max(1, coldAdd / 2);
                     s.Cold = Clamp(s.Cold + coldAdd, 0, 100);
                 }
                 else if (job == Job.Heat)
@@ -1330,7 +1360,7 @@ namespace HardWinterCamp.Simulation
                 else if (rations == RationLevel.Short) s.Hunger = Clamp(s.Hunger + (s.IsChild ? 10 : 6), 0, 100);
                 else s.Hunger = Clamp(s.Hunger - 26, 0, 100);
 
-                int cabinColdCut = State.HasBuilding(BuildingId.InsulatedCabin) ? 5 : 0;
+                int cabinColdCut = (State.HasBuilding(BuildingId.InsulatedCabin) ? 5 : 0) + (State.HasTool(CraftItemId.WarmClothing) ? 6 : 0);
                 if (State.Warmth <= 0) s.Cold = Clamp(s.Cold + Math.Max(4, (s.IsChild ? 28 : 20) - cabinColdCut), 0, 100);
                 else if (State.Warmth < coldThreshold) s.Cold = Clamp(s.Cold + Math.Max(2, (s.IsChild ? 16 : 11) - cabinColdCut), 0, 100);
                 else if (State.Warmth >= 55) s.Cold = Clamp(s.Cold - 28, 0, 100);

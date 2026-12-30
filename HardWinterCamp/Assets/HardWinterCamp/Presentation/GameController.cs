@@ -815,6 +815,7 @@ namespace HardWinterCamp.Presentation
         float _panelW = 420f;
         bool _logOpen;
         bool _buildOpen;
+        bool _craftTab;
         bool _showChoiceEffects;
         bool _confirmRestart;
         bool _day1HintsDismissed;
@@ -1809,9 +1810,10 @@ namespace HardWinterCamp.Presentation
             _selectedJob.fontStyle = FontStyle.Bold;
         }
 
-        public void SetBuildDrawerOpen(bool open)
+        public void SetBuildDrawerOpen(bool open, bool craftTab = false)
         {
             _buildOpen = open;
+            _craftTab = craftTab;
             if (open) _logOpen = false;
         }
 
@@ -1821,12 +1823,34 @@ namespace HardWinterCamp.Presentation
             float dx = _panelX;
             float dy = _layout.ContentTop;
             float dh = Mathf.Max(340f, bottomBarTop - dy - 10f);
-            DrawOpaquePanel(new Rect(dx, dy, dw, dh), "CAMP BUILDINGS & UPGRADES");
+            DrawOpaquePanel(new Rect(dx, dy, dw, dh), _craftTab ? "WORKSHOP CRAFTING" : "CAMP BUILDINGS & UPGRADES");
 
             int prevSize = GUI.skin.label.fontSize;
-            float cy = dy + 42f;
+            float cy = dy + 38f;
             float innerX = dx + 14f;
             float innerW = dw - 28f;
+
+            // Calm 2-tab switcher: Build | Craft
+            EnsureSelectedStyle();
+            if (GUI.Button(new Rect(innerX, cy, 110f, 26f), "Build", !_craftTab ? _selectedJob : GUI.skin.button))
+            {
+                PlayClick();
+                _craftTab = false;
+            }
+            string craftTabLabel = state.MedicineStock > 0 ? ("Craft (" + state.MedicineStock + " med)") : "Craft";
+            if (GUI.Button(new Rect(innerX + 116f, cy, 130f, 26f), craftTabLabel, _craftTab ? _selectedJob : GUI.skin.button))
+            {
+                PlayClick();
+                _craftTab = true;
+            }
+            cy += 32f;
+
+            if (_craftTab)
+            {
+                DrawCraftTabContent(state, innerX, cy, innerW);
+                GUI.skin.label.fontSize = prevSize;
+                return;
+            }
 
             BuildingDef active = BuildingCatalog.ActiveProject(state);
             GUI.skin.label.fontSize = 13;
@@ -1911,6 +1935,58 @@ namespace HardWinterCamp.Presentation
             }
 
             GUI.skin.label.fontSize = prevSize;
+        }
+
+        void DrawCraftTabContent(GameState state, float innerX, float cy, float innerW)
+        {
+            bool hasWorkshop = state.HasBuilding(BuildingId.Workshop);
+            GUI.skin.label.fontSize = 13;
+            string note = hasWorkshop
+                ? ("Workshop ready  ·  Medicine poultices: " + state.MedicineStock)
+                : "Build the Workshop on the Build tab to unlock tool and medicine crafting.";
+            DrawTinted(new Rect(innerX, cy, innerW, 20f), note, hasWorkshop ? new Color(0.62f, 0.90f, 0.60f) : new Color(0.95f, 0.78f, 0.42f));
+            cy += 26f;
+
+            IReadOnlyList<CraftRecipeDef> all = CraftCatalog.All;
+            float rowH = 48f;
+            for (int i = 0; i < all.Count; i++)
+            {
+                CraftRecipeDef def = all[i];
+                bool owned = !def.IsConsumable && state.HasTool(def.Id);
+                Fill(new Rect(innerX, cy, innerW, rowH - 4f), owned ? new Color(0.16f, 0.22f, 0.17f, 0.90f) : new Color(0.14f, 0.16f, 0.21f, 0.88f));
+
+                GUI.skin.label.fontSize = 14;
+                string costText = def.FoodCost > 0 ? (def.WoodCost + "w, " + def.FoodCost + "f") : (def.WoodCost + "w");
+                DrawTinted(new Rect(innerX + 8f, cy + 3f, innerW - 108f, 20f), def.Name + "  (" + costText + ")", owned ? new Color(0.60f, 0.90f, 0.58f) : Color.white);
+                GUI.skin.label.fontSize = 12;
+                DrawTinted(new Rect(innerX + 8f, cy + 23f, innerW - 108f, 18f), def.EffectSummary, new Color(0.74f, 0.78f, 0.84f));
+
+                Rect btnR = new Rect(innerX + innerW - 94f, cy + 8f, 86f, 28f);
+                if (owned)
+                {
+                    DrawTinted(btnR, "Owned", new Color(0.56f, 0.88f, 0.54f));
+                }
+                else
+                {
+                    string reason;
+                    bool ok = CraftCatalog.CanCraft(state, def.Id, out reason);
+                    bool prevEn = GUI.enabled;
+                    GUI.enabled = prevEn && ok;
+                    if (GUI.Button(btnR, new GUIContent("Craft", ok ? ("Craft " + def.Name) : reason)))
+                    {
+                        PlayClick();
+                        try
+                        {
+                            _sim.Craft(def.Id);
+                            _status = "Crafted " + def.Name + ".";
+                            SaveNow();
+                        }
+                        catch (Exception ex) { _status = ex.Message; }
+                    }
+                    GUI.enabled = prevEn;
+                }
+                cy += rowH;
+            }
         }
 
         void DrawLogDrawer(GameState state, float bottomBarTop)

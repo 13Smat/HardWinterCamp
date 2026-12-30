@@ -240,6 +240,8 @@ namespace HardWinterCamp.Simulation
         public List<JournalEntry> Journal = new List<JournalEntry>();
         public int ActiveBuildId = -1;
         public List<BuildingProgress> Buildings = new List<BuildingProgress>();
+        public List<int> CraftedTools = new List<int>();
+        public int MedicineStock;
 
         public GameState Clone()
         {
@@ -278,7 +280,8 @@ namespace HardWinterCamp.Simulation
                 ReachedSpringDemoEnd = ReachedSpringDemoEnd,
                 DayResolved = DayResolved,
                 OutcomeReason = OutcomeReason,
-                ActiveBuildId = ActiveBuildId
+                ActiveBuildId = ActiveBuildId,
+                MedicineStock = MedicineStock
             };
             for (int i = 0; i < Survivors.Count; i++)
             {
@@ -288,6 +291,7 @@ namespace HardWinterCamp.Simulation
             copy.StoryFlags.AddRange(StoryFlags);
             for (int i = 0; i < Journal.Count; i++) copy.Journal.Add(Journal[i].Clone());
             for (int i = 0; i < Buildings.Count; i++) copy.Buildings.Add(Buildings[i].Clone());
+            copy.CraftedTools.AddRange(CraftedTools);
             return copy;
         }
 
@@ -348,6 +352,11 @@ namespace HardWinterCamp.Simulation
             {
                 StoryFlags.Add(flag);
             }
+        }
+
+        public bool HasTool(CraftItemId id)
+        {
+            return CraftCatalog.HasItem(this, id);
         }
 
         public bool HasBuilding(BuildingId id)

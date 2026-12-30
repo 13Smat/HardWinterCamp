@@ -84,7 +84,7 @@ namespace HardWinterCamp.Simulation
                 if (s.Job == Job.Wood)
                 {
                     int baseYield = s.IsChild ? Rules.ChildWoodYield : Rules.WoodYield;
-                    int gain = baseYield + (s.Trait == Trait.Woodwise ? 1 : 0);
+                    int gain = baseYield + (s.Trait == Trait.Woodwise ? 1 : 0) + (state.HasTool(CraftItemId.AxeUpgrade) ? 1 : 0);
                     if (state.ScoutedToday)
                     {
                         gain += 1;

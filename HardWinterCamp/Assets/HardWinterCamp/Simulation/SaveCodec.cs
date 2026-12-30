@@ -45,6 +45,7 @@ namespace HardWinterCamp.Simulation
             WriteBool(sb, "dayResolved", state.DayResolved, false);
             WriteString(sb, "outcomeReason", state.OutcomeReason ?? "", false);
             WriteInt(sb, "activeBuildId", state.ActiveBuildId, false);
+            WriteInt(sb, "medicineStock", state.MedicineStock, false);
 
             sb.Append(",\"survivors\":[");
             for (int i = 0; i < state.Survivors.Count; i++)
@@ -87,6 +88,14 @@ namespace HardWinterCamp.Simulation
                 WriteInt(sb, "daysDone", state.Buildings[i].DaysDone, false);
                 WriteBool(sb, "built", state.Buildings[i].Built, false);
                 sb.Append('}');
+            }
+            sb.Append(']');
+
+            sb.Append(",\"craftedTools\":[");
+            for (int i = 0; i < state.CraftedTools.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append(state.CraftedTools[i].ToString(CultureInfo.InvariantCulture));
             }
             sb.Append(']');
 
@@ -166,6 +175,8 @@ namespace HardWinterCamp.Simulation
                 case "dayResolved": state.DayResolved = reader.ReadBool(); break;
                 case "outcomeReason": state.OutcomeReason = reader.ReadString(); break;
                 case "activeBuildId": state.ActiveBuildId = reader.ReadInt(); break;
+                case "medicineStock": state.MedicineStock = reader.ReadInt(); break;
+                case "craftedTools": ReadIntList(reader, state.CraftedTools); break;
                 case "buildings": ReadBuildings(reader, state); break;
                 case "survivors": ReadSurvivors(reader, state); break;
                 case "log": ReadLog(reader, state); break;
@@ -246,6 +257,19 @@ namespace HardWinterCamp.Simulation
                 if (!first) reader.Expect(',');
                 first = false;
                 target.Add(reader.ReadString());
+            }
+            reader.Expect(']');
+        }
+
+        static void ReadIntList(Reader reader, List<int> list)
+        {
+            reader.Expect('[');
+            bool first = true;
+            while (!reader.Peek(']'))
+            {
+                if (!first) reader.Expect(',');
+                first = false;
+                list.Add(reader.ReadInt());
             }
             reader.Expect(']');
         }

@@ -166,11 +166,16 @@ namespace HardWinterCamp.Simulation
         public static int EffectiveUnlockDay(ExpeditionSite site, GameState state)
         {
             ExpeditionSiteDef def = Get(site);
+            int day = def.UnlockDay;
             if (site == ExpeditionSite.OldMine && state != null && state.HasFlag("exp_ranger_map"))
             {
-                return 9;
+                day = 9;
             }
-            return def.UnlockDay;
+            if (state != null && state.HasTool(CraftItemId.Snowshoes) && (site == ExpeditionSite.SkiLodge || site == ExpeditionSite.OldMine || site == ExpeditionSite.RangerStation))
+            {
+                day = Math.Max(1, day - 3);
+            }
+            return day;
         }
 
         public static bool IsUnlocked(ExpeditionSite site, GameState state)
@@ -274,14 +279,16 @@ namespace HardWinterCamp.Simulation
 
             bool pathfinder = scout != null && scout.Trait == Trait.Pathfinder;
             bool hasMap = state != null && state.HasFlag("exp_ranger_map");
+            bool hasShoes = state != null && state.HasTool(CraftItemId.Snowshoes);
 
-            int findChance = def.FindChance + (pathfinder ? 15 : 0) + (hasMap ? 8 : 0);
+            int findChance = def.FindChance + (pathfinder ? 15 : 0) + (hasMap ? 8 : 0) + (hasShoes ? 15 : 0);
             if (stormScoutOnly) findChance -= 10;
             if (findChance < 22) findChance = 22;
-            if (findChance > 88) findChance = 88;
+            if (findChance > 92) findChance = 92;
 
             int injuryChance = def.InjuryChance - (pathfinder ? 5 : 0) + (stormScoutOnly ? 10 : 0);
             if (hasMap && def.Id != ExpeditionSite.FrozenCreek) injuryChance -= 3;
+            if (hasShoes) injuryChance /= 2;
             if (injuryChance < 4) injuryChance = 4;
             if (injuryChance > 45) injuryChance = 45;
 

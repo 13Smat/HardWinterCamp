@@ -28,6 +28,7 @@ namespace HardWinterCamp.Simulation
         SkipToSpring,
         Build,
         Drawer,
+        Craft,
         Help
     }
 
@@ -230,6 +231,11 @@ namespace HardWinterCamp.Simulation
                 case "build":
                     parsed.Verb = PlaytestVerb.Build;
                     if (parts.Length != 2) { error = "Usage: build <cabin|smokehouse|traps|well|workshop|garden>"; return false; }
+                    parsed.Argument1 = parts[1];
+                    break;
+                case "craft":
+                    parsed.Verb = PlaytestVerb.Craft;
+                    if (parts.Length != 2) { error = "Usage: craft <snares|snowshoes|axe|medicine|clothing>"; return false; }
                     parsed.Argument1 = parts[1];
                     break;
                 case "drawer":

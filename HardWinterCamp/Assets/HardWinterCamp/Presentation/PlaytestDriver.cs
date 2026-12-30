@@ -251,9 +251,20 @@ namespace HardWinterCamp.Presentation
                     _game.SetStatus("Started building " + BuildingCatalog.Get(bid).Name + ".");
                     _game.SaveNow();
                     return false;
+                case PlaytestVerb.Craft:
+                    RequirePlay();
+                    CraftItemId cid;
+                    if (!CraftCatalog.TryParse(command.Argument1, out cid))
+                        throw new InvalidOperationException("Unknown craft item: " + command.Argument1);
+                    _game.Sim.Craft(cid);
+                    _game.SetStatus("Crafted " + CraftCatalog.Get(cid).Name + ".");
+                    _game.SaveNow();
+                    return false;
                 case PlaytestVerb.Drawer:
                     RequirePlay();
-                    _game.SetBuildDrawerOpen(command.Argument1 == "build");
+                    if (command.Argument1 == "craft") _game.SetBuildDrawerOpen(true, true);
+                    else if (command.Argument1 == "build") _game.SetBuildDrawerOpen(true, false);
+                    else _game.SetBuildDrawerOpen(false, false);
                     return false;
                 case PlaytestVerb.EndDay:
                     RequirePlay();

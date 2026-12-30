@@ -196,6 +196,10 @@ namespace HardWinterCamp.Simulation
             {
                 food += 1;
             }
+            if (state.HasTool(CraftItemId.Snares))
+            {
+                food += 1;
+            }
             if (IsBuilt(state, BuildingId.GardenPlot) && state.Season != Season.Winter)
             {
                 food += 2 + (IsBuilt(state, BuildingId.WellAndBarrel) ? 1 : 0);
