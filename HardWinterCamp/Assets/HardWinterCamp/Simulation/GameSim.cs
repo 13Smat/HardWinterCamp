@@ -1136,22 +1136,66 @@ namespace HardWinterCamp.Simulation
                     }
                 }
             }
-            int coldThreshold = State.Season == Season.Winter ? Rules.ColdThreshold : 20;
-            int coldDmg = State.Season == Season.Winter ? Rules.ColdDamage : 5;
-            int freezeDmg = State.Season == Season.Winter ? Rules.FreezeDamage : 10;
+            int coldThreshold;
+            int coldDmg;
+            int freezeDmg;
+            if (State.Season == Season.Winter)
+            {
+                coldThreshold = Rules.ColdThreshold;
+                coldDmg = Rules.ColdDamage;
+                freezeDmg = Rules.FreezeDamage;
+            }
+            else if (State.Season == Season.Spring)
+            {
+                bool earlyThaw = State.Day <= 27;
+                coldThreshold = earlyThaw ? 15 : 10;
+                coldDmg = earlyThaw ? 3 : 2;
+                freezeDmg = earlyThaw ? 6 : 4;
+            }
+            else if (State.Season == Season.Summer)
+            {
+                coldThreshold = 0;
+                coldDmg = 0;
+                freezeDmg = 0;
+            }
+            else
+            {
+                // Autumn: crisp early nights, turning biting after the first frost (Day 86+)
+                bool lateFrost = State.Day >= 86;
+                coldThreshold = lateFrost ? 28 : 20;
+                coldDmg = lateFrost ? 5 : 4;
+                freezeDmg = lateFrost ? 12 : 8;
+            }
+
             if (State.Warmth <= 0)
             {
-                if (_todayCtx != null) _todayCtx.Froze = true;
-                DamageAll(freezeDmg);
-                ShiftAllMorale(State.Season == Season.Winter ? -8 : -4);
-                AddLog(State.Season == Season.Winter ? "The camp freezes." : "Damp spring chill soaks the bunkhouse.");
+                if (freezeDmg > 0)
+                {
+                    if (_todayCtx != null) _todayCtx.Froze = true;
+                    DamageAll(freezeDmg);
+                    ShiftAllMorale(State.Season == Season.Winter ? -8 : (State.Season == Season.Autumn ? -5 : -3));
+                    AddLog(State.Season == Season.Winter
+                        ? "The camp freezes."
+                        : (State.Season == Season.Autumn
+                            ? "Hard autumn frost settles into the bunkhouse."
+                            : "Damp spring chill soaks the bunkhouse."));
+                }
+                else
+                {
+                    ShiftAllMorale(-2);
+                    AddLog("The evening watch fire burns down to ash.");
+                }
             }
-            else if (State.Warmth < coldThreshold)
+            else if (coldThreshold > 0 && State.Warmth < coldThreshold)
             {
                 if (_todayCtx != null) _todayCtx.ColdNight = true;
                 DamageAll(coldDmg);
                 ShiftAllMorale(State.Season == Season.Winter ? -4 : -2);
-                AddLog(State.Season == Season.Winter ? "The cold bites through the walls." : "A chilly spring night creeps under the eaves.");
+                AddLog(State.Season == Season.Winter
+                    ? "The cold bites through the walls."
+                    : (State.Season == Season.Autumn
+                        ? "A sharp autumn draft creeps under the eaves."
+                        : "A chilly spring night creeps under the eaves."));
             }
             else if (unfed == 0 && rations == RationLevel.Full && State.Warmth >= 55)
             {
@@ -1485,8 +1529,18 @@ namespace HardWinterCamp.Simulation
                 else
                 {
                     int cabinColdCut = (State.HasBuilding(BuildingId.InsulatedCabin) ? 5 : 0) + (State.HasTool(CraftItemId.WarmClothing) ? 6 : 0);
-                    if (State.Warmth <= 0) s.Cold = Clamp(s.Cold + Math.Max(4, (s.IsChild ? 28 : 20) - cabinColdCut), 0, 100);
-                    else if (State.Warmth < coldThreshold) s.Cold = Clamp(s.Cold + Math.Max(2, (s.IsChild ? 16 : 11) - cabinColdCut), 0, 100);
+                    int baseFreezeCold = State.Season == Season.Winter
+                        ? (s.IsChild ? 28 : 20)
+                        : (State.Season == Season.Autumn
+                            ? (State.Day >= 86 ? (s.IsChild ? 24 : 18) : (s.IsChild ? 18 : 13))
+                            : (s.IsChild ? 14 : 10));
+                    int baseChillCold = State.Season == Season.Winter
+                        ? (s.IsChild ? 16 : 11)
+                        : (State.Season == Season.Autumn
+                            ? (State.Day >= 86 ? (s.IsChild ? 14 : 10) : (s.IsChild ? 10 : 7))
+                            : (s.IsChild ? 9 : 6));
+                    if (State.Warmth <= 0) s.Cold = Clamp(s.Cold + Math.Max(3, baseFreezeCold - cabinColdCut), 0, 100);
+                    else if (State.Warmth < coldThreshold) s.Cold = Clamp(s.Cold + Math.Max(2, baseChillCold - cabinColdCut), 0, 100);
                     else if (State.Warmth >= 55) s.Cold = Clamp(s.Cold - 28, 0, 100);
                     else s.Cold = Clamp(s.Cold - 20, 0, 100);
                 }

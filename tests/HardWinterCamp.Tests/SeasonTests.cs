@@ -276,5 +276,48 @@ namespace HardWinterCamp.Tests
             sim.State.TodayStorm = true;
             Assert.False(SeasonCalendar.IsWildfireSmokeDay(sim.State));
         }
+
+        [Fact]
+        public void Summer_zero_warmth_does_not_deal_winter_freeze_damage()
+        {
+            GameSim sim = GameSim.NewRun(7, 1);
+            sim.JumpToDayForPlaytest(50);
+            sim.State.Wood = 0;
+            sim.State.Warmth = 0;
+            sim.State.Food = 20;
+            int hpBefore = sim.State.Survivors[0].Health;
+            sim.Assign(1, Job.Rest);
+            sim.Assign(2, Job.Rest);
+            sim.Assign(3, Job.Rest);
+            sim.EndDay();
+            Assert.True(sim.State.Survivors[0].Health >= hpBefore, "Summer night at Warmth 0 should not freeze survivors.");
+        }
+
+        [Fact]
+        public void Spring_damp_chill_is_gentler_than_deep_winter_freeze()
+        {
+            GameSim winterSim = GameSim.NewRun(11, 1);
+            winterSim.State.Wood = 0;
+            winterSim.State.Warmth = 0;
+            winterSim.State.Food = 20;
+            winterSim.Assign(1, Job.Food);
+            winterSim.Assign(2, Job.Food);
+            winterSim.Assign(3, Job.Rest);
+            winterSim.EndDay();
+            int winterLoss = 100 - winterSim.State.Survivors[0].Health;
+
+            GameSim springSim = GameSim.NewRun(11, 1);
+            springSim.JumpToDayForPlaytest(32);
+            springSim.State.Wood = 0;
+            springSim.State.Warmth = 0;
+            springSim.State.Food = 20;
+            springSim.Assign(1, Job.Food);
+            springSim.Assign(2, Job.Food);
+            springSim.Assign(3, Job.Rest);
+            springSim.EndDay();
+            int springLoss = 100 - springSim.State.Survivors[0].Health;
+
+            Assert.True(springLoss < winterLoss, "Spring damp chill (" + springLoss + ") should be gentler than deep winter freeze (" + winterLoss + ").");
+        }
     }
 }
