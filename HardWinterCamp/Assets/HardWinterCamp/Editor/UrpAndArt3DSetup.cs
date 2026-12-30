@@ -1,6 +1,7 @@
 using System.IO;
 using HardWinterCamp.Presentation;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -29,11 +30,14 @@ namespace HardWinterCamp.Editor
 
             ConfigureUrpPipeline();
             VolumeProfile profile = CreateOrUpdateVolumeProfile();
+            ConfigureCharactersAndAnimations();
             Camp3DAssets manifest = CreateOrUpdateMaterialsAndManifest(profile);
+            WireCharactersAnimationsAndProps(manifest);
 
             EditorUtility.SetDirty(manifest);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            VerifyCharactersAndAnimations(manifest);
             Debug.Log("Hard Winter Camp URP + 3D Art setup complete.");
         }
 
@@ -368,6 +372,309 @@ namespace HardWinterCamp.Editor
             }
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        static void ConfigureCharactersAndAnimations()
+        {
+            string charRoot = ArtRoot + "/Characters";
+            string animRoot = ArtRoot + "/Animations";
+            string charMatDir = charRoot + "/Materials";
+            string charTexDir = charRoot + "/Textures";
+            Directory.CreateDirectory(charMatDir);
+            Directory.CreateDirectory(charTexDir);
+
+            string[] names = { "David", "Clara", "Milo", "Elias", "Nora" };
+            foreach (string cname in names)
+            {
+                string fbxPath = charRoot + "/" + cname + ".fbx";
+                var imp = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+                if (imp == null) continue;
+
+                // Extract embedded 1K PNG textures cleanly
+                imp.ExtractTextures(charTexDir);
+
+                imp.animationType = ModelImporterAnimationType.Human;
+                imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                imp.importAnimation = false;
+                imp.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+                imp.materialLocation = ModelImporterMaterialLocation.InPrefab;
+                imp.materialName = ModelImporterMaterialName.BasedOnMaterialName;
+                imp.SaveAndReimport();
+
+                // Extract embedded materials to Art3D/Characters/Materials so we can tune URP Lit smoothness & alpha-clip
+                Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
+                foreach (Object sub in subAssets)
+                {
+                    if (sub is Material subMat && AssetDatabase.IsSubAsset(subMat))
+                    {
+                        string extMatPath = charMatDir + "/" + subMat.name + ".mat";
+                        if (AssetDatabase.LoadAssetAtPath<Material>(extMatPath) == null)
+                        {
+                            AssetDatabase.ExtractAsset(subMat, extMatPath);
+                        }
+                        var extMat = AssetDatabase.LoadAssetAtPath<Material>(extMatPath);
+                        if (extMat != null)
+                        {
+                            imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), subMat.name), extMat);
+                        }
+                    }
+                }
+                imp.SaveAndReimport();
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            // Upgrade extracted character materials to URP Lit with matte roughness & alpha-clip on hair/eyebrows
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit != null)
+            {
+                string[] matGuids = AssetDatabase.FindAssets("t:Material", new[] { charRoot });
+                foreach (string guid in matGuids)
+                {
+                    string mpath = AssetDatabase.GUIDToAssetPath(guid);
+                    var mat = AssetDatabase.LoadAssetAtPath<Material>(mpath);
+                    if (mat == null) continue;
+
+                    Texture baseTex = mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap") : null;
+                    if (baseTex == null && mat.HasProperty("_MainTex")) baseTex = mat.GetTexture("_MainTex");
+                    Color baseCol = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor")
+                        : (mat.HasProperty("_Color") ? mat.GetColor("_Color") : Color.white);
+
+                    mat.shader = lit;
+                    mat.SetColor("_BaseColor", baseCol);
+                    if (baseTex != null) mat.SetTexture("_BaseMap", baseTex);
+                    mat.SetFloat("_Metallic", 0f);
+
+                    string lower = mat.name.ToLowerInvariant();
+                    if (lower.Contains("hair") || lower.Contains("eyebrow"))
+                    {
+                        mat.SetFloat("_AlphaClip", 1f);
+                        mat.SetFloat("_Cutoff", 0.42f);
+                        mat.EnableKeyword("_ALPHATEST_ON");
+                        mat.SetFloat("_Cull", 0f); // Double-sided hair cards
+                        mat.SetFloat("_Smoothness", 0.18f);
+                    }
+                    else if (lower.Contains("skin") || lower.Contains("eye"))
+                    {
+                        mat.SetFloat("_Smoothness", lower.Contains("eye") ? 0.65f : 0.24f);
+                    }
+                    else
+                    {
+                        // Winter wool coats, scarves, beards, hats, boots -> grounded matte
+                        mat.SetFloat("_Smoothness", lower.Contains("boot") ? 0.28f : 0.12f);
+                    }
+                    EditorUtility.SetDirty(mat);
+                }
+            }
+
+            // Load David's Humanoid Avatar as shared source avatar for all 9 animation FBXs
+            string[] animNames = { "Anim_Idle", "Anim_Walk", "Anim_Run", "Anim_Chop", "Anim_Forage", "Anim_TendFire", "Anim_Scout", "Anim_Rest", "Anim_SickRest" };
+            foreach (string aname in animNames)
+            {
+                string apath = animRoot + "/" + aname + ".fbx";
+                var aimp = AssetImporter.GetAtPath(apath) as ModelImporter;
+                if (aimp == null) continue;
+
+                aimp.animationType = ModelImporterAnimationType.Human;
+                aimp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                aimp.importAnimation = true;
+
+                var clips = aimp.defaultClipAnimations;
+                if (clips != null && clips.Length > 0)
+                {
+                    for (int i = 0; i < clips.Length; i++)
+                    {
+                        clips[i].name = aname;
+                        clips[i].loopTime = true;
+                        clips[i].loopPose = true;
+                        clips[i].lockRootRotation = true;
+                        clips[i].keepOriginalOrientation = true;
+                        clips[i].lockRootHeightY = true;
+                        clips[i].keepOriginalPositionY = true;
+                        clips[i].lockRootPositionXZ = true;
+                        clips[i].keepOriginalPositionXZ = true;
+                    }
+                    aimp.clipAnimations = clips;
+                }
+                aimp.SaveAndReimport();
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        }
+
+        static AnimatorController BuildSurvivorAnimatorController()
+        {
+            string animRoot = ArtRoot + "/Animations";
+            string ctrlPath = animRoot + "/HWC_SurvivorAnimator.controller";
+            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(ctrlPath) != null)
+            {
+                AssetDatabase.DeleteAsset(ctrlPath);
+            }
+
+            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
+            ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Pose", AnimatorControllerParameterType.Int);
+            var walkRateParam = new AnimatorControllerParameter { name = "WalkRate", type = AnimatorControllerParameterType.Float, defaultFloat = 1.0f };
+            var workRateParam = new AnimatorControllerParameter { name = "WorkRate", type = AnimatorControllerParameterType.Float, defaultFloat = 1.0f };
+            ctrl.AddParameter(walkRateParam);
+            ctrl.AddParameter(workRateParam);
+
+            var sm = ctrl.layers[0].stateMachine;
+
+            // Locomotion 1D BlendTree driven by Speed (0 = Idle, 1 = Walk, 2 = Run)
+            var locTree = new BlendTree
+            {
+                name = "LocomotionBlend",
+                blendType = BlendTreeType.Simple1D,
+                blendParameter = "Speed",
+                useAutomaticThresholds = false
+            };
+            AssetDatabase.AddObjectToAsset(locTree, ctrl);
+            locTree.AddChild(LoadAnimationClip(animRoot + "/Anim_Idle.fbx"), 0.0f);
+            locTree.AddChild(LoadAnimationClip(animRoot + "/Anim_Walk.fbx"), 1.0f);
+            locTree.AddChild(LoadAnimationClip(animRoot + "/Anim_Run.fbx"), 2.0f);
+
+            var locState = sm.AddState("Locomotion", new Vector3(320f, 0f, 0f));
+            locState.motion = locTree;
+            locState.speedParameterActive = true;
+            locState.speedParameter = "WalkRate";
+            sm.defaultState = locState;
+
+            var locTr = sm.AddAnyStateTransition(locState);
+            locTr.hasExitTime = false;
+            locTr.duration = 0.18f;
+            locTr.canTransitionToSelf = false;
+            locTr.AddCondition(AnimatorConditionMode.Less, 3, "Pose");
+
+            var workDefs = new (int poseId, string stateName, string fbxName, string speedParam)[]
+            {
+                (3, "Chop",     "Anim_Chop",     "WorkRate"),
+                (4, "Forage",   "Anim_Forage",   "WorkRate"),
+                (5, "TendFire", "Anim_TendFire", null),
+                (6, "Scout",    "Anim_Scout",    null),
+                (7, "Rest",     "Anim_Rest",     null),
+                (8, "SickRest", "Anim_SickRest", null),
+            };
+
+            for (int i = 0; i < workDefs.Length; i++)
+            {
+                var def = workDefs[i];
+                var st = sm.AddState(def.stateName, new Vector3(320f, (i + 1) * 64f, 0f));
+                st.motion = LoadAnimationClip(animRoot + "/" + def.fbxName + ".fbx");
+                if (!string.IsNullOrEmpty(def.speedParam))
+                {
+                    st.speedParameterActive = true;
+                    st.speedParameter = def.speedParam;
+                }
+
+                var tr = sm.AddAnyStateTransition(st);
+                tr.hasExitTime = false;
+                tr.duration = 0.18f;
+                tr.canTransitionToSelf = false;
+                tr.AddCondition(AnimatorConditionMode.Equals, def.poseId, "Pose");
+            }
+
+            EditorUtility.SetDirty(ctrl);
+            AssetDatabase.SaveAssets();
+            return ctrl;
+        }
+
+        static AnimationClip LoadAnimationClip(string fbxPath)
+        {
+            Object[] all = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
+            if (all == null) return null;
+            foreach (Object o in all)
+            {
+                if (o is AnimationClip clip && !clip.name.StartsWith("__preview__"))
+                {
+                    return clip;
+                }
+            }
+            return null;
+        }
+
+        static void WireCharactersAnimationsAndProps(Camp3DAssets manifest)
+        {
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+            string charRoot = ArtRoot + "/Characters";
+            string propRoot = ArtRoot + "/Props";
+
+            manifest.SurvivorAnimatorController = BuildSurvivorAnimatorController();
+            manifest.DavidPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(charRoot + "/David.fbx");
+            manifest.ClaraPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(charRoot + "/Clara.fbx");
+            manifest.MiloPrefab  = AssetDatabase.LoadAssetAtPath<GameObject>(charRoot + "/Milo.fbx");
+            manifest.EliasPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(charRoot + "/Elias.fbx");
+            manifest.NoraPrefab  = AssetDatabase.LoadAssetAtPath<GameObject>(charRoot + "/Nora.fbx");
+
+            // Spruce boughs alpha-cutout URP Lit material
+            var boughMat = MakeLitMat("SpruceBoughs", lit,
+                propRoot + "/spruce_bough_albedo.png", null,
+                Color.white, 0.10f, 0f, Vector2.one, 1.0f);
+            boughMat.SetFloat("_AlphaClip", 1f);
+            boughMat.SetFloat("_Cutoff", 0.40f);
+            boughMat.EnableKeyword("_ALPHATEST_ON");
+            boughMat.SetFloat("_Cull", 0f); // Double-sided fronds
+            EditorUtility.SetDirty(boughMat);
+            manifest.SpruceBoughs = boughMat;
+
+            // Snow-dusted cool grey granite boulder material
+            manifest.GraniteRock = MakeLitMat("GraniteRock", lit,
+                propRoot + "/granite_snow_diff_1k.png",
+                ArtRoot + "/Textures/cliff_side/cliff_side_nor_gl_1k.jpg",
+                new Color(0.86f, 0.90f, 0.95f), 0.16f, 0f, Vector2.one, 1.0f);
+
+            manifest.SpruceTreeAPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(propRoot + "/SpruceTree_A.fbx");
+            manifest.SpruceTreeBPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(propRoot + "/SpruceTree_B.fbx");
+            manifest.MedicalTentPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(propRoot + "/MedicalTent.fbx");
+            manifest.WinterRockPrefab  = AssetDatabase.LoadAssetAtPath<GameObject>(propRoot + "/WinterRock.fbx");
+
+            // Ensure MedicalTent interior & cross materials use URP Lit
+            string[] propMatGuids = AssetDatabase.FindAssets("t:Material", new[] { propRoot });
+            foreach (string guid in propMatGuids)
+            {
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+                if (mat != null && lit != null && mat.shader != lit)
+                {
+                    Color col = mat.HasProperty("_Color") ? mat.GetColor("_Color") : Color.white;
+                    mat.shader = lit;
+                    mat.SetColor("_BaseColor", col);
+                    mat.SetFloat("_Smoothness", 0.12f);
+                    EditorUtility.SetDirty(mat);
+                }
+            }
+        }
+
+        static void VerifyCharactersAndAnimations(Camp3DAssets manifest)
+        {
+            string charRoot = ArtRoot + "/Characters";
+            string animRoot = ArtRoot + "/Animations";
+            string[] names = { "David", "Clara", "Milo", "Elias", "Nora" };
+            int validAvatars = 0;
+            foreach (string cname in names)
+            {
+                string path = charRoot + "/" + cname + ".fbx";
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Avatar avatar = null;
+                foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(path))
+                {
+                    if (o is Avatar av) { avatar = av; break; }
+                }
+                bool ok = prefab != null && avatar != null && avatar.isValid && avatar.isHuman;
+                if (ok) validAvatars++;
+                Debug.Log($"[HWC-VERIFY] Character {cname}: prefab={prefab != null}, avatarValid={avatar != null && avatar.isValid}, isHuman={avatar != null && avatar.isHuman}");
+            }
+
+            string[] animNames = { "Anim_Idle", "Anim_Walk", "Anim_Run", "Anim_Chop", "Anim_Forage", "Anim_TendFire", "Anim_Scout", "Anim_Rest", "Anim_SickRest" };
+            int validClips = 0;
+            foreach (string aname in animNames)
+            {
+                var clip = LoadAnimationClip(animRoot + "/" + aname + ".fbx");
+                bool ok = clip != null && clip.isHumanMotion && clip.length > 0.05f && clip.isLooping;
+                if (ok) validClips++;
+                Debug.Log($"[HWC-VERIFY] Clip {aname}: ok={ok}, human={clip != null && clip.isHumanMotion}, len={(clip != null ? clip.length : 0f):F2}s, loop={clip != null && clip.isLooping}");
+            }
+            Debug.Log($"[HWC-VERIFY] Summary: {validAvatars}/5 valid Humanoid avatars, {validClips}/9 valid looping Humanoid clips, controller={manifest.SurvivorAnimatorController != null}");
         }
     }
 }

@@ -50,6 +50,7 @@ namespace HardWinterCamp.Presentation
         MapPose _pose;
         float _pelvisBaseY;
         float _headHeight;
+        bool _useModelRig;
 
         public Vector3 HeadWorldPosition
         {
@@ -77,125 +78,15 @@ namespace HardWinterCamp.Presentation
             float widthScale = person.Character == CharacterKind.David || person.Character == CharacterKind.Elias ? 1.08f : (person.IsChild ? 0.88f : 0.96f);
             _headHeight = 1.74f * heightScale;
 
-            // Tinted PBR fabric material for this character's coat
-            var coatMat = new Material(assets.FabricBase);
-            coatMat.SetColor("_BaseColor", ResolveCoatColor(person.Character, coatColor));
-
-            var pantsMat = new Material(assets.FabricBase);
-            pantsMat.SetColor("_BaseColor", new Color(0.18f, 0.20f, 0.24f));
-
-            var hatMat = new Material(assets.FabricBase);
-            hatMat.SetColor("_BaseColor", ResolveHatColor(person.Character));
-
-            var scarfMat = new Material(assets.FabricBase);
-            scarfMat.SetColor("_BaseColor", ResolveScarfColor(person.Character));
-
-            // Build hierarchical articulated rig
-            _pelvisBaseY = 0.92f * heightScale;
-            _pelvis = MakeJoint("Pelvis", transform, new Vector3(0f, _pelvisBaseY, 0f));
-
-            // Spine & winter parka torso
-            _spine = MakeJoint("Spine", _pelvis, new Vector3(0f, 0.06f * heightScale, 0f));
-            MakePart(PrimitiveType.Capsule, "TorsoCoat", _spine,
-                new Vector3(0f, 0.24f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.40f * widthScale * heightScale, 0.30f * heightScale, 0.27f * heightScale), coatMat);
-            // Parka lower hem / skirt
-            MakePart(PrimitiveType.Cylinder, "CoatHem", _spine,
-                new Vector3(0f, 0.02f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.41f * widthScale * heightScale, 0.14f * heightScale, 0.28f * heightScale), coatMat);
-            // Scarf / fur collar
-            MakePart(PrimitiveType.Cylinder, "Scarf", _spine,
-                new Vector3(0f, 0.48f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.26f * heightScale, 0.07f * heightScale, 0.26f * heightScale), scarfMat);
-
-            // Backpack for Elias / scouts
-            if (person.Character == CharacterKind.Elias || person.Character == CharacterKind.David)
+            GameObject modelPrefab = assets.ResolveCharacterPrefab(person.Character);
+            if (modelPrefab != null && assets.SurvivorAnimatorController != null)
             {
-                MakePart(PrimitiveType.Cube, "Pack", _spine,
-                    new Vector3(0f, 0.26f * heightScale, -0.18f * heightScale), Vector3.zero,
-                    new Vector3(0.28f * heightScale, 0.36f * heightScale, 0.15f * heightScale), assets.DarkLeather);
+                BuildHumanoidModelRig(modelPrefab, assets, heightScale);
             }
-
-            // Head + winter hat
-            _head = MakeJoint("Head", _spine, new Vector3(0f, 0.56f * heightScale, 0f));
-            MakePart(PrimitiveType.Sphere, "HeadMesh", _head,
-                new Vector3(0f, 0.11f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.23f * heightScale, 0.26f * heightScale, 0.24f * heightScale), assets.SkinBase);
-            // Knit beanie / winter cap
-            MakePart(PrimitiveType.Sphere, "WinterHat", _head,
-                new Vector3(0f, 0.18f * heightScale, -0.01f * heightScale), Vector3.zero,
-                new Vector3(0.25f * heightScale, 0.18f * heightScale, 0.26f * heightScale), hatMat);
-            MakePart(PrimitiveType.Cylinder, "HatRim", _head,
-                new Vector3(0f, 0.15f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.26f * heightScale, 0.035f * heightScale, 0.26f * heightScale), hatMat);
-
-            // Arms (UpperArm -> ForeArm -> Mitten)
-            float shoulderX = 0.24f * widthScale * heightScale;
-            float shoulderY = 0.44f * heightScale;
-            _leftArm = MakeJoint("LeftArm", _spine, new Vector3(-shoulderX, shoulderY, 0f));
-            MakePart(PrimitiveType.Capsule, "LUpperArm", _leftArm,
-                new Vector3(0f, -0.15f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.12f * heightScale, 0.16f * heightScale, 0.12f * heightScale), coatMat);
-            _leftForeArm = MakeJoint("LeftForeArm", _leftArm, new Vector3(0f, -0.30f * heightScale, 0f));
-            MakePart(PrimitiveType.Capsule, "LForeArm", _leftForeArm,
-                new Vector3(0f, -0.13f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.105f * heightScale, 0.14f * heightScale, 0.105f * heightScale), coatMat);
-            MakePart(PrimitiveType.Sphere, "LMitten", _leftForeArm,
-                new Vector3(0f, -0.27f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.09f * heightScale, 0.10f * heightScale, 0.11f * heightScale), assets.DarkLeather);
-
-            _rightArm = MakeJoint("RightArm", _spine, new Vector3(shoulderX, shoulderY, 0f));
-            MakePart(PrimitiveType.Capsule, "RUpperArm", _rightArm,
-                new Vector3(0f, -0.15f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.12f * heightScale, 0.16f * heightScale, 0.12f * heightScale), coatMat);
-            _rightForeArm = MakeJoint("RightForeArm", _rightArm, new Vector3(0f, -0.30f * heightScale, 0f));
-            MakePart(PrimitiveType.Capsule, "RForeArm", _rightForeArm,
-                new Vector3(0f, -0.13f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.105f * heightScale, 0.14f * heightScale, 0.105f * heightScale), coatMat);
-            MakePart(PrimitiveType.Sphere, "RMitten", _rightForeArm,
-                new Vector3(0f, -0.27f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.09f * heightScale, 0.10f * heightScale, 0.11f * heightScale), assets.DarkLeather);
-
-            // Job props (axe in right hand, basket in left hand)
-            _axeProp = new GameObject("AxeProp");
-            _axeProp.transform.SetParent(_rightForeArm, false);
-            _axeProp.transform.localPosition = new Vector3(0f, -0.28f * heightScale, 0.12f * heightScale);
-            _axeProp.transform.localRotation = Quaternion.Euler(75f, 0f, 0f);
-            MakePart(PrimitiveType.Cube, "Handle", _axeProp.transform, new Vector3(0f, 0.25f, 0f), Vector3.zero, new Vector3(0.045f, 0.68f, 0.045f), assets.CabinPlanks);
-            MakePart(PrimitiveType.Cube, "Blade", _axeProp.transform, new Vector3(0f, 0.54f, 0.07f), Vector3.zero, new Vector3(0.04f, 0.14f, 0.20f), assets.MetalTool);
-            _axeProp.SetActive(false);
-
-            _basketProp = new GameObject("BasketProp");
-            _basketProp.transform.SetParent(_leftForeArm, false);
-            _basketProp.transform.localPosition = new Vector3(0f, -0.32f * heightScale, 0.08f * heightScale);
-            MakePart(PrimitiveType.Cylinder, "BasketBody", _basketProp.transform, Vector3.zero, Vector3.zero, new Vector3(0.28f, 0.16f, 0.24f), assets.CabinPlanks);
-            _basketProp.SetActive(false);
-
-            // Legs (Thigh -> Shin -> Winter Boot)
-            float hipX = 0.11f * widthScale * heightScale;
-            _leftThigh = MakeJoint("LeftThigh", _pelvis, new Vector3(-hipX, -0.02f * heightScale, 0f));
-            MakePart(PrimitiveType.Capsule, "LThigh", _leftThigh,
-                new Vector3(0f, -0.22f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.145f * heightScale, 0.22f * heightScale, 0.145f * heightScale), pantsMat);
-            _leftShin = MakeJoint("LeftShin", _leftThigh, new Vector3(0f, -0.44f * heightScale, 0f));
-            MakePart(PrimitiveType.Capsule, "LShin", _leftShin,
-                new Vector3(0f, -0.20f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.12f * heightScale, 0.20f * heightScale, 0.12f * heightScale), pantsMat);
-            MakePart(PrimitiveType.Cube, "LBoot", _leftShin,
-                new Vector3(0f, -0.41f * heightScale, 0.05f * heightScale), Vector3.zero,
-                new Vector3(0.13f * heightScale, 0.11f * heightScale, 0.24f * heightScale), assets.DarkLeather);
-
-            _rightThigh = MakeJoint("RightThigh", _pelvis, new Vector3(hipX, -0.02f * heightScale, 0f));
-            MakePart(PrimitiveType.Capsule, "RThigh", _rightThigh,
-                new Vector3(0f, -0.22f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.145f * heightScale, 0.22f * heightScale, 0.145f * heightScale), pantsMat);
-            _rightShin = MakeJoint("RightShin", _rightThigh, new Vector3(0f, -0.44f * heightScale, 0f));
-            MakePart(PrimitiveType.Capsule, "RShin", _rightShin,
-                new Vector3(0f, -0.20f * heightScale, 0f), Vector3.zero,
-                new Vector3(0.12f * heightScale, 0.20f * heightScale, 0.12f * heightScale), pantsMat);
-            MakePart(PrimitiveType.Cube, "RBoot", _rightShin,
-                new Vector3(0f, -0.41f * heightScale, 0.05f * heightScale), Vector3.zero,
-                new Vector3(0.13f * heightScale, 0.11f * heightScale, 0.24f * heightScale), assets.DarkLeather);
+            else
+            {
+                BuildPrimitiveFallbackRig(person, assets, coatColor, heightScale, widthScale);
+            }
 
             // Configure NavMeshAgent for natural pathing around buildings & firepit
             _agent = gameObject.AddComponent<NavMeshAgent>();
@@ -322,14 +213,26 @@ namespace HardWinterCamp.Presentation
             CurrentAnimState = Camp3DMovement.MapPoseToAnimState(_pose, speedMps, IsSick, _injured);
             _workTimer += dt;
 
-            // Update optional Mixamo Animator if attached
+            // Drive Humanoid Animator when using real 3D character models
             if (ExternalAnimator != null)
             {
-                ExternalAnimator.SetFloat("Speed", speedMps);
+                float locBlend = Camp3DMovement.ComputeLocomotionBlend(speedMps, _isChild);
+                float walkRate = Camp3DMovement.ComputeAnimatorWalkRate(speedMps, _isChild, _injured, _cold);
+                float workRate = Camp3DMovement.ComputeWorkSpeedMultiplier(_injured, _cold);
+                ExternalAnimator.SetFloat("Speed", locBlend);
                 ExternalAnimator.SetInteger("Pose", (int)CurrentAnimState);
+                ExternalAnimator.SetFloat("WalkRate", walkRate);
+                ExternalAnimator.SetFloat("WorkRate", workRate);
             }
 
-            ApplyRigPose(Time.time + _idleSeed);
+            if (_useModelRig)
+            {
+                UpdateModelProps();
+            }
+            else
+            {
+                ApplyRigPose(Time.time + _idleSeed);
+            }
         }
 
         void ApplyRigPose(float t)
@@ -435,6 +338,121 @@ namespace HardWinterCamp.Presentation
             _rightArm.localRotation = Quaternion.Euler(rArmX, 0f, -5f);
             _leftForeArm.localRotation = Quaternion.Euler(lForeX, 0f, 0f);
             _rightForeArm.localRotation = Quaternion.Euler(rForeX, 0f, 0f);
+        }
+
+        void BuildHumanoidModelRig(GameObject modelPrefab, Camp3DAssets assets, float heightScale)
+        {
+            _useModelRig = true;
+            var model = Instantiate(modelPrefab, transform);
+            model.name = "ModelRoot";
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            model.transform.localScale = Vector3.one;
+
+            // Ensure all skinned meshes cast/receive shadows cleanly
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                r.receiveShadows = true;
+            }
+
+            var anim = model.GetComponent<Animator>();
+            if (anim == null) anim = model.AddComponent<Animator>();
+            anim.runtimeAnimatorController = assets.SurvivorAnimatorController;
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            ExternalAnimator = anim;
+
+            // Measure actual head height from Humanoid avatar so name tags sit accurately
+            Transform headBone = anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (headBone != null)
+            {
+                float measured = headBone.position.y - transform.position.y + 0.22f;
+                if (measured > 0.8f && measured < 2.4f) _headHeight = measured;
+            }
+
+            // Attach job props directly to humanoid hand bones (fall back to root if unmapped)
+            Transform rightHand = anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+            Transform leftHand = anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.LeftHand) : null;
+
+            _axeProp = new GameObject("AxeProp");
+            _axeProp.transform.SetParent(rightHand != null ? rightHand : model.transform, false);
+            _axeProp.transform.localPosition = rightHand != null ? new Vector3(0.02f, 0.06f, 0.04f) : new Vector3(0.3f, 1.0f, 0.2f);
+            _axeProp.transform.localRotation = Quaternion.Euler(0f, 0f, 82f);
+            MakePart(PrimitiveType.Cube, "Handle", _axeProp.transform, new Vector3(0f, 0.30f, 0f), Vector3.zero, new Vector3(0.038f, 0.72f, 0.038f), assets.CabinPlanks);
+            MakePart(PrimitiveType.Cube, "Blade", _axeProp.transform, new Vector3(0f, 0.60f, 0.07f), Vector3.zero, new Vector3(0.035f, 0.14f, 0.21f), assets.MetalTool);
+            _axeProp.SetActive(false);
+
+            _basketProp = new GameObject("BasketProp");
+            _basketProp.transform.SetParent(leftHand != null ? leftHand : model.transform, false);
+            _basketProp.transform.localPosition = leftHand != null ? new Vector3(0f, 0.12f, 0.04f) : new Vector3(-0.3f, 0.9f, 0.2f);
+            MakePart(PrimitiveType.Cylinder, "BasketBody", _basketProp.transform, Vector3.zero, Vector3.zero, new Vector3(0.24f, 0.14f, 0.22f), assets.CabinPlanks);
+            _basketProp.SetActive(false);
+        }
+
+        void UpdateModelProps()
+        {
+            bool showAxe = CurrentAnimState == CampAnimState.Chop;
+            bool showBasket = CurrentAnimState == CampAnimState.Forage;
+            if (_axeProp != null && _axeProp.activeSelf != showAxe) _axeProp.SetActive(showAxe);
+            if (_basketProp != null && _basketProp.activeSelf != showBasket) _basketProp.SetActive(showBasket);
+        }
+
+        void BuildPrimitiveFallbackRig(MapPerson person, Camp3DAssets assets, Color coatColor, float heightScale, float widthScale)
+        {
+            _useModelRig = false;
+            var coatMat = new Material(assets.FabricBase);
+            coatMat.SetColor("_BaseColor", ResolveCoatColor(person.Character, coatColor));
+            var pantsMat = new Material(assets.FabricBase);
+            pantsMat.SetColor("_BaseColor", new Color(0.18f, 0.20f, 0.24f));
+            var hatMat = new Material(assets.FabricBase);
+            hatMat.SetColor("_BaseColor", ResolveHatColor(person.Character));
+            var scarfMat = new Material(assets.FabricBase);
+            scarfMat.SetColor("_BaseColor", ResolveScarfColor(person.Character));
+
+            _pelvisBaseY = 0.92f * heightScale;
+            _pelvis = MakeJoint("Pelvis", transform, new Vector3(0f, _pelvisBaseY, 0f));
+            _spine = MakeJoint("Spine", _pelvis, new Vector3(0f, 0.06f * heightScale, 0f));
+            MakePart(PrimitiveType.Capsule, "TorsoCoat", _spine, new Vector3(0f, 0.24f * heightScale, 0f), Vector3.zero, new Vector3(0.40f * widthScale * heightScale, 0.30f * heightScale, 0.27f * heightScale), coatMat);
+            MakePart(PrimitiveType.Cylinder, "Scarf", _spine, new Vector3(0f, 0.48f * heightScale, 0f), Vector3.zero, new Vector3(0.26f * heightScale, 0.07f * heightScale, 0.26f * heightScale), scarfMat);
+            _head = MakeJoint("Head", _spine, new Vector3(0f, 0.56f * heightScale, 0f));
+            MakePart(PrimitiveType.Sphere, "HeadMesh", _head, new Vector3(0f, 0.11f * heightScale, 0f), Vector3.zero, new Vector3(0.23f * heightScale, 0.26f * heightScale, 0.24f * heightScale), assets.SkinBase);
+            MakePart(PrimitiveType.Sphere, "WinterHat", _head, new Vector3(0f, 0.18f * heightScale, -0.01f * heightScale), Vector3.zero, new Vector3(0.25f * heightScale, 0.18f * heightScale, 0.26f * heightScale), hatMat);
+
+            float shoulderX = 0.24f * widthScale * heightScale;
+            float shoulderY = 0.44f * heightScale;
+            _leftArm = MakeJoint("LeftArm", _spine, new Vector3(-shoulderX, shoulderY, 0f));
+            MakePart(PrimitiveType.Capsule, "LUpperArm", _leftArm, new Vector3(0f, -0.15f * heightScale, 0f), Vector3.zero, new Vector3(0.12f * heightScale, 0.16f * heightScale, 0.12f * heightScale), coatMat);
+            _leftForeArm = MakeJoint("LeftForeArm", _leftArm, new Vector3(0f, -0.30f * heightScale, 0f));
+            MakePart(PrimitiveType.Capsule, "LForeArm", _leftForeArm, new Vector3(0f, -0.13f * heightScale, 0f), Vector3.zero, new Vector3(0.105f * heightScale, 0.14f * heightScale, 0.105f * heightScale), coatMat);
+            _rightArm = MakeJoint("RightArm", _spine, new Vector3(shoulderX, shoulderY, 0f));
+            MakePart(PrimitiveType.Capsule, "RUpperArm", _rightArm, new Vector3(0f, -0.15f * heightScale, 0f), Vector3.zero, new Vector3(0.12f * heightScale, 0.16f * heightScale, 0.12f * heightScale), coatMat);
+            _rightForeArm = MakeJoint("RightForeArm", _rightArm, new Vector3(0f, -0.30f * heightScale, 0f));
+            MakePart(PrimitiveType.Capsule, "RForeArm", _rightForeArm, new Vector3(0f, -0.13f * heightScale, 0f), Vector3.zero, new Vector3(0.105f * heightScale, 0.14f * heightScale, 0.105f * heightScale), coatMat);
+
+            _axeProp = new GameObject("AxeProp");
+            _axeProp.transform.SetParent(_rightForeArm, false);
+            _axeProp.transform.localPosition = new Vector3(0f, -0.28f * heightScale, 0.12f * heightScale);
+            _axeProp.transform.localRotation = Quaternion.Euler(75f, 0f, 0f);
+            MakePart(PrimitiveType.Cube, "Handle", _axeProp.transform, new Vector3(0f, 0.25f, 0f), Vector3.zero, new Vector3(0.045f, 0.68f, 0.045f), assets.CabinPlanks);
+            MakePart(PrimitiveType.Cube, "Blade", _axeProp.transform, new Vector3(0f, 0.54f, 0.07f), Vector3.zero, new Vector3(0.04f, 0.14f, 0.20f), assets.MetalTool);
+            _axeProp.SetActive(false);
+
+            _basketProp = new GameObject("BasketProp");
+            _basketProp.transform.SetParent(_leftForeArm, false);
+            _basketProp.transform.localPosition = new Vector3(0f, -0.32f * heightScale, 0.08f * heightScale);
+            MakePart(PrimitiveType.Cylinder, "BasketBody", _basketProp.transform, Vector3.zero, Vector3.zero, new Vector3(0.28f, 0.16f, 0.24f), assets.CabinPlanks);
+            _basketProp.SetActive(false);
+
+            float hipX = 0.11f * widthScale * heightScale;
+            _leftThigh = MakeJoint("LeftThigh", _pelvis, new Vector3(-hipX, -0.02f * heightScale, 0f));
+            MakePart(PrimitiveType.Capsule, "LThigh", _leftThigh, new Vector3(0f, -0.22f * heightScale, 0f), Vector3.zero, new Vector3(0.145f * heightScale, 0.22f * heightScale, 0.145f * heightScale), pantsMat);
+            _leftShin = MakeJoint("LeftShin", _leftThigh, new Vector3(0f, -0.44f * heightScale, 0f));
+            MakePart(PrimitiveType.Capsule, "LShin", _leftShin, new Vector3(0f, -0.20f * heightScale, 0f), Vector3.zero, new Vector3(0.12f * heightScale, 0.20f * heightScale, 0.12f * heightScale), pantsMat);
+            _rightThigh = MakeJoint("RightThigh", _pelvis, new Vector3(hipX, -0.02f * heightScale, 0f));
+            MakePart(PrimitiveType.Capsule, "RThigh", _rightThigh, new Vector3(0f, -0.22f * heightScale, 0f), Vector3.zero, new Vector3(0.145f * heightScale, 0.22f * heightScale, 0.145f * heightScale), pantsMat);
+            _rightShin = MakeJoint("RightShin", _rightThigh, new Vector3(0f, -0.44f * heightScale, 0f));
+            MakePart(PrimitiveType.Capsule, "RShin", _rightShin, new Vector3(0f, -0.20f * heightScale, 0f), Vector3.zero, new Vector3(0.12f * heightScale, 0.20f * heightScale, 0.12f * heightScale), pantsMat);
         }
 
         void FacePointImmediate(Vector3 target)

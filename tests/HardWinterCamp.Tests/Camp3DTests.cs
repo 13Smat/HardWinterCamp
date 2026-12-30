@@ -120,6 +120,30 @@ namespace HardWinterCamp.Tests
         }
 
         [Fact]
+        public void AnimatorHelpers_MatchStrideSpeedAndConditionSlowdown()
+        {
+            // Standing still returns neutral 1x rate and 0 locomotion blend
+            Assert.Equal(1.0f, Camp3DMovement.ComputeAnimatorWalkRate(0f, false, false, false), 3);
+            Assert.Equal(0f, Camp3DMovement.ComputeLocomotionBlend(0f, false), 3);
+
+            // Adult walking at natural clip speed gives ~1.0x playback and 1.0 blend
+            float adultRate = Camp3DMovement.ComputeAnimatorWalkRate(Camp3DMovement.WalkClipNaturalSpeedMps, false, false, false);
+            Assert.Equal(1.0f, adultRate, 2);
+            Assert.Equal(1.0f, Camp3DMovement.ComputeLocomotionBlend(Camp3DMovement.WalkClipNaturalSpeedMps, false), 2);
+
+            // Child (Milo) at same world speed needs faster stride cadence because legs are shorter
+            float childRate = Camp3DMovement.ComputeAnimatorWalkRate(Camp3DMovement.WalkClipNaturalSpeedMps, true, false, false);
+            Assert.True(childRate > adultRate);
+
+            // Injured and cold visibly slow both walk rate and work animations
+            float injuredRate = Camp3DMovement.ComputeAnimatorWalkRate(1.5f, false, true, false);
+            float healthyRate = Camp3DMovement.ComputeAnimatorWalkRate(1.5f, false, false, false);
+            Assert.True(injuredRate < healthyRate);
+            Assert.True(Camp3DMovement.ComputeWorkSpeedMultiplier(true, false) < Camp3DMovement.ComputeWorkSpeedMultiplier(false, true));
+            Assert.True(Camp3DMovement.ComputeWorkSpeedMultiplier(false, true) < Camp3DMovement.ComputeWorkSpeedMultiplier(false, false));
+        }
+
+        [Fact]
         public void PlaytestCommandParser_Parses3DViewCameraAndNightCommands()
         {
             Assert.True(PlaytestCommandParser.TryParse("view 3d", out var c1, out _));

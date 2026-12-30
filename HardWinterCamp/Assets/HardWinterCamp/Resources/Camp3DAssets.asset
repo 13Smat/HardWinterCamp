@@ -17,8 +17,10 @@ MonoBehaviour:
   DarkTimber: {fileID: 2100000, guid: c0ade884b623d55428999ca212f0c18a, type: 2}
   PineBark: {fileID: 2100000, guid: 42adcda8d675c18429c221f4a3dd3edf, type: 2}
   Stone: {fileID: 2100000, guid: 53c8a03f1073c45448138d0d4cf03665, type: 2}
+  GraniteRock: {fileID: 2100000, guid: ddaed1f2d24e1344d977c02d7d41bba5, type: 2}
   CanvasTent: {fileID: 2100000, guid: f6744780bec041f4c9f4302fb5e13f4d, type: 2}
   PineNeedles: {fileID: 2100000, guid: 2165aa9981704714287fd91e02f9577b, type: 2}
+  SpruceBoughs: {fileID: 2100000, guid: 4c1c3ede605d8d94281046ef788987e1, type: 2}
   SnowRoof: {fileID: 2100000, guid: 20f3abe317827bd4f8cddb238ddefada, type: 2}
   WarmWindow: {fileID: 2100000, guid: 143823cb25441af4c870c577233f9313, type: 2}
   CharcoalEmbers: {fileID: 2100000, guid: 8e3cefa47c358b844abdae723bc61432, type: 2}
@@ -30,3 +32,13 @@ MonoBehaviour:
   ParticleSoft: {fileID: 2100000, guid: 9f807fc5d77702e44bdbcca6685aabb8, type: 2}
   PostProcessProfile: {fileID: 11400000, guid: 5a27bcba8e1c03f44885471bed9350dd, type: 2}
   BoulderPrefab: {fileID: 919132149155446097, guid: 27aec26345d732649aadc2fb4ee88fe6, type: 3}
+  SurvivorAnimatorController: {fileID: 9100000, guid: bd7dc00b1ac54984d8a20e22003adb83, type: 2}
+  DavidPrefab: {fileID: 919132149155446097, guid: 359c96e884aec5b48827059738a7ceac, type: 3}
+  ClaraPrefab: {fileID: 919132149155446097, guid: bd08ee1a59b33e0439ed6ca0e0dc1d11, type: 3}
+  MiloPrefab: {fileID: 919132149155446097, guid: b35449a73eba23b4da77b79501790d1e, type: 3}
+  EliasPrefab: {fileID: 919132149155446097, guid: 345e4dd3066984a45b5c163471d740ed, type: 3}
+  NoraPrefab: {fileID: 919132149155446097, guid: 8f9a5bf1efa31f74da0da5462bf89e88, type: 3}
+  SpruceTreeAPrefab: {fileID: 919132149155446097, guid: 7be7f131878729242918fe015e944c68, type: 3}
+  SpruceTreeBPrefab: {fileID: 919132149155446097, guid: f3df86d650fdd544696a0f238386ae61, type: 3}
+  MedicalTentPrefab: {fileID: 919132149155446097, guid: 0d2e89fe28df08d4c9d9a418ff9c6941, type: 3}
+  WinterRockPrefab: {fileID: 919132149155446097, guid: 13e15883a50b01c4a9ac3f251ea52344, type: 3}

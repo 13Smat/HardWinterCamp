@@ -1,3 +1,4 @@
+using HardWinterCamp.Simulation;
 using Unity.AI.Navigation;
 using UnityEngine;
 using UnityEngine.AI;
@@ -537,14 +538,33 @@ namespace HardWinterCamp.Presentation
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
 
-            var warmCanvas = new Material(assets.CanvasTent);
-            warmCanvas.SetColor("_BaseColor", new Color(0.78f, 0.72f, 0.62f));
-
-            CreatePrimitive(PrimitiveType.Cube, "LeftSlope", go.transform, new Vector3(-0.78f, 1.18f, 0f), Quaternion.Euler(0f, 0f, -34f), new Vector3(0.10f, 2.65f, 3.6f), warmCanvas, false);
-            CreatePrimitive(PrimitiveType.Cube, "RightSlope", go.transform, new Vector3(0.78f, 1.18f, 0f), Quaternion.Euler(0f, 0f, 34f), new Vector3(0.10f, 2.65f, 3.6f), warmCanvas, false);
-            CreatePrimitive(PrimitiveType.Cube, "BackWall", go.transform, new Vector3(0f, 1.05f, 1.76f), Quaternion.identity, new Vector3(2.4f, 2.0f, 0.08f), warmCanvas, false);
-            CreatePrimitive(PrimitiveType.Cylinder, "RidgePole", go.transform, new Vector3(0f, 2.30f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.11f, 1.98f, 0.11f), assets.PineBark, false);
-            CreatePrimitive(PrimitiveType.Cylinder, "FrontPole", go.transform, new Vector3(0f, 1.18f, -1.85f), Quaternion.identity, new Vector3(0.10f, 1.18f, 0.10f), assets.PineBark, false);
+            if (assets.MedicalTentPrefab != null)
+            {
+                var tent = Object.Instantiate(assets.MedicalTentPrefab, go.transform);
+                tent.name = "MedicalTentMesh";
+                tent.transform.localPosition = Vector3.zero;
+                tent.transform.localRotation = Quaternion.identity;
+                tent.transform.localScale = Vector3.one;
+                foreach (var r in tent.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                    r.receiveShadows = true;
+                    string n = r.gameObject.name;
+                    if (n.Contains("Canvas")) r.sharedMaterial = assets.CanvasTent;
+                    else if (n.Contains("Poles")) r.sharedMaterial = assets.DarkTimber;
+                    else if (n.Contains("Ropes")) r.sharedMaterial = assets.DarkLeather;
+                }
+            }
+            else
+            {
+                var warmCanvas = new Material(assets.CanvasTent);
+                warmCanvas.SetColor("_BaseColor", new Color(0.78f, 0.72f, 0.62f));
+                CreatePrimitive(PrimitiveType.Cube, "LeftSlope", go.transform, new Vector3(-0.78f, 1.18f, 0f), Quaternion.Euler(0f, 0f, -34f), new Vector3(0.10f, 2.65f, 3.6f), warmCanvas, false);
+                CreatePrimitive(PrimitiveType.Cube, "RightSlope", go.transform, new Vector3(0.78f, 1.18f, 0f), Quaternion.Euler(0f, 0f, 34f), new Vector3(0.10f, 2.65f, 3.6f), warmCanvas, false);
+                CreatePrimitive(PrimitiveType.Cube, "BackWall", go.transform, new Vector3(0f, 1.05f, 1.76f), Quaternion.identity, new Vector3(2.4f, 2.0f, 0.08f), warmCanvas, false);
+                CreatePrimitive(PrimitiveType.Cylinder, "RidgePole", go.transform, new Vector3(0f, 2.30f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.11f, 1.98f, 0.11f), assets.PineBark, false);
+                CreatePrimitive(PrimitiveType.Cylinder, "FrontPole", go.transform, new Vector3(0f, 1.18f, -1.85f), Quaternion.identity, new Vector3(0.10f, 1.18f, 0.10f), assets.PineBark, false);
+            }
 
             var lantern = CreatePrimitive(PrimitiveType.Sphere, "TentLantern", go.transform, new Vector3(0f, 1.55f, -0.6f), Quaternion.identity, new Vector3(0.26f, 0.34f, 0.26f), assets.WarmWindow, false);
             windows.Add(lantern.GetComponent<Renderer>());
@@ -687,23 +707,31 @@ namespace HardWinterCamp.Presentation
                 BuildSpruceTree(forest.transform, "Spruce_" + i, new Vector3(x, 0f, z), scale, (float)rng.NextDouble() * 360f, assets);
             }
 
-            if (assets.BoulderPrefab != null)
+            GameObject rockPrefab = assets.BoulderPrefab != null ? assets.BoulderPrefab : assets.WinterRockPrefab;
+            if (rockPrefab != null)
             {
+                Material rockMat = assets.GraniteRock != null ? assets.GraniteRock : assets.Stone;
                 var rocks = new GameObject("Boulders");
                 rocks.transform.SetParent(parent, false);
-                for (int i = 0; i < 16; i++)
+                for (int i = 0; i < 12; i++)
                 {
-                    float angle = (i / 16f) * Mathf.PI * 2f + 0.25f;
-                    float radius = 15.5f + (float)rng.NextDouble() * 9.5f;
+                    float angle = (i / 12f) * Mathf.PI * 2f + 0.32f;
+                    float radius = 17.5f + (float)rng.NextDouble() * 8.5f;
                     float x = Mathf.Sin(angle) * radius;
                     float z = Mathf.Cos(angle) * radius;
-                    var b = Object.Instantiate(assets.BoulderPrefab, new Vector3(x, -0.05f, z),
+                    // Keep woodpile, forage edge, and lookout well clear of boulders
+                    if ((x - Camp3DCoords.WoodpileX) * (x - Camp3DCoords.WoodpileX) + (z - Camp3DCoords.WoodpileZ) * (z - Camp3DCoords.WoodpileZ) < 42.25f) continue;
+                    if ((x - Camp3DCoords.ForageEdgeX) * (x - Camp3DCoords.ForageEdgeX) + (z - Camp3DCoords.ForageEdgeZ) * (z - Camp3DCoords.ForageEdgeZ) < 42.25f) continue;
+                    if ((x - Camp3DCoords.LookoutX) * (x - Camp3DCoords.LookoutX) + (z - Camp3DCoords.LookoutZ) * (z - Camp3DCoords.LookoutZ) < 42.25f) continue;
+                    var b = Object.Instantiate(rockPrefab, new Vector3(x, -0.06f, z),
                         Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), rocks.transform);
-                    float s = 0.7f + (float)rng.NextDouble() * 0.9f;
-                    b.transform.localScale = new Vector3(s, s * 0.8f, s);
-                    foreach (var r in b.GetComponentsInChildren<Renderer>())
+                    float s = 0.42f + (float)rng.NextDouble() * 0.36f;
+                    b.transform.localScale = new Vector3(s, s * 0.78f, s);
+                    foreach (var r in b.GetComponentsInChildren<Renderer>(true))
                     {
-                        r.sharedMaterial = assets.Stone;
+                        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                        r.receiveShadows = true;
+                        r.sharedMaterial = rockMat;
                     }
                 }
             }
@@ -711,6 +739,23 @@ namespace HardWinterCamp.Presentation
 
         static void BuildSpruceTree(Transform parent, string name, Vector3 pos, float scale, float baseYaw, Camp3DAssets assets)
         {
+            GameObject prefab = (Mathf.RoundToInt(baseYaw) % 2 == 0) ? assets.SpruceTreeAPrefab : assets.SpruceTreeBPrefab;
+            if (prefab == null) prefab = assets.SpruceTreeAPrefab != null ? assets.SpruceTreeAPrefab : assets.SpruceTreeBPrefab;
+            if (prefab != null && assets.SpruceBoughs != null)
+            {
+                var inst = Object.Instantiate(prefab, pos, Quaternion.Euler(0f, baseYaw, 0f), parent);
+                inst.name = name;
+                inst.transform.localScale = Vector3.one * (scale * 0.85f);
+                foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                    r.receiveShadows = true;
+                    if (r.gameObject.name.Contains("Trunk")) r.sharedMaterial = assets.PineBark;
+                    else if (r.gameObject.name.Contains("Boughs")) r.sharedMaterial = assets.SpruceBoughs;
+                }
+                return;
+            }
+
             var tree = new GameObject(name);
             tree.transform.SetParent(parent, false);
             tree.transform.position = pos;

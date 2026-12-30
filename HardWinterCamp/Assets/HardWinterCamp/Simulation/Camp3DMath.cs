@@ -339,6 +339,49 @@ namespace HardWinterCamp.Simulation
             return 0.06f + idx * 0.075f;
         }
 
+        public const float WalkClipNaturalSpeedMps = 1.42f;
+        public const float RunClipNaturalSpeedMps = 3.63f;
+
+        /// <summary>
+        /// Computes Animator Walk/Run playback speed multiplier so foot stride matches NavMesh velocity
+        /// without foot sliding, accounting for Milo's shorter child stride and injured/cold slowdown.
+        /// </summary>
+        public static float ComputeAnimatorWalkRate(float speedMps, bool isChild, bool injured, bool cold)
+        {
+            if (speedMps <= WalkThresholdMps) return 1.0f;
+            float strideRatio = isChild ? (StrideLengthMeters(true) / StrideLengthMeters(false)) : 1.0f;
+            float clipBase = WalkClipNaturalSpeedMps * strideRatio;
+            float rate = speedMps / Math.Max(0.4f, clipBase);
+            if (injured) rate *= 0.86f;
+            else if (cold) rate *= 0.94f;
+            return Camp3DCoords.Clamp(rate, 0.55f, 1.95f);
+        }
+
+        /// <summary>
+        /// Normalized locomotion Speed parameter (0 = Idle, 1 = Walk, 2 = Run) for Animator BlendTrees.
+        /// </summary>
+        public static float ComputeLocomotionBlend(float speedMps, bool isChild)
+        {
+            if (speedMps <= WalkThresholdMps) return 0f;
+            float strideRatio = isChild ? (StrideLengthMeters(true) / StrideLengthMeters(false)) : 1.0f;
+            float walkRef = WalkClipNaturalSpeedMps * strideRatio;
+            float runRef = RunClipNaturalSpeedMps * strideRatio;
+            if (speedMps <= walkRef)
+                return Camp3DCoords.Clamp(speedMps / Math.Max(0.35f, walkRef), 0f, 1f);
+            float t = (speedMps - walkRef) / Math.Max(0.5f, runRef - walkRef);
+            return 1f + Camp3DCoords.Clamp(t, 0f, 1f);
+        }
+
+        /// <summary>
+        /// Computes Animator playback rate for job work animations (injured/cold work visibly slower).
+        /// </summary>
+        public static float ComputeWorkSpeedMultiplier(bool injured, bool cold)
+        {
+            if (injured) return 0.72f;
+            if (cold) return 0.88f;
+            return 1.0f;
+        }
+
         public static GaitPose ComputeGait(float phase, float walkBlend, bool injured)
         {
             float b = Camp3DCoords.Clamp(walkBlend, 0f, 1f);
