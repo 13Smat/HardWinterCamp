@@ -68,3 +68,39 @@ Two full playthroughs were run through the live Windows build via `scripts/hwc-p
 - **Wildfire smoke haze:** Added `SeasonCalendar.IsWildfireSmokeDay` and layered ochre smoke bands + ash/ember motes on both the camp scene and modal backdrop on Days 58–66 / Summer storms.
 - **Stale footer during modals / day jumps:** Added pure-simulation `CampUiLayout.FooterLabel` with regression tests so active story/event modals always display today's event (e.g. `Day 58 — Smoke Over Pine Ridge`) instead of a stale earlier journal entry.
 - **Late Autumn frost & Day 95 epilogue layout:** Replaced striping hash on Stage 5 morning rime frost with an organic scatter hash, and expanded the epilogue body rect height from 112px to 134px after visual inspection caught the last line of paragraph 2 clipping on Day 95.
+
+
+---
+
+## Full-Year QA Sweep, Epilogue Consistency & Character Art Pass (Dec 30, 2026)
+
+Ran an automated **45-run full-year QA sweep** (`--qa 15`, 15 seeds each across Sensible, Family, and Hardliner, Days 1–95; 39 full-year wins, 3,777 journal entries analyzed) plus live Windows build verification at **1280x720**, **1920x1080**, and **2560x1440** in isolated data directories.
+
+### 1. [Fixed] Ending, Epilogue, Character Arc & Vignette State Consistency
+- Rewrote `AutumnStoryCatalog.BuildCampaignEpilogue` to be strictly state-aware: omits zero counts (never *"0 structures"* or *"0 workshop tools"*), uses proper singular/plural grammar, only cites forestry radio / smokehouse / root cellar when actually repaired/built/stocked, respects dead family members in the down-valley ending, and removes the contradictory Day 21 plow epilogue from Day 95 wins.
+- Added season-aware `CampLost` subtitles/epilogues for Spring, Summer, and Autumn losses, updated `CharacterArcEpilogues` so Day 95 stay-on-pass runs don't say the family *"left the pass"* or *"all spring"*, and filtered Spring/Summer/Autumn `QuietVignette` pools against dead Milo or unbuilt Weir/Rain Barrel.
+- Regression suite: `EpilogueConsistencyTests.cs` (8 tests).
+
+### 2. [Fixed] Seasonal Journal Leaks, Grammar & Story Beat Pacing
+- **Fixed `"for I"` grammar bug** in `JournalGenerator` (switched `"for " + fWho` to `"for " + foodObj`).
+- **Fixed seasonal journal leaks:** Winter-only foraging/wood/quiet lines (*"snow crust"*, *"frozen brambles"*) were firing in Spring/Summer/Autumn, and Autumn (Days 71–95) was falling into Summer's `BuildClosing` (*"Long June light"*, *"July sun"*). Added dedicated Spring, Summer, and Autumn work/forage/quiet pools plus a 20-line Autumn closing pool, cutting within-run repeated sentences by **42%** (from 2,321 to 1,338 across 45 runs) with **0 duplicate full journal bodies** and **0 dead-author journals**.
+- **Beat spacing per season (after adding Summer Day 55 beat *Low Water at the Bend*):**
+  - **Winter (Days 1–20):** 20 authored beats (18 per run) — max quiet gap **2 days**
+  - **Spring (Days 21–45):** 9 beats — max quiet gap **2 days**
+  - **Summer (Days 46–70):** 9 beats (was 8, max gap 4d on Days 54–57) — max quiet gap **3 days**
+  - **Autumn (Days 71–95):** 8 beats — max quiet gap **3 days**
+- **Runtime stability:** 0 exceptions across all 45 automated runs and 0 exceptions in live Windows playtest runs.
+- Regression suite: `FullYearQaTests.cs` (3 tests).
+
+### 3. [Upgraded] Procedural Character Portraits & Seasonal On-Map Sprites
+- Added pure-simulation `CharacterArt` (`CharacterKind`, `ClothingTier`, condition helpers) in `CampSceneLayout.cs` with unit tests (`CharacterArtTests.cs`, 3 tests).
+- Upgraded `DrawPortrait` and `DrawPerson` for David, Clara, Milo, Elias, and Nora with distinct silhouettes, seasonal clothing (Winter Heavy, Layered Spring/Early Autumn, Summer Light), and condition cues (injured bandages/sling, cold shiver/frost, tired heavy lids/slouch, sick fever cloth/cross). Verified cleanly at **1280x720** and **2560x1440**.
+
+### 4. Realistic Human Play-Time Estimate (Full 95-Day Campaign)
+Based on measured per-run content (43.8 story beats averaging **~6,265 story words** + 95 nightly journal entries averaging **~4,569 journal words** = **~10,834 words** of reading, plus 8 chapter cards, ~15–25 random events, expeditions, Camp Build & Workshop Craft decisions):
+- **Daily planning & camp management** (95 days x ~60–110s): **~95–175 min (1.6–2.9 hrs)**
+- **Reading & deciding 43–44 story beats** (~6,265 words @ 180–220 wpm + choices): **~35–55 min**
+- **Reading 95 nightly journals & expedition logs** (~4,569 words): **~25–35 min**
+- **Random events, chapter transitions, cold open & Day 95 epilogue**: **~15–25 min**
+- **Estimated single full-year playthrough:** **~2.8–4.8 hours** (fast replay: ~2.0–2.5 hrs; thorough first-time player or Story-mode reloads: **~4.0–5.5 hours**; multi-ending replay across 2+ runs: **6–10+ hours**).
+- **Assessment vs. 4–8 hr target:** A thorough first run reaches the lower end of the 4–8 hour target (**~3–5 hrs**). Adding mid-season expedition sites (Spring/Summer/Autumn) and deeper multi-day workshop/homestead projects would comfortably push a single playthrough into the **5–7+ hour** range without filler.

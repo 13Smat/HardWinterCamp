@@ -1,5 +1,15 @@
 # What's New in Hard Winter Camp
 
+## Full-Year QA, State-Aware Endings & Seasonal Character Art Pass (Dec 30, 2026)
+
+- **State-Aware Full-Year Epilogues, Arcs & Vignettes:** Day 95 campaign epilogues, character-arc summaries, choices recap, and Spring/Summer/Autumn loss endings now reflect what you actually built, forged, stocked, and decided—no more *"0 structures raised"*, *"0 workshop tools forged"*, phantom smokehouse/root cellar/forestry radio mentions, dead-Milo vignettes, or Day 21 plow epilogues on Day 95.
+- **Full-Year Journal & Pacing QA Pass:**
+  - Fixed *"for I"* grammar bug in first-person foraging journals.
+  - Added dedicated Spring, Summer, and Autumn work/foraging/quiet journal pools and a 20-line Autumn closing pool—eliminating winter snow-crust lines in July and summer *"June light"* lines in November, and cutting within-run repeated sentences by 42% across 45 full-year runs.
+  - Added a grounded Day 55 Summer beat (*Low Water at the Bend*) so every season across Days 1–95 has a maximum quiet gap of **<= 3 days** between story beats.
+- **Upgraded Character Portraits & Seasonal On-Map Sprites:** David, Clara, Milo, Elias, and Nora now have distinct pixel-art silhouettes (David's broad shoulders/beard/logger cap/suspenders, Clara's chestnut hair bun/shawl/nurse blouse, Milo's pom-pom beanie in winter vs tousled hair in summer, Elias's signature wide-brimmed surveyor hat & silver beard, Nora's dark side braid & trapper hood), **seasonal clothing** (Winter heavy parkas & scarves, Spring/Early Autumn layered jackets & vests, Summer rolled-sleeve shirts), and **condition cues** (bandages/arm sling when injured, shiver & frost tint when cold, heavy eyelids/slouch when tired, fever cloth/cross when sick). Verified at 1280x720 and 2560x1440.
+- **Verification:** **241/241** unit & regression tests passing, **0** C# build warnings, campaign balance preserved (**Sensible 74.5%, Family 75.0%, Hardliner 44.0%, Careless 0.0%**).
+
 ## Season IV: Autumn Harvest (Days 71–95), Polish Pass & Full-Year Campaign (Dec 30, 2026)
 
 - **Full 4-Season Campaign (Days 1–95):** High Summer now rolls into **Autumn (Days 71–95)** across **Chapter 7: The Turning Leaves** (Days 71–85) and **Chapter 8: First Frost** (Days 86–95). The real campaign ending now resolves on Day 95 (*The Gate Before the Snow*), letting you choose whether to winter at Ironwood Homestead, ride down-valley for winter and return in spring, or stay on as Ironwood's official winter waystation.
