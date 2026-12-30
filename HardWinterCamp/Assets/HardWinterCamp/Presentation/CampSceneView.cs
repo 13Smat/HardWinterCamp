@@ -149,13 +149,14 @@ namespace HardWinterCamp.Presentation
             }
             drawn.Sort((a, b) => posY[a.Id].CompareTo(posY[b.Id]));
             bool stormNow = state.TodayStorm || (state.Phase == DayPhase.AwaitingEvent && state.PendingEvent == EventKind.Storm);
+            ClothingTier clothingTier = CharacterArt.ClothingForDay(state.Day);
             for (int i = 0; i < drawn.Count; i++)
             {
                 MapPerson p = drawn[i];
                 Color coat = Coats[p.ColorIndex % Coats.Length];
                 MapPose pose = moving[p.Id] ? MapPose.Idle : p.Pose;
-                bool showBreath = CampSceneLayout.ShowColdBreath(state.Warmth, stormNow, nightAmount, pose);
-                DrawPerson(originX, originY, posX[p.Id], posY[p.Id], coat, pose, p.Sick, time, p.Id * 0.37f, moving[p.Id], p.IsChild, showBreath);
+                bool showBreath = CampSceneLayout.ShowColdBreath(state.Warmth, stormNow, nightAmount, pose) && clothingTier == ClothingTier.WinterHeavy;
+                DrawPerson(originX, originY, posX[p.Id], posY[p.Id], coat, pose, p.Sick, time, p.Id * 0.37f, moving[p.Id], p.IsChild, showBreath, p.Character, clothingTier, p.Injured, p.Cold, p.Tired);
             }
 
             // Small names stay visible above each person so nobody has to discover hover.
@@ -726,49 +727,176 @@ namespace HardWinterCamp.Presentation
             RectAt(ox, oy, wx + 3, wy, 1, 6, new Color(0.42f, 0.26f, 0.14f, 0.85f * strength));
         }
 
-        void DrawPerson(float ox, float oy, float x, float feetY, Color coat, MapPose pose, bool sick, float time, float phase, bool walking = false, bool isChild = false, bool showBreath = false)
+        void DrawPerson(
+            float ox, float oy, float x, float feetY, Color coat, MapPose pose, bool sick,
+            float time, float phase, bool walking = false, bool isChild = false, bool showBreath = false,
+            CharacterKind character = CharacterKind.Other, ClothingTier clothing = ClothingTier.WinterHeavy,
+            bool injured = false, bool cold = false, bool tired = false)
         {
             float ps = isChild ? PersonScale * 0.72f : PersonScale;
             float t = time * 4f + phase * 6f;
             float bob = 0f;
-            if (pose == MapPose.Idle) bob = Mathf.Sin(time * 2f + phase) > 0.3f ? -1 : 0;
+            if (pose == MapPose.Idle) bob = Mathf.Sin(time * (tired ? 1.1f : 2f) + phase) > 0.3f ? -1 : 0;
             if (walking) bob = Mathf.Sin(t * 1.5f) > 0f ? -1 : 0;
-            float top = feetY - 15 + bob;
-            Color skin = sick ? new Color(0.78f, 0.80f, 0.66f) : new Color(0.93f, 0.76f, 0.60f);
+            float shiverX = cold && pose != MapPose.Sleep ? Mathf.Sin(time * 28f + phase * 7f) * 0.35f * ps : 0f;
+            float slouch = tired && pose != MapPose.Sleep ? 0.6f : 0f;
+            float px = x + shiverX;
+            float top = feetY - 15 + bob + slouch;
+
+            Color skin = sick ? new Color(0.78f, 0.80f, 0.66f)
+                : (cold ? new Color(0.86f, 0.78f, 0.74f) : new Color(0.93f, 0.76f, 0.60f));
             Color dark = new Color(0.16f, 0.12f, 0.10f);
-            Color pants = new Color(0.22f, 0.22f, 0.28f);
+            Color pants = clothing == ClothingTier.SummerLight
+                ? new Color(0.32f, 0.36f, 0.44f)
+                : new Color(0.20f, 0.21f, 0.27f);
+            Color hair = character == CharacterKind.Elias ? new Color(0.78f, 0.81f, 0.86f)
+                : (character == CharacterKind.Clara ? new Color(0.48f, 0.27f, 0.16f)
+                : (character == CharacterKind.Nora ? new Color(0.16f, 0.13f, 0.15f)
+                : (character == CharacterKind.Milo ? new Color(0.42f, 0.26f, 0.15f) : new Color(0.26f, 0.17f, 0.11f))));
+
+            // Season-aware torso clothing color
+            Color torso = coat;
+            if (clothing == ClothingTier.SummerLight)
+            {
+                torso = character == CharacterKind.David ? new Color(0.68f, 0.34f, 0.24f)
+                    : (character == CharacterKind.Clara ? new Color(0.86f, 0.82f, 0.74f)
+                    : (character == CharacterKind.Milo ? new Color(0.52f, 0.64f, 0.42f)
+                    : (character == CharacterKind.Elias ? new Color(0.74f, 0.68f, 0.54f)
+                    : (character == CharacterKind.Nora ? new Color(0.54f, 0.50f, 0.66f) : Color.Lerp(coat, Color.white, 0.22f)))));
+            }
+            else if (clothing == ClothingTier.Layered)
+            {
+                torso = Color.Lerp(coat, new Color(0.45f, 0.42f, 0.38f), 0.18f);
+            }
 
             if (pose == MapPose.Sleep)
             {
                 // Lying beside the cabin door, wrapped in a blanket.
-                RectAt(ox, oy, x + ((x - 8) - x) * ps, feetY + ((feetY - 5) - feetY) * ps, (16) * ps, (5) * ps, coat);
-                RectAt(ox, oy, x + ((x - 12) - x) * ps, feetY + ((feetY - 6) - feetY) * ps, (5) * ps, (5) * ps, skin);
-                RectAt(ox, oy, x + ((x - 12) - x) * ps, feetY + ((feetY - 7) - feetY) * ps, (5) * ps, (2) * ps, dark);
-                RectAt(ox, oy, x + ((x - 6) - x) * ps, feetY + ((feetY - 6) - feetY) * ps, (13) * ps, (2) * ps, new Color(Mathf.Min(1f, coat.r + 0.15f), Mathf.Min(1f, coat.g + 0.15f), Mathf.Min(1f, coat.b + 0.15f)));
+                RectAt(ox, oy, x + ((x - 8) - x) * ps, feetY + ((feetY - 5) - feetY) * ps, 16 * ps, 5 * ps, coat);
+                RectAt(ox, oy, x + ((x - 12) - x) * ps, feetY + ((feetY - 6) - feetY) * ps, 5 * ps, 5 * ps, skin);
+                RectAt(ox, oy, x + ((x - 12) - x) * ps, feetY + ((feetY - 7) - feetY) * ps, 5 * ps, 2 * ps, hair);
+                RectAt(ox, oy, x + ((x - 6) - x) * ps, feetY + ((feetY - 6) - feetY) * ps, 13 * ps, 2 * ps, new Color(Mathf.Min(1f, coat.r + 0.15f), Mathf.Min(1f, coat.g + 0.15f), Mathf.Min(1f, coat.b + 0.15f)));
                 return;
             }
 
-            // Shadow
-            RectAt(ox, oy, x + ((x - 4) - x) * ps, feetY + ((feetY - 1) - feetY) * ps, (8) * ps, (1) * ps, new Color(0.45f, 0.50f, 0.58f, 0.7f));
-            // Legs
+            // Ground shadow
+            RectAt(ox, oy, px - 4 * ps, feetY - 1 * ps, 8 * ps, 1.2f * ps, new Color(0.18f, 0.22f, 0.28f, 0.45f));
+
+            // Legs & boots
             float step = (pose == MapPose.Scout || walking) ? (Mathf.Sin(t * 1.5f) > 0 ? 1 : 0) : 0;
-            RectAt(ox, oy, x + ((x - 3) - x) * ps, feetY + ((top + 11) - feetY) * ps, (2) * ps, (4 - step) * ps, pants);
-            RectAt(ox, oy, x + ((x + 1) - x) * ps, feetY + ((top + 11) - feetY) * ps, (2) * ps, (4 - (1 - step)) * ps, pants);
-            // Body
-            RectAt(ox, oy, x + ((x - 4) - x) * ps, feetY + ((top + 5) - feetY) * ps, (8) * ps, (6) * ps, coat);
-            RectAt(ox, oy, x + ((x - 4) - x) * ps, feetY + ((top + 9) - feetY) * ps, (8) * ps, (1) * ps, new Color(coat.r * 0.7f, coat.g * 0.7f, coat.b * 0.7f));
-            // Head and hood
-            RectAt(ox, oy, x + ((x - 3) - x) * ps, feetY + ((top + 1) - feetY) * ps, (6) * ps, (4) * ps, skin);
-            RectAt(ox, oy, x + ((x - 3) - x) * ps, feetY + ((top) - feetY) * ps, (6) * ps, (2) * ps, new Color(coat.r * 0.8f, coat.g * 0.8f, coat.b * 0.8f));
-            RectAt(ox, oy, x + ((x - 2) - x) * ps, feetY + ((top + 3) - feetY) * ps, (1) * ps, (1) * ps, dark);
-            RectAt(ox, oy, x + ((x + 1) - x) * ps, feetY + ((top + 3) - feetY) * ps, (1) * ps, (1) * ps, dark);
+            RectAt(ox, oy, px - 3 * ps, feetY + ((top + 11) - feetY) * ps, 2 * ps, (4 - step) * ps, pants);
+            RectAt(ox, oy, px + 1 * ps, feetY + ((top + 11) - feetY) * ps, 2 * ps, (4 - (1 - step)) * ps, pants);
+
+            // Distinct silhouette torso width (David broader, Clara/Nora sleeker)
+            float torsoW = character == CharacterKind.David ? 9f : (character == CharacterKind.Clara ? 7.5f : 8f);
+            float halfW = torsoW * 0.5f;
+            RectAt(ox, oy, px - halfW * ps, feetY + ((top + 5) - feetY) * ps, torsoW * ps, 6 * ps, torso);
+            RectAt(ox, oy, px - halfW * ps, feetY + ((top + 9.5f) - feetY) * ps, torsoW * ps, 1.2f * ps, Color.Lerp(torso, Color.black, 0.28f));
+
+            // Seasonal outfit cues on torso
+            if (clothing == ClothingTier.WinterHeavy)
+            {
+                Color scarf = character == CharacterKind.Clara ? new Color(0.90f, 0.85f, 0.74f)
+                    : (character == CharacterKind.David ? new Color(0.68f, 0.22f, 0.18f)
+                    : (character == CharacterKind.Elias ? new Color(0.82f, 0.80f, 0.74f)
+                    : (character == CharacterKind.Nora ? new Color(0.46f, 0.32f, 0.52f) : new Color(0.84f, 0.66f, 0.30f))));
+                RectAt(ox, oy, px - 3.5f * ps, feetY + ((top + 4.8f) - feetY) * ps, 7 * ps, 1.3f * ps, scarf);
+            }
+            else if (clothing == ClothingTier.SummerLight)
+            {
+                // Rolled-sleeve bare forearms
+                RectAt(ox, oy, px - (halfW + 0.8f) * ps, feetY + ((top + 7.5f) - feetY) * ps, 1.1f * ps, 2.2f * ps, skin);
+                RectAt(ox, oy, px + (halfW - 0.3f) * ps, feetY + ((top + 7.5f) - feetY) * ps, 1.1f * ps, 2.2f * ps, skin);
+                if (character == CharacterKind.David)
+                {
+                    // Suspenders
+                    RectAt(ox, oy, px - 2.2f * ps, feetY + ((top + 5) - feetY) * ps, 0.8f * ps, 5 * ps, new Color(0.30f, 0.18f, 0.10f));
+                    RectAt(ox, oy, px + 1.4f * ps, feetY + ((top + 5) - feetY) * ps, 0.8f * ps, 5 * ps, new Color(0.30f, 0.18f, 0.10f));
+                }
+            }
+            else if (clothing == ClothingTier.Layered)
+            {
+                // Open vest center stripe
+                Color inner = character == CharacterKind.David ? new Color(0.68f, 0.24f, 0.20f) : new Color(0.86f, 0.82f, 0.74f);
+                RectAt(ox, oy, px - 1.2f * ps, feetY + ((top + 5) - feetY) * ps, 2.4f * ps, 5 * ps, inner);
+            }
+
+            // Injured arm sling across torso
+            if (injured)
+            {
+                RectAt(ox, oy, px - 3.2f * ps, feetY + ((top + 6.5f) - feetY) * ps, 6.4f * ps, 1.4f * ps, new Color(0.95f, 0.93f, 0.89f));
+            }
+
+            // Head + distinct hair / headwear / beard silhouettes
+            RectAt(ox, oy, px - 3 * ps, feetY + ((top + 1) - feetY) * ps, 6 * ps, 4 * ps, skin);
+            if (character == CharacterKind.Elias)
+            {
+                // Signature wide-brimmed surveyor hat + silver beard
+                Color hat = clothing == ClothingTier.SummerLight ? new Color(0.70f, 0.62f, 0.46f) : new Color(0.36f, 0.34f, 0.30f);
+                RectAt(ox, oy, px - 5 * ps, feetY + ((top + 0.6f) - feetY) * ps, 10 * ps, 1.0f * ps, hat);
+                RectAt(ox, oy, px - 3 * ps, feetY + ((top - 1.0f) - feetY) * ps, 6 * ps, 1.8f * ps, hat);
+                RectAt(ox, oy, px - 2.6f * ps, feetY + ((top + 3.8f) - feetY) * ps, 5.2f * ps, 1.4f * ps, hair);
+            }
+            else if (character == CharacterKind.David)
+            {
+                if (clothing == ClothingTier.WinterHeavy)
+                {
+                    RectAt(ox, oy, px - 3.4f * ps, feetY + ((top - 0.5f) - feetY) * ps, 6.8f * ps, 2.0f * ps, new Color(0.22f, 0.28f, 0.38f));
+                    RectAt(ox, oy, px - 3.2f * ps, feetY + ((top + 0.8f) - feetY) * ps, 6.4f * ps, 0.7f * ps, new Color(0.80f, 0.76f, 0.68f));
+                }
+                else
+                {
+                    RectAt(ox, oy, px - 3 * ps, feetY + ((top) - feetY) * ps, 6 * ps, 1.6f * ps, hair);
+                }
+                // Dark brown beard
+                RectAt(ox, oy, px - 2.6f * ps, feetY + ((top + 3.8f) - feetY) * ps, 5.2f * ps, 1.3f * ps, hair);
+            }
+            else if (character == CharacterKind.Milo)
+            {
+                if (clothing == ClothingTier.WinterHeavy)
+                {
+                    // Green knit pom-pom beanie
+                    RectAt(ox, oy, px - 3.2f * ps, feetY + ((top - 0.6f) - feetY) * ps, 6.4f * ps, 2.1f * ps, new Color(0.24f, 0.50f, 0.30f));
+                    RectAt(ox, oy, px - 1.2f * ps, feetY + ((top - 1.6f) - feetY) * ps, 2.4f * ps, 1.1f * ps, new Color(0.92f, 0.88f, 0.78f));
+                }
+                else
+                {
+                    RectAt(ox, oy, px - 3.1f * ps, feetY + ((top - 0.3f) - feetY) * ps, 6.2f * ps, 1.8f * ps, hair);
+                }
+            }
+            else if (character == CharacterKind.Clara)
+            {
+                // Chestnut hair + low bun silhouette
+                RectAt(ox, oy, px - 3.3f * ps, feetY + ((top - 0.2f) - feetY) * ps, 6.6f * ps, 1.8f * ps, hair);
+                RectAt(ox, oy, px - 3.4f * ps, feetY + ((top + 1.2f) - feetY) * ps, 1.1f * ps, 3.0f * ps, hair);
+                RectAt(ox, oy, px + 2.5f * ps, feetY + ((top + 1.5f) - feetY) * ps, 1.6f * ps, 2.0f * ps, hair);
+            }
+            else if (character == CharacterKind.Nora)
+            {
+                // Dark hair + signature side braid over left shoulder
+                RectAt(ox, oy, px - 3.3f * ps, feetY + ((top - 0.2f) - feetY) * ps, 6.6f * ps, 1.8f * ps, hair);
+                RectAt(ox, oy, px - 3.5f * ps, feetY + ((top + 1.4f) - feetY) * ps, 1.3f * ps, 5.4f * ps, hair);
+                if (clothing == ClothingTier.WinterHeavy)
+                {
+                    RectAt(ox, oy, px - 3.6f * ps, feetY + ((top - 0.7f) - feetY) * ps, 7.2f * ps, 0.9f * ps, new Color(0.56f, 0.50f, 0.48f));
+                }
+            }
+            else
+            {
+                RectAt(ox, oy, px - 3 * ps, feetY + ((top) - feetY) * ps, 6 * ps, 2 * ps, new Color(coat.r * 0.8f, coat.g * 0.8f, coat.b * 0.8f));
+            }
+
+            // Eyes
+            RectAt(ox, oy, px - 2 * ps, feetY + ((top + 2.8f) - feetY) * ps, 1 * ps, (tired ? 0.6f : 1f) * ps, dark);
+            RectAt(ox, oy, px + 1 * ps, feetY + ((top + 2.8f) - feetY) * ps, 1 * ps, (tired ? 0.6f : 1f) * ps, dark);
+
             if (showBreath)
             {
                 float bp = (time * 0.42f + phase * 1.9f) % 1f;
                 if (bp < 0.55f)
                 {
                     float u = bp / 0.55f;
-                    float bx = x + (3.2f + u * 3.5f) * ps;
+                    float bx = px + (3.2f + u * 3.5f) * ps;
                     float by = feetY + ((top + 2.5f - u * 4.0f) - feetY) * ps;
                     float ba = (1f - u) * 0.58f;
                     float bs = (1.3f + u * 1.2f) * ps;
@@ -785,44 +913,55 @@ namespace HardWinterCamp.Presentation
                     bool down = Mathf.Sin(t) > 0f;
                     if (down)
                     {
-                        RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top + 6) - feetY) * ps, (6) * ps, (1) * ps, haft);
-                        RectAt(ox, oy, x + ((x + 9) - x) * ps, feetY + ((top + 5) - feetY) * ps, (2) * ps, (3) * ps, steel);
+                        RectAt(ox, oy, px + 4 * ps, feetY + ((top + 6) - feetY) * ps, 6 * ps, 1 * ps, haft);
+                        RectAt(ox, oy, px + 9 * ps, feetY + ((top + 5) - feetY) * ps, 2 * ps, 3 * ps, steel);
                     }
                     else
                     {
-                        RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top + 1) - feetY) * ps, (1) * ps, (6) * ps, haft);
-                        RectAt(ox, oy, x + ((x + 3) - x) * ps, feetY + ((top - 1) - feetY) * ps, (3) * ps, (2) * ps, steel);
+                        RectAt(ox, oy, px + 4 * ps, feetY + ((top + 1) - feetY) * ps, 1 * ps, 6 * ps, haft);
+                        RectAt(ox, oy, px + 3 * ps, feetY + ((top - 1) - feetY) * ps, 3 * ps, 2 * ps, steel);
                     }
                     break;
                 }
                 case MapPose.Forage:
                 {
                     bool bend = Mathf.Sin(t * 0.8f) > 0f;
-                    RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top + (bend ? 9 : 6)) - feetY) * ps, (3) * ps, (1) * ps, skin);
-                    RectAt(ox, oy, x + ((x + 6) - x) * ps, feetY + ((top + (bend ? 9 : 6)) - feetY) * ps, (2) * ps, (2) * ps, new Color(0.62f, 0.46f, 0.26f));
+                    RectAt(ox, oy, px + 4 * ps, feetY + ((top + (bend ? 9 : 6)) - feetY) * ps, 3 * ps, 1 * ps, skin);
+                    RectAt(ox, oy, px + 6 * ps, feetY + ((top + (bend ? 9 : 6)) - feetY) * ps, 2 * ps, 2 * ps, new Color(0.62f, 0.46f, 0.26f));
                     break;
                 }
                 case MapPose.Tend:
                 {
                     float poke = Mathf.Sin(t) > 0f ? 1 : 0;
-                    RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top + 6 + poke) - feetY) * ps, (7) * ps, (1) * ps, haft);
+                    RectAt(ox, oy, px + 4 * ps, feetY + ((top + 6 + poke) - feetY) * ps, 7 * ps, 1 * ps, haft);
                     break;
                 }
                 case MapPose.Scout:
                 {
-                    RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top + 3) - feetY) * ps, (1) * ps, (9) * ps, haft);
+                    RectAt(ox, oy, px + 4 * ps, feetY + ((top + 3) - feetY) * ps, 1 * ps, 9 * ps, haft);
                     break;
                 }
                 case MapPose.SickTent:
                 {
-                    RectAt(ox, oy, x + ((x - 4) - x) * ps, feetY + ((top + 5) - feetY) * ps, (8) * ps, (2) * ps, new Color(0.90f, 0.88f, 0.82f));
+                    RectAt(ox, oy, px - 4 * ps, feetY + ((top + 5) - feetY) * ps, 8 * ps, 2 * ps, new Color(0.90f, 0.88f, 0.82f));
                     break;
                 }
             }
+
+            // Condition overhead cues (sick red cross, injured bandage badge, cold frost dot)
             if (sick)
             {
-                RectAt(ox, oy, x + ((x + 4) - x) * ps, feetY + ((top - 3) - feetY) * ps, (1) * ps, (3) * ps, new Color(0.95f, 0.35f, 0.30f));
-                RectAt(ox, oy, x + ((x + 3) - x) * ps, feetY + ((top - 2) - feetY) * ps, (3) * ps, (1) * ps, new Color(0.95f, 0.35f, 0.30f));
+                RectAt(ox, oy, px + 4 * ps, feetY + ((top - 3) - feetY) * ps, 1 * ps, 3 * ps, new Color(0.95f, 0.35f, 0.30f));
+                RectAt(ox, oy, px + 3 * ps, feetY + ((top - 2) - feetY) * ps, 3 * ps, 1 * ps, new Color(0.95f, 0.35f, 0.30f));
+            }
+            else if (injured)
+            {
+                RectAt(ox, oy, px + 3.2f * ps, feetY + ((top - 2.6f) - feetY) * ps, 2.6f * ps, 1.8f * ps, new Color(0.95f, 0.93f, 0.89f));
+                RectAt(ox, oy, px + 4.1f * ps, feetY + ((top - 2.2f) - feetY) * ps, 0.9f * ps, 0.9f * ps, new Color(0.84f, 0.28f, 0.24f));
+            }
+            else if (cold)
+            {
+                RectAt(ox, oy, px + 3.8f * ps, feetY + ((top - 2.4f) - feetY) * ps, 1.8f * ps, 1.8f * ps, new Color(0.62f, 0.88f, 1f, 0.90f));
             }
         }
 

@@ -13,6 +13,57 @@ namespace HardWinterCamp.Simulation
         SickTent = 6
     }
 
+    public enum CharacterKind
+    {
+        Other = 0,
+        David = 1,
+        Clara = 2,
+        Milo = 3,
+        Elias = 4,
+        Nora = 5
+    }
+
+    public enum ClothingTier
+    {
+        WinterHeavy = 0,
+        Layered = 1,
+        SummerLight = 2
+    }
+
+    public static class CharacterArt
+    {
+        public static CharacterKind ResolveCharacter(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return CharacterKind.Other;
+            string s = name.ToLowerInvariant();
+            if (s.Contains("david")) return CharacterKind.David;
+            if (s.Contains("clara")) return CharacterKind.Clara;
+            if (s.Contains("milo")) return CharacterKind.Milo;
+            if (s.Contains("elias")) return CharacterKind.Elias;
+            if (s.Contains("nora")) return CharacterKind.Nora;
+            return CharacterKind.Other;
+        }
+
+        public static ClothingTier ClothingForDay(int day)
+        {
+            if (day <= SeasonCalendar.WinterEndDay || day >= 86) return ClothingTier.WinterHeavy;
+            if (day >= SeasonCalendar.SummerStartDay && day <= SeasonCalendar.SummerEndDay) return ClothingTier.SummerLight;
+            return ClothingTier.Layered;
+        }
+
+        public static bool IsColdCue(Survivor s, int day)
+        {
+            if (s == null || !s.Alive) return false;
+            return s.Cold >= 50 || (ClothingForDay(day) == ClothingTier.WinterHeavy && s.Health < 45);
+        }
+
+        public static bool IsTiredCue(Survivor s)
+        {
+            if (s == null || !s.Alive) return false;
+            return s.Morale < 45 || s.Hunger >= 55 || (s.IsChild && s.ConsecutiveWorkDays >= 2);
+        }
+    }
+
     public sealed class MapPerson
     {
         public int Id;
@@ -24,6 +75,10 @@ namespace HardWinterCamp.Simulation
         public MapPose Pose;
         public bool Sick;
         public bool IsChild;
+        public CharacterKind Character;
+        public bool Injured;
+        public bool Cold;
+        public bool Tired;
         public float LabelX;
         public float LabelY;
         public float LabelW;
@@ -108,7 +163,11 @@ namespace HardWinterCamp.Simulation
                     Y = slots[slot, 1],
                     Pose = pose,
                     Sick = s.Sick,
-                    IsChild = s.IsChild
+                    IsChild = s.IsChild,
+                    Character = CharacterArt.ResolveCharacter(s.Name),
+                    Injured = s.IsInjured(),
+                    Cold = CharacterArt.IsColdCue(s, state.Day),
+                    Tired = CharacterArt.IsTiredCue(s)
                 };
                 person.LabelW = first.Length * 4.6f + 6f;
                 person.LabelX = person.X - person.LabelW * 0.5f;
