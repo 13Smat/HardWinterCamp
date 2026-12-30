@@ -273,6 +273,44 @@ namespace HardWinterCamp.Simulation
             return (l.SceneW * l.SceneH) / avail;
         }
 
+
+        /// <summary>
+        /// Converts raw client-window pixels (e.g. OS cursor or Input.mousePosition in top-down Y)
+        /// into virtual GUI coordinates under GUI.matrix = Scale(uiScale).
+        /// </summary>
+        public static void ScreenToVirtual(float screenX, float screenY, float uiScale, out float virtualX, out float virtualY)
+        {
+            float s = uiScale <= 0f ? 1f : uiScale;
+            virtualX = screenX / s;
+            virtualY = screenY / s;
+        }
+
+        /// <summary>Converts virtual GUI coordinates back to raw client-window pixels.</summary>
+        public static void VirtualToScreen(float virtualX, float virtualY, float uiScale, out float screenX, out float screenY)
+        {
+            float s = uiScale <= 0f ? 1f : uiScale;
+            screenX = virtualX * s;
+            screenY = virtualY * s;
+        }
+
+        /// <summary>
+        /// Inside OnGUI when GUI.matrix is already scaled by uiScale, Unity's Event.current.mousePosition
+        /// is already transformed into virtual GUI coordinates. Do NOT divide by uiScale a second time.
+        /// </summary>
+        public static void GuiEventToVirtual(float eventMouseX, float eventMouseY, out float virtualX, out float virtualY)
+        {
+            virtualX = eventMouseX;
+            virtualY = eventMouseY;
+        }
+
+        /// <summary>Converts virtual GUI coordinates to camp scene pixels.</summary>
+        public static void VirtualToScene(float virtualX, float virtualY, PlayLayout l, out float sceneX, out float sceneY)
+        {
+            float s = l.SceneScale <= 0f ? 1f : l.SceneScale;
+            sceneX = (virtualX - l.SceneX) / s;
+            sceneY = (virtualY - l.SceneY) / s;
+        }
+
         static float Clamp(float v, float min, float max)
         {
             return v < min ? min : v > max ? max : v;

@@ -258,5 +258,53 @@ namespace HardWinterCamp.Tests
             Assert.Contains("risk", brief.ToLowerInvariant());
             Assert.DoesNotContain("0-2", brief);
         }
+
+        [Theory]
+        [InlineData(1280, 720, 1f)]
+        [InlineData(1920, 1080, 1.5f)]
+        [InlineData(2560, 1440, 2f)]
+        public void Mouse_coordinate_transforms_round_trip_across_resolutions(int w, int h, float expectedScale)
+        {
+            PlayLayout l = CampUiLayout.Compute(w, h);
+            Assert.Equal(expectedScale, l.UiScale, 3);
+
+            // Virtual center of David's first job icon
+            AssignmentRow row0 = CampUiLayout.Row(l, 0);
+            float vx = row0.Jobs[0].X + row0.Jobs[0].W * 0.5f;
+            float vy = row0.Jobs[0].Y + row0.Jobs[0].H * 0.5f;
+
+            // Round-trip virtual -> screen pixels -> virtual
+            float sx, sy, backX, backY;
+            CampUiLayout.VirtualToScreen(vx, vy, l.UiScale, out sx, out sy);
+            Assert.Equal(vx * expectedScale, sx, 3);
+            Assert.Equal(vy * expectedScale, sy, 3);
+
+            CampUiLayout.ScreenToVirtual(sx, sy, l.UiScale, out backX, out backY);
+            Assert.Equal(vx, backX, 3);
+            Assert.Equal(vy, backY, 3);
+            Assert.True(row0.Jobs[0].Contains(backX, backY));
+
+            // Inside OnGUI with GUI.matrix = Scale(uiScale), Event.current.mousePosition is already virtual;
+            // GuiEventToVirtual must NOT double-divide by uiScale (regression for 2560x1440 tooltip/hover offset bug).
+            float evX, evY;
+            CampUiLayout.GuiEventToVirtual(vx, vy, out evX, out evY);
+            Assert.Equal(vx, evX, 3);
+            Assert.Equal(vy, evY, 3);
+            Assert.True(row0.Jobs[0].Contains(evX, evY));
+        }
+
+        [Fact]
+        public void Virtual_to_scene_maps_scene_origin_and_center()
+        {
+            PlayLayout l = CampUiLayout.Compute(2560, 1440);
+            float scx, scy;
+            CampUiLayout.VirtualToScene(l.SceneX, l.SceneY, l, out scx, out scy);
+            Assert.Equal(0f, scx, 3);
+            Assert.Equal(0f, scy, 3);
+
+            CampUiLayout.VirtualToScene(l.SceneX + l.SceneW * 0.5f, l.SceneY + l.SceneH * 0.5f, l, out scx, out scy);
+            Assert.Equal(CampSceneLayout.SceneWidth * 0.5f, scx, 2);
+            Assert.Equal(CampSceneLayout.SceneHeight * 0.5f, scy, 2);
+        }
     }
 }

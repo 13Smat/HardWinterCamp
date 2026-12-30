@@ -245,8 +245,9 @@ namespace HardWinterCamp.Presentation
         Vector2 GuiMouse()
         {
             Vector2 m = Event.current.mousePosition;
-            float scale = _uiScale <= 0f ? 1f : _uiScale;
-            return new Vector2(m.x / scale, m.y / scale);
+            float vx, vy;
+            CampUiLayout.GuiEventToVirtual(m.x, m.y, out vx, out vy);
+            return new Vector2(vx, vy);
         }
 
         internal bool SceneSettled
@@ -731,6 +732,7 @@ namespace HardWinterCamp.Presentation
             DrawTopBar(state);
 
             bool modal = _pauseOpen || _settingsOpen || _confirmRestart || ((state.PendingJournal || state.PendingChapter > 0) && state.Phase == DayPhase.Planning) || state.Phase == DayPhase.AwaitingEvent || state.Phase == DayPhase.Won || state.Phase == DayPhase.Lost;
+            _modalOpen = modal;
             bool wasEnabled = GUI.enabled;
             GUI.enabled = wasEnabled && !modal;
             _hoverSurvivor = -1;
@@ -1207,7 +1209,7 @@ namespace HardWinterCamp.Presentation
                 Survivor s = state.Survivors[i];
                 AssignmentRow r = CampUiLayout.Row(_layout, i, firstScoutIndex);
                 Rect rowRect = ToRect(r.Row);
-                if (rowRect.Contains(mouse))
+                if (GUI.enabled && rowRect.Contains(mouse))
                 {
                     Fill(rowRect, new Color(1f, 1f, 1f, 0.05f));
                     if (s.Alive)
@@ -1293,9 +1295,9 @@ namespace HardWinterCamp.Presentation
                 Rect r = ToRect(btnRects[i]);
 
                 bool prevEnabled = GUI.enabled;
-                GUI.enabled = unlocked;
+                GUI.enabled = prevEnabled && unlocked;
                 GUIStyle style = isSel ? _selectedJob : GUI.skin.button;
-                if (GUI.Button(r, def.ShortName, style) && unlocked)
+                if (GUI.Button(r, def.ShortName, style) && prevEnabled && unlocked)
                 {
                     PlayClick();
                     _sim.SetExpedition(def.Id);
@@ -1303,7 +1305,7 @@ namespace HardWinterCamp.Presentation
                 }
                 GUI.enabled = prevEnabled;
 
-                if (r.Contains(mouse))
+                if (prevEnabled && r.Contains(mouse))
                 {
                     if (!unlocked)
                     {
@@ -1364,7 +1366,7 @@ namespace HardWinterCamp.Presentation
                     _sim.SetRations(lvl);
                     SaveNow();
                 }
-                if (r.Contains(mouse))
+                if (GUI.enabled && r.Contains(mouse))
                 {
                     if (lvl == RationLevel.Full)
                         _jobTooltip = "Full rations (" + cost + " food tonight): Keeps morale steady and heals well.";
@@ -1529,6 +1531,7 @@ namespace HardWinterCamp.Presentation
         readonly Dictionary<Job, Texture2D> _jobIcons = new Dictionary<Job, Texture2D>();
         GUIStyle _jobClickStyle;
         string _jobTooltip;
+        bool _modalOpen;
 
         static Color ToColor(UiColor c)
         {
@@ -1726,7 +1729,7 @@ namespace HardWinterCamp.Presentation
             {
                 return;
             }
-            string tip = !string.IsNullOrEmpty(_jobTooltip) ? _jobTooltip : GUI.tooltip;
+            string tip = !string.IsNullOrEmpty(_jobTooltip) ? _jobTooltip : (_modalOpen ? null : GUI.tooltip);
             if (string.IsNullOrEmpty(tip))
             {
                 return;

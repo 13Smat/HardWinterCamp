@@ -69,3 +69,25 @@ When launched with `-hwc-auto`, `CampAudioEngine` starts muted and never writes 
 ```powershell
 dotnet run --project tools\HardWinterCamp.Balance -- --export-audio playtest-output\ambient-sample.wav
 ```
+
+## Real mouse verification (`scripts\hwc-mouse.ps1`)
+
+Automated playtest commands (`assign`, `choose`, `endday`) drive the simulation directly and skip mouse hit-testing. To verify real OS cursor clicks, drags, and hover tooltips under `GUI.matrix` scaling (including native 2560x1440 fullscreen):
+
+```powershell
+# Launch an isolated run at native 2560x1440 borderless fullscreen
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-playtest.ps1 start -Run mouse-check -Width 2560 -Height 1440 -Fullscreen
+
+# Inspect client rect, UI scale, and virtual dimensions
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-mouse.ps1 info -Run mouse-check
+
+# Move, click, or drag in virtual 1280x720 coordinates (-Virtual scales automatically)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-mouse.ps1 click -Run mouse-check -X 994 -Y 106 -Virtual
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-mouse.ps1 move  -Run mouse-check -X 548 -Y 28  -Virtual
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-mouse.ps1 drag  -Run mouse-check -X 700 -Y 247 -ToX 500 -ToY 247 -Virtual
+
+# Stop when finished
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\hwc-playtest.ps1 stop -Run mouse-check
+```
+
+`hwc-mouse.ps1` enables Per-Monitor V2 DPI awareness and uses `GetClientRect` + `ClientToScreen` + `SetCursorPos` + `SendInput`, so coordinates always align with Unity's client area regardless of Windows display scaling. Note that `Esc` hotkey handling in `GameController.Update()` is intentionally disabled under `-hwc-auto`; use `send "pause"` to open the Pause modal during automated runs, then click its buttons and Settings sliders with `hwc-mouse.ps1`.

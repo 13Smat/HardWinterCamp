@@ -4,7 +4,8 @@ param(
   [string] $Run,
   [int] $TimeoutSec = 60,
   [int] $Width = 1280,
-  [int] $Height = 720
+  [int] $Height = 720,
+  [switch] $Fullscreen
 )
 
 $ErrorActionPreference = 'Stop'
@@ -123,7 +124,7 @@ switch ($Action.ToLowerInvariant()) {
     $playerLog = Join-Path $dir 'player.log'
     if ($Width -lt 640) { $Width = 640 }
     if ($Height -lt 480) { $Height = 480 }
-    $args2 = @('-screen-width', "$Width", '-screen-height', "$Height", '-screen-fullscreen','0',
+    $args2 = @('-screen-width', "$Width", '-screen-height', "$Height", '-screen-fullscreen', $(if ($Fullscreen) { '1' } else { '0' }),
       '-hwc-auto',
       '-hwc-data-dir', ('"' + $data + '"'),
       '-hwc-io-dir', ('"' + $io + '"'),
