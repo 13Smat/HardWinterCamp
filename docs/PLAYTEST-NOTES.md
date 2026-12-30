@@ -1,5 +1,19 @@
 # Playtest Critique Notes (Fresh-Eyes Pass)
 
+## Real-Mouse UI Matrix, Epilogue, Guidance Tips & Perf Pass (Dec 30, 2026)
+
+- **Real-Mouse Matrix (1280x720, 1920x1080, 2560x1440 — Normal & Large text):**
+  - **Bug found & fixed:** Bottom-bar buttons (*Save*, *Menu*, *Restart*, *Camp*, *Journal*) remained clickable while modals (Chapter 1 card, Story scenes, Epilogue) were open. Fixed via `CampUiLayout.BottomBarInteractive(modal)` + regression test.
+  - **Bug found & fixed:** Opening the Camp Build/Craft drawer left `DrawAssignments` rendering underneath, causing mini-portraits to peek out 3px past the drawer edge and David's Cold need-gauge tooltip to leak over the Craft tab. Fixed via `CampUiLayout.ShouldRenderAssignments(_buildOpen)` and gated need-gauge tooltips + regression tests.
+  - **Bug found & fixed:** Craft tab subtitle clipped "crafting." at 1280x720 Large text, and 9 buildings + active builder bar risked clipping in Large text. Fixed with `GUI.BeginScrollView` and Large-text-safe header heights in both tabs.
+  - **Bug found & fixed:** Day 95 epilogue hard-truncated `springEp.Paragraphs` to 2 paragraphs, hiding the seasonal expedition recap paragraph. Replaced with `CampUiLayout.JoinEpilogueParagraphs` inside a scrollable epilogue viewport + regression test.
+  - **Verified via SendInput (`scripts\hwc-mouse.ps1`):** Menu difficulty toggle + *Choose Your Pace* tip, Settings (*Guidance tips* On/Off + *Reset tips*), Endings gallery, modal bottom-bar gating, Build/Craft tabs with zero click-through/hover-leak, inline Spring expedition picker selecting *Flooded Logging Road*, Nora's Day 12 arrival story modal portrait (`act2_nora`), and scrollable Day 95 epilogue.
+- **Save Compatibility:** Fixture-based tests pass for pre-seasons v2, pre-expeditions v1 (with unknown JSON fields), and early-spring v3 saves (legacy Winter expedition auto-maps to Spring).
+- **Perf Sanity (2560x1440 Fullscreen, 5 survivors, Autumn Day 85 with frost/leaves):** 5 samples of smoothed `frameMs` = **6.94, 6.94, 6.94, 6.94, 6.94 ms/frame** (~144 FPS VSync).
+- **Checks:** 258/258 tests pass; 0 C# compiler warnings; full-campaign balance unchanged (sensible 76.5%, family 77.0%, hardliner 44.0%, careless 0.0%).
+
+---
+
 Two full playthroughs were run through the live Windows build via `scripts/hwc-playtest.ps1` (isolated data directories, reading every story beat, expedition report, nightly journal entry, and camp log line):
 
 - **Run A (Seed 19, Open Door style):** Reached Day 20 and won (*An Empty Chair*, Bond 98) after taking in Elias and Nora and running expeditions across Frozen Creek, Stranded Bus, Ranger Station, Collapsed Ski Lodge, and Old Mine.

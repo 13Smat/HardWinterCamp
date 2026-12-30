@@ -1,5 +1,22 @@
 # What's New in Hard Winter Camp
 
+## Real-Mouse UI Matrix, Scrollable Epilogue, Contextual Tips & Save Compatibility
+
+- **Real-Mouse UI & Hover-Leak Fixes (1280x720, 1920x1080, 2560x1440 + Large Text):**
+  - Opening the **Camp (Build/Craft)** drawer now suppresses the underlying Assignments panel—eliminating mini-portrait peek on the drawer edge, need-gauge tooltip hover leaks, and click-through to survivor job buttons.
+  - Bottom-bar buttons (*Save*, *Menu*, *Restart*, *Camp*, *Journal*) are now properly disabled whenever a modal overlay is open, preventing drawers from opening behind chapter cards or story modals.
+  - Added smooth scroll views and Large-text-safe header heights to both the **Build** and **Craft** tabs, plus hover reasons on disabled Build/Craft buttons.
+- **Full Scrollable Epilogue:**
+  - Removed the 2-paragraph truncation on the Day 95 full-year and demo epilogue screens. All generated epilogue paragraphs—including seasonal expedition recaps—plus *The Mercers Afterward* arcs and *Choices That Mattered* now render inside a clean scroll region with a quiet *"Scroll for more ↓"* cue.
+- **First-Time Contextual Guidance Tips:**
+  - Added 6 brief, grounded, one-time dismissible notes (*Choose Your Pace* on Menu, *Reading the Camp* for need gauges, *Camp Projects* on Build, *Workshop Gear* on Craft, *Seasonal Scouting* on expeditions, and *The Pass Changes* on season transitions).
+  - Seen flags and enable state persist in the isolated per-profile file (`hard-winter-camp-profile.txt`); **Settings** now includes a **Guidance tips** On/Off toggle and **Reset tips** button.
+- **Save Compatibility & Perf Verification:**
+  - Added fixture-based migration tests confirming pre-seasons v2, pre-expeditions v1 (with unknown fields), and early-spring v3 saves load cleanly, map legacy expedition sites to the active season, and continue playing without errors.
+  - Verified 5-survivor Autumn scene with weather/frost/leaves at native **2560x1440** holds a steady **6.94 ms/frame** (~144 FPS VSync).
+
+---
+
 ## Seasonal Expeditions, Footer & Epilogue Polish
 
 - **10 New Seasonal Expedition Sites (15 Total Across the Year):**
