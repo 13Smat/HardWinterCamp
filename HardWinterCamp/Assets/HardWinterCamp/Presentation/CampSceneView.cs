@@ -294,6 +294,29 @@ namespace HardWinterCamp.Presentation
                     }
                 }
             }
+            if (state.HasBuilding(BuildingId.FishingWeir))
+            {
+                // Sparkling creek pool & V-shaped wooden weir stakes on the east clearing edge
+                RectAt(ox, oy, 260, 100, 26, 12, new Color(0.24f, 0.52f, 0.72f, 0.90f));
+                float glint = Mathf.Sin(time * 3.5f) * 0.25f + 0.75f;
+                RectAt(ox, oy, 266, 104, 8, 1, new Color(0.76f, 0.92f, 1f, 0.65f * glint));
+                Color weirWood = new Color(0.54f, 0.38f, 0.22f);
+                RectAt(ox, oy, 263, 99, 2, 10, weirWood);
+                RectAt(ox, oy, 270, 102, 2, 8, weirWood);
+                RectAt(ox, oy, 277, 102, 2, 8, weirWood);
+                RectAt(ox, oy, 283, 99, 2, 10, weirWood);
+                RectAt(ox, oy, 264, 103, 20, 1, new Color(0.68f, 0.52f, 0.34f));
+            }
+            if (state.HasBuilding(BuildingId.ShadeCanopy))
+            {
+                // Cedar posts, canvas sun-canopy & cool water cistern beside central clearing
+                RectAt(ox, oy, 134, 126, 22, 10, new Color(0.10f, 0.12f, 0.14f, 0.28f)); // shade shadow
+                RectAt(ox, oy, 135, 118, 2, 14, new Color(0.52f, 0.36f, 0.20f));
+                RectAt(ox, oy, 153, 118, 2, 14, new Color(0.52f, 0.36f, 0.20f));
+                RectAt(ox, oy, 133, 116, 24, 5, new Color(0.84f, 0.78f, 0.64f)); // canvas tarp
+                RectAt(ox, oy, 133, 116, 24, 1, new Color(0.94f, 0.89f, 0.76f));
+                RectAt(ox, oy, 142, 126, 8, 6, new Color(0.32f, 0.56f, 0.74f)); // cistern
+            }
             BuildingDef active = BuildingCatalog.ActiveProject(state);
             if (active != null)
             {
@@ -407,6 +430,29 @@ namespace HardWinterCamp.Presentation
 
         void DrawSnowfall(GameState state, float ox, float oy, float time, bool storm)
         {
+            if (state.Season == Season.Summer)
+            {
+                bool smoky = storm || (state.Day >= 58 && state.Day <= 66);
+                Color prevS = GUI.color;
+                if (smoky)
+                {
+                    GUI.color = new Color(0.76f, 0.48f, 0.24f, storm ? 0.20f : 0.10f);
+                    GUI.DrawTexture(new Rect(ox, oy, W * Scale, H * Scale), _pixel);
+                }
+                int moteCount = smoky ? 34 : 16;
+                for (int i = 0; i < moteCount; i++)
+                {
+                    float speed = smoky ? 14f : 6f;
+                    float x = ((i * 59 + time * (smoky ? 18f : 7f) + Mathf.Sin(time * 0.9f + i) * 4f) % W + W) % W;
+                    float y = ((i * 37 + time * speed) % H + H) % H;
+                    GUI.color = smoky
+                        ? new Color(0.86f, 0.76f, 0.64f, 0.36f)
+                        : new Color(1f, 0.94f, 0.68f, 0.26f);
+                    GUI.DrawTexture(new Rect(ox + x * Scale, oy + y * Scale, 1.5f * Scale * 0.5f, 1.5f * Scale * 0.5f), _pixel);
+                }
+                GUI.color = prevS;
+                return;
+            }
             if (state.Season == Season.Spring)
             {
                 int dropCount = storm ? 70 : 12;
@@ -730,12 +776,21 @@ namespace HardWinterCamp.Presentation
                         if (h == 3) c = Color.Lerp(c, new Color(0.30f, 0.25f, 0.20f), 0.35f);
                         else if (h == 17) c = Color.Lerp(c, new Color(0.50f, 0.58f, 0.42f), 0.30f);
                     }
-                    else
+                    else if (stage == 2)
                     {
                         c = new Color(0.36f, 0.50f, 0.31f);
                         if (h < 6) c = new Color(0.42f, 0.57f, 0.35f);
                         else if (h == 12 || h == 29) c = new Color(0.31f, 0.44f, 0.27f);
                         else if (h == 44) c = new Color(0.44f, 0.37f, 0.28f);
+                    }
+                    else
+                    {
+                        // Stage 3: High Summer sunlit golden-green meadow & wildflowers
+                        c = new Color(0.46f, 0.56f, 0.30f);
+                        if (h < 7) c = new Color(0.54f, 0.62f, 0.33f);
+                        else if (h == 12 || h == 29) c = new Color(0.38f, 0.49f, 0.26f);
+                        else if (h == 44) c = new Color(0.58f, 0.50f, 0.34f);
+                        else if (h == 57 && y > 42 && y < 192 && (x % 7 == 0)) c = new Color(0.88f, 0.78f, 0.34f);
                     }
                     Set(x, y, c);
                 }
@@ -753,7 +808,9 @@ namespace HardWinterCamp.Presentation
             }
             else
             {
-                Color mud = stage == 1 ? new Color(0.34f, 0.27f, 0.21f) : new Color(0.46f, 0.38f, 0.28f);
+                Color mud = stage == 1
+                    ? new Color(0.34f, 0.27f, 0.21f)
+                    : (stage == 2 ? new Color(0.46f, 0.38f, 0.28f) : new Color(0.60f, 0.51f, 0.37f));
                 FillG(156, 114, 9, 80, mud);
                 FillG(52, 107, 102, 7, mud);
                 FillG(166, 107, 104, 7, mud);

@@ -1911,7 +1911,7 @@ namespace HardWinterCamp.Presentation
             cy += 24f;
 
             IReadOnlyList<BuildingDef> all = BuildingCatalog.All;
-            float rowH = 44f;
+            float rowH = 42f;
             for (int i = 0; i < all.Count; i++)
             {
                 BuildingDef def = all[i];
@@ -1998,7 +1998,7 @@ namespace HardWinterCamp.Presentation
             cy += 26f;
 
             IReadOnlyList<CraftRecipeDef> all = CraftCatalog.All;
-            float rowH = 48f;
+            float rowH = 46f;
             for (int i = 0; i < all.Count; i++)
             {
                 CraftRecipeDef def = all[i];
@@ -2439,7 +2439,11 @@ namespace HardWinterCamp.Presentation
             TextAnchor prevAlign = GUI.skin.label.alignment;
             FontStyle prevStyle = GUI.skin.label.fontStyle;
 
-            string roman = ch.Act == 1 ? "ACT I" : (ch.Act == 2 ? "ACT II" : "ACT III");
+            string roman = ch.Act == 1 ? "ACT I"
+                : (ch.Act == 2 ? "ACT II"
+                : (ch.Act == 3 ? "ACT III"
+                : (ch.Act == 4 ? "SEASON II"
+                : (ch.Act == 5 ? "SEASON III" : "CHAPTER " + ch.Act))));
             GUI.skin.label.alignment = TextAnchor.MiddleCenter;
             GUI.skin.label.fontSize = 13;
             DrawTinted(new Rect(x + 32, y + 26, w - 64, 22), roman + "   •   " + ch.Subtitle.ToUpperInvariant(), new Color(0.95f, 0.72f, 0.32f));
@@ -3354,6 +3358,10 @@ namespace HardWinterCamp.Presentation
         {
             if (state.PendingEvent == EventKind.Storm)
             {
+                if (state.Season == Season.Summer)
+                    return "Dry heat and wildfire smoke settle over Ironwood Pass. Outdoor labor risks heat exhaustion.";
+                if (state.Season == Season.Spring)
+                    return "A cold spring squall sweeps the pass with driving rain and slick mud.";
                 return "Snow and wind hit the camp. Outdoor work is dangerous.";
             }
             if (state.PendingEvent == EventKind.Sickness)
