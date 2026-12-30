@@ -104,4 +104,6 @@ Data-driven recipes crafted using Wood/Food + a Craft day:
 | **M5 — Workshop Crafting & Tools** | 5 craftable items (Snares, Snowshoes, Axe Upgrade, Medicine, Warm Clothing) wired into jobs, expeditions, and recovery | **Full gameplay loop** |
 | **M6 — Difficulty & Loss Modes** | Ironwood (permanent) vs Story (reload start of day) in New Game + Pause/Loss UI | **Player accessibility** |
 | **M7 — Character Portraits & Art** | Upgraded procedural pixel portraits with expressions + sharper camp sprites | **Visual polish** |
-| **Post-M7 (Future)** | Full Spring (Days 36–45), Summer (46–70), Autumn (71–95), Steam/itch.io packaging | Next phase after playtesting |
+| **M8 — Need Gauge Readability & Full Spring (Days 36–45)** | Labeled per-person Hunger/Cold/Injury gauges across 1280/1920/2560 + Large text; 4 late-spring beats, spring balance & journal variety | **Complete** |
+| **M9 — Season III: High Summer (Days 46–70)** | Spring→Summer transition, Chapters 5 & 6 (*High Summer* / *Dry Lightning*), 8 Summer story beats, Heat stress & wildfire smoke, 2 Summer buildings (Fishing Weir, Shade Canopy), 2 recipes (Creek Tackle, Canteens & Hats), sunlit summer visuals | **Complete** |
+| **M10 — Season IV: Autumn Harvest (Days 71–95) & Packaging** | Autumn harvest, second-winter prep, final multi-season endings, human audio mix review, Steam/itch.io packaging | Next phase |

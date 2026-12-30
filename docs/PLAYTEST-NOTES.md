@@ -32,3 +32,22 @@ Two full playthroughs were run through the live Windows build via `scripts/hwc-p
 ### 5. [Observation — Noted] Day 17 option ordering (*The Padlocked Larder*)
 - **What happened:** On Day 17, Option 1 is the harsh pragmatic choice (*Padlock the larder*), whereas most earlier beats put the cooperative choice first. A player skimming Option 1 could padlock the larder by habit.
 - **Takeaway:** All three choices carry distinct, meaningful mechanical and narrative stakes (+4 food / -10 bond vs. +6 bond vs. +8 bond / +10 morale), and the hint text clearly flags the cost, so the dilemma itself works well—worth keeping an eye on during human playtesting to see if players read carefully or click Option 1 out of reflex.
+---
+
+## Overnight Playtest & Verification Pass (Dec 30, 2026 — Days 1–70)
+
+### 1. [Fixed] Need bar legibility at 1280×720 and Large Text
+- **What happened:** The previous 3 micro-bars tucked under HP were ~18×4 px and unlabeled, making them unreadable at 1280×720.
+- **Fix:** Expanded survivor rows to 60 virtual px with a dedicated labeled `Hunger | Cold/Heat | Injury` gauge strip with bordered tracks and numeric values. Caught and fixed a 1 px descender clip on the `g` in `Hunger` under Large text. Added regression test `Survivor_need_gauges_are_legible_and_non_overlapping`.
+
+### 2. [Fixed] Spring frost-chill bug & journal sentence wraparound
+- **What happened:** Running full 45-day Spring exposed (a) moderate Spring warmth (< 48) still firing Winter's `"catches a deep chill in the frost"` sickness roll, and (b) Spring journal pools wrapping around on Days 44–45.
+- **Fix:** Scoped frost-chill to Winter (< 48) and cold Spring nights (< 24), expanded Spring and Summer journal opener/closer pools, and added regression test `Spring_moderate_warmth_does_not_trigger_winter_frost_chill`.
+
+### 3. [Fixed] Chapter card eyebrow label on Season III
+- **What happened:** Visual inspection of the Day 46 transition screenshot caught `ACT III` in the gold eyebrow above *Season III: High Summer* (hardcoded 3-act ternary in `DrawChapterCard`).
+- **Fix:** Updated `DrawChapterCard` to display `ACT I–III`, `SEASON II`, `SEASON III`, and `CHAPTER 6` accurately; recaptured and verified the screenshot.
+
+### 4. Balance Snapshot (100 seeds each, commit `5dfda5d`)
+- **Winter (Days 1–20):** sensible 78%, family 85%, hardliner 58%, careless 0%.
+- **Full Campaign (Days 1–70, Winter + Spring + Summer):** sensible 76%, family 77%, hardliner 28%, careless 0%.

@@ -1,5 +1,26 @@
 # What's New in Hard Winter Camp
 
+## Overnight Update — Legible Need Gauges, Full Spring (Days 36–45) & Season III: High Summer (Days 46–70)
+
+The playable campaign now runs **70 in-game days** across three full seasons (**Winter Days 1–20**, **Spring Days 21–45**, and **Summer Days 46–70**), ending in an honest *End of Summer — Autumn Awaits* epilogue.
+
+### 1. Clearly Legible Per-Person Need Gauges
+- Replaced the tiny unlabeled micro-bars under HP with a dedicated, labeled **Hunger / Cold (Heat in Summer) / Injury** gauge strip inside each survivor row, complete with framed tracks, numeric readouts, and hover tooltips.
+- Verified clean and non-overlapping at **1280×720**, **1920×1080**, **2560×1440**, and **1280×720 Large Text** (with layout regression tests).
+
+### 2. Full Spring Completed (Days 36–45)
+- Added 4 grounded late-spring story scenes (*First Furrows*, *The Schoolbook in the Glovebox*, *The Sawyers' Shed*, *Word from the Valley*) covering garden planting, Milo's evening lessons, timber/bridge rebuild, and valley contact.
+- Expanded Spring journal openers and closers so 25 Spring days never repeat sentences, and fixed a spring frost-chill bug where moderate spring warmth could trigger winter frost sickness.
+
+### 3. Season III: High Summer (Days 46–70)
+- **Spring → Summer Transition:** Surviving Day 45 transitions cleanly into **Season III: High Summer** (Chapter 5 *The Open Pass* on Day 46; Chapter 6 *Dry Lightning* on Day 58) with 8 grounded Summer story scenes covering trail hikers, Milo's swimming hole, wildfire smoke on Pine Ridge, a Forest Service hotshot crew, getting the Mercer pickup running, an August cloudburst, and *The Long Table* finale on Day 70.
+- **Summer Systems:** Warm nights cut firewood demand to cooking/watch level; outdoor labor in heatwaves and wildfire smoke builds **Heat** stress (mitigated by Well, Shade Canopy, and Canteens); sheltering in Summer storms takes cover in shaded cabins without burning firewood; foraging and fishing gain a Summer abundance bonus.
+- **2 New Structures (8 total):** **Creek Fishing Weir** (+2 passive food in Spring & Summer) and **Shade Canopy & Cistern** (halves Summer heat stress & +1 nightly morale in Summer), both drawn on the camp map.
+- **2 New Workshop Recipes (7 total):** **Creek Tackle & Hooks** (+1 food per forager in Spring/Summer) and **Canvas Canteens & Hats** (halves Summer heat gain & lowers storm injury risk).
+- **High Summer Visuals:** Sunlit golden-green meadow with wildflowers, sun-baked dirt paths, floating pollen/sun motes on clear days, and copper wildfire haze + drifting ash during smoke days.
+
+---
+
 ## Multi-Hour Campaign Foundation (Seasons, Needs, Building, Crafting & Difficulty)
 
 Hard Winter Camp has expanded from a 20-day winter survival story into the foundation for a multi-hour, four-season campaign (see `docs/ROADMAP.md` for the full 4-season plan).
