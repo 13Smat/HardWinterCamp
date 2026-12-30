@@ -33,6 +33,10 @@ namespace HardWinterCamp.Presentation
         readonly Dictionary<string, Texture2D> _tiles = new Dictionary<string, Texture2D>();
         string _savePath;
         string _profilePath;
+        string _endingsPath;
+        EndingsProgress _endings = new EndingsProgress();
+        bool _endingsOpen;
+        bool _lastRunNewEnding;
         string _telemetryPath;
 
         internal string DataRoot { get; private set; }
@@ -78,10 +82,11 @@ namespace HardWinterCamp.Presentation
                         AdvanceColdOpen();
                     }
                 }
-                else if (_screen == ScreenId.Menu && _settingsOpen && Input.GetKeyDown(KeyCode.Escape))
+                else if (_screen == ScreenId.Menu && (_settingsOpen || _endingsOpen) && Input.GetKeyDown(KeyCode.Escape))
                 {
                     PlayClick();
                     _settingsOpen = false;
+                    _endingsOpen = false;
                 }
                 else if (_screen == ScreenId.Play && Input.GetKeyDown(KeyCode.Escape))
                 {
@@ -166,6 +171,8 @@ namespace HardWinterCamp.Presentation
             Directory.CreateDirectory(root);
             _savePath = Path.Combine(root, "hard-winter-camp-save.json");
             _profilePath = Path.Combine(root, "hard-winter-camp-profile.txt");
+            _endingsPath = Path.Combine(root, "hard-winter-camp-endings.json");
+            _endings = EndingsProgress.Load(_endingsPath);
             _telemetryPath = Path.Combine(root, "hard-winter-camp-telemetry.jsonl");
             _profile = PlayerProfile.LoadOrCreate(_profilePath);
             _profile.HasSave = File.Exists(_savePath);
@@ -275,6 +282,18 @@ namespace HardWinterCamp.Presentation
         internal void SetSettingsOpen(bool open)
         {
             _settingsOpen = open;
+            if (open) _endingsOpen = false;
+        }
+
+        internal void SetEndingsOpen(bool open)
+        {
+            _endingsOpen = open;
+            if (open) _settingsOpen = false;
+        }
+
+        internal List<EndingId> UnlockedEndings()
+        {
+            return _endings != null ? _endings.UnlockedList() : new List<EndingId>();
         }
 
         internal void SetPauseOpen(bool open)
@@ -514,25 +533,33 @@ namespace HardWinterCamp.Presentation
                 cy += 88f;
             }
 
+            bool menuModal = _settingsOpen || _endingsOpen;
             bool menuWasEnabled = GUI.enabled;
-            GUI.enabled = menuWasEnabled && !_settingsOpen;
+            GUI.enabled = menuWasEnabled && !menuModal;
             EnsureSelectedStyle();
             if (GUI.Button(new Rect(x + 64, cy, w - 128, 44), "New winter", _selectedJob))
             {
                 PlayClick();
                 StartNewRun();
             }
-            GUI.enabled = menuWasEnabled && !_settingsOpen && File.Exists(_savePath);
+            GUI.enabled = menuWasEnabled && !menuModal && File.Exists(_savePath);
             if (GUI.Button(new Rect(x + 64, cy + 54, w - 128, 40), "Continue"))
             {
                 PlayClick();
                 ContinueRun();
             }
-            GUI.enabled = menuWasEnabled && !_settingsOpen;
-            if (GUI.Button(new Rect(x + 64, cy + 104, w - 128, 38), "Settings"))
+            GUI.enabled = menuWasEnabled && !menuModal;
+            float halfW = (w - 128f - 10f) * 0.5f;
+            if (GUI.Button(new Rect(x + 64, cy + 104, halfW, 38), "Settings"))
             {
                 PlayClick();
                 _settingsOpen = true;
+            }
+            string endLabel = "Endings (" + (_endings != null ? _endings.UnlockedCount : 0) + "/" + EndingsGallery.All.Length + ")";
+            if (GUI.Button(new Rect(x + 64 + halfW + 10f, cy + 104, halfW, 38), endLabel))
+            {
+                PlayClick();
+                _endingsOpen = true;
             }
             if (GUI.Button(new Rect(x + 64, cy + 150, w - 128, 36), "Restart and clear save"))
             {
@@ -562,11 +589,112 @@ namespace HardWinterCamp.Presentation
             {
                 DrawSettingsModal();
             }
+            else if (_endingsOpen)
+            {
+                DrawEndingsModal();
+            }
         }
 
         void PlayClick()
         {
             if (_audio != null) _audio.PlayClick();
+        }
+
+        
+        void DrawEndingsModal()
+        {
+            DrawModalBackdrop();
+            float w = Mathf.Min(_vw - 64f, 650f);
+            float h = Mathf.Min(_vh - 48f, 540f);
+            float x = (_vw - w) * 0.5f;
+            float y = (_vh - h) * 0.5f;
+            DrawOpaquePanel(new Rect(x, y, w, h), "");
+            Fill(new Rect(x + 2, y + 2, w - 4, 4), new Color(0.95f, 0.72f, 0.32f));
+
+            int prevSize = GUI.skin.label.fontSize;
+            TextAnchor prevAlign = GUI.skin.label.alignment;
+            FontStyle prevStyle = GUI.skin.label.fontStyle;
+
+            int unlocked = _endings != null ? _endings.UnlockedCount : 0;
+            GUI.skin.label.alignment = TextAnchor.MiddleCenter;
+            GUI.skin.label.fontSize = Fs(12);
+            DrawTinted(new Rect(x + 24, y + 16, w - 48, 20), "IRONWOOD PASS  •  ENDINGS GALLERY", new Color(0.95f, 0.72f, 0.32f));
+            GUI.skin.label.fontStyle = FontStyle.Bold;
+            GUI.skin.label.fontSize = Fs(23);
+            DrawTinted(new Rect(x + 24, y + 36, w - 48, 30), unlocked + " of " + EndingsGallery.All.Length + " Endings Discovered", new Color(0.97f, 0.95f, 0.90f));
+            GUI.skin.label.fontStyle = prevStyle;
+            Fill(new Rect(x + 36, y + 74, w - 72, 1), new Color(1f, 1f, 1f, 0.12f));
+
+            float cardX = x + 32f;
+            float cardW = w - 64f;
+            float cardH = 72f;
+            float gap = 8f;
+            float cy = y + 86f;
+
+            for (int i = 0; i < EndingsGallery.All.Length; i++)
+            {
+                EndingGalleryEntry entry = EndingsGallery.All[i];
+                bool isFound = _endings != null && _endings.IsUnlocked(entry.Id);
+                int count = _endings != null ? _endings.CountFor(entry.Id) : 0;
+                Color accent = isFound ? EndingAccent(entry.Id) : new Color(0.32f, 0.36f, 0.42f);
+                Color bg = isFound ? new Color(0.11f, 0.14f, 0.20f, 0.96f) : new Color(0.08f, 0.10f, 0.14f, 0.88f);
+
+                Fill(new Rect(cardX, cy, cardW, cardH), bg);
+                Fill(new Rect(cardX, cy, 4f, cardH), accent);
+
+                Rect crest = new Rect(cardX + 14f, cy + 14f, 44f, 44f);
+                Fill(crest, isFound ? new Color(accent.r * 0.25f, accent.g * 0.25f, accent.b * 0.25f, 1f) : new Color(0.14f, 0.17f, 0.22f, 1f));
+                GUI.skin.label.alignment = TextAnchor.MiddleCenter;
+                GUI.skin.label.fontStyle = FontStyle.Bold;
+                GUI.skin.label.fontSize = Fs(17);
+                DrawTinted(crest, isFound ? (i + 1).ToString() : "?", isFound ? accent : new Color(0.45f, 0.50f, 0.58f));
+
+                GUI.skin.label.alignment = TextAnchor.UpperLeft;
+                if (isFound)
+                {
+                    GUI.skin.label.fontStyle = FontStyle.Bold;
+                    GUI.skin.label.fontSize = Fs(15);
+                    DrawTinted(new Rect(cardX + 68f, cy + 8f, cardW - 210f, 22f), entry.Title, new Color(0.96f, 0.94f, 0.88f));
+
+                    GUI.skin.label.fontStyle = FontStyle.Normal;
+                    GUI.skin.label.fontSize = Fs(11);
+                    GUI.skin.label.alignment = TextAnchor.UpperRight;
+                    DrawTinted(new Rect(cardX + cardW - 148f, cy + 10f, 136f, 18f), entry.Badge, accent);
+                    DrawTinted(new Rect(cardX + cardW - 148f, cy + 28f, 136f, 18f), count == 1 ? "Reached once" : "Reached " + count + "x", new Color(0.64f, 0.69f, 0.76f));
+
+                    GUI.skin.label.alignment = TextAnchor.UpperLeft;
+                    GUI.skin.label.fontSize = Fs(13);
+                    DrawTinted(new Rect(cardX + 68f, cy + 32f, cardW - 214f, 36f), entry.Tagline, new Color(0.84f, 0.87f, 0.92f));
+                }
+                else
+                {
+                    GUI.skin.label.fontStyle = FontStyle.Bold;
+                    GUI.skin.label.fontSize = Fs(15);
+                    DrawTinted(new Rect(cardX + 68f, cy + 8f, cardW - 160f, 22f), "Undiscovered Ending", new Color(0.56f, 0.60f, 0.68f));
+
+                    GUI.skin.label.fontStyle = FontStyle.Normal;
+                    GUI.skin.label.fontSize = Fs(11);
+                    GUI.skin.label.alignment = TextAnchor.UpperRight;
+                    DrawTinted(new Rect(cardX + cardW - 96f, cy + 10f, 84f, 18f), "LOCKED", new Color(0.45f, 0.50f, 0.58f));
+
+                    GUI.skin.label.alignment = TextAnchor.UpperLeft;
+                    GUI.skin.label.fontSize = Fs(13);
+                    DrawTinted(new Rect(cardX + 68f, cy + 32f, cardW - 84f, 36f), "Hint: " + entry.LockedHint, new Color(0.62f, 0.66f, 0.74f));
+                }
+
+                cy += cardH + gap;
+            }
+
+            GUI.skin.label.fontSize = prevSize;
+            GUI.skin.label.alignment = prevAlign;
+            GUI.skin.label.fontStyle = prevStyle;
+
+            EnsureSelectedStyle();
+            if (GUI.Button(new Rect(x + (w - 180f) * 0.5f, y + h - 50f, 180f, 36f), "Done", _selectedJob))
+            {
+                PlayClick();
+                _endingsOpen = false;
+            }
         }
 
         void DrawSettingsModal()
@@ -2200,7 +2328,8 @@ namespace HardWinterCamp.Presentation
 
             GUI.skin.label.alignment = TextAnchor.MiddleCenter;
             GUI.skin.label.fontSize = 13;
-            DrawTinted(new Rect(x + 32, y + 20, w - 64, 20), state.Phase == DayPhase.Won ? "EPILOGUE  •  IRONWOOD PASS" : "EPILOGUE  •  WINTER'S END", accent);
+            string epEyebrow = (state.Phase == DayPhase.Won ? "EPILOGUE  •  IRONWOOD PASS" : "EPILOGUE  •  WINTER'S END") + (_lastRunNewEnding ? "  •  NEW ENDING UNLOCKED" : "");
+            DrawTinted(new Rect(x + 32, y + 20, w - 64, 20), epEyebrow, accent);
 
             GUI.skin.label.fontStyle = FontStyle.Bold;
             GUI.skin.label.fontSize = 28;
@@ -2287,6 +2416,7 @@ namespace HardWinterCamp.Presentation
             _coldOpenIndex = 0;
             _confirmRestart = false;
             _day1HintsDismissed = false;
+            _lastRunNewEnding = false;
             _screen = showColdOpen ? ScreenId.ColdOpen : ScreenId.Play;
             _status = "";
             SaveNow();
@@ -2339,11 +2469,13 @@ namespace HardWinterCamp.Presentation
             if (_sim.State.Phase == DayPhase.Won)
             {
                 _telemetry.WinRun(_sim.State.Day);
+                RecordEnding(_sim.State);
                 ClearSave();
             }
             else if (_sim.State.Phase == DayPhase.Lost)
             {
                 _telemetry.LoseRun(_sim.State.Day);
+                RecordEnding(_sim.State);
                 ClearSave();
             }
             else
@@ -2384,6 +2516,14 @@ namespace HardWinterCamp.Presentation
                 File.Delete(_savePath);
             }
             _profile.HasSave = false;
+        }
+
+        void RecordEnding(GameState state)
+        {
+            if (state == null || _endings == null) return;
+            EndingId eid = state.Ending != EndingId.None ? state.Ending : StoryCatalog.EvaluateEnding(state);
+            _lastRunNewEnding = _endings.Record(eid);
+            _endings.Save(_endingsPath);
         }
 
         void PersistProfile()

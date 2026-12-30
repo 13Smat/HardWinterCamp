@@ -295,11 +295,13 @@ namespace HardWinterCamp.Simulation
             else if (rng.Chance(findChance))
             {
                 res.FoundSupplies = true;
-                ApplySupplyFind(res, def, who, rng, stormScoutOnly);
+                int alt = state != null ? Math.Abs(state.Seed + state.Day * 17 + (int)def.Id * 31) % 2 : 0;
+                ApplySupplyFind(res, def, who, rng, stormScoutOnly, alt);
             }
             else
             {
-                res.ReportText = BuildEmptyReport(def.Id, who, stormScoutOnly);
+                int alt = state != null ? Math.Abs(state.Seed + state.Day * 17 + (int)def.Id * 31) % 2 : 0;
+                res.ReportText = BuildEmptyReport(def.Id, who, stormScoutOnly, alt);
                 res.LogLine = who + " scouts " + def.Name + " and returns empty-handed.";
             }
 
@@ -400,7 +402,7 @@ namespace HardWinterCamp.Simulation
             }
         }
 
-        static void ApplySupplyFind(ExpeditionResult res, ExpeditionSiteDef def, string who, SeededRng rng, bool stormScoutOnly)
+        static void ApplySupplyFind(ExpeditionResult res, ExpeditionSiteDef def, string who, SeededRng rng, bool stormScoutOnly, int alt = 0)
         {
             bool preferWood = stormScoutOnly || def.Id == ExpeditionSite.OldMine || rng.Chance(48);
             int foodSpan = Math.Max(0, def.FoodMax - def.FoodMin);
@@ -426,9 +428,18 @@ namespace HardWinterCamp.Simulation
             switch (def.Id)
             {
                 case ExpeditionSite.FrozenCreek:
-                    res.ReportText = res.FoodGain > 0
-                        ? who + " follows the iced-over bend at Frozen Creek and breaks out rosehips and frozen trout trapped in a shallow eddy. The trail back stays firm underfoot, and the pack feels honest against the cold."
-                        : who + " drags seasoned alder driftwood off the gravel bar at Frozen Creek before the wind shifts. The branches are dry as bone and split cleanly for tonight's hearth.";
+                    if (alt == 1)
+                    {
+                        res.ReportText = res.FoodGain > 0
+                            ? who + " traces animal tracks along the south bank of Frozen Creek and uncovers a hollow stump packed with winter-sweet rosehips and dried nuts. Small weight in the canvas bag, big relief at supper."
+                            : who + " pries sun-bleached cedar limbs free from a beaver dam on Frozen Creek. The bark flakes off dry in the cold, promising bright coals tonight.";
+                    }
+                    else
+                    {
+                        res.ReportText = res.FoodGain > 0
+                            ? who + " follows the iced-over bend at Frozen Creek and breaks out rosehips and frozen trout trapped in a shallow eddy. The trail back stays firm underfoot, and the pack feels honest against the cold."
+                            : who + " drags seasoned alder driftwood off the gravel bar at Frozen Creek before the wind shifts. The branches are dry as bone and split cleanly for tonight's hearth.";
+                    }
                     break;
                 case ExpeditionSite.StrandedBus:
                     res.ReportText = res.FoodGain > 0
@@ -464,7 +475,7 @@ namespace HardWinterCamp.Simulation
             }
         }
 
-        static string BuildEmptyReport(ExpeditionSite site, string who, bool stormScoutOnly)
+        static string BuildEmptyReport(ExpeditionSite site, string who, bool stormScoutOnly, int alt = 0)
         {
             string weather = stormScoutOnly ? " in blowing whiteout" : " under a flat winter sky";
             switch (site)

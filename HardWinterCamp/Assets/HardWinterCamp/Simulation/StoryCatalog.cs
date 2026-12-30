@@ -75,6 +75,7 @@ namespace HardWinterCamp.Simulation
         public string RequiresSurvivorName;
         public string[] RequiresLiving;
         public string DefaultBody;
+        public List<string> SeedAlternates = new List<string>();
         public List<BodyVariant> Variants = new List<BodyVariant>();
         public List<StoryOptionDef> Options = new List<StoryOptionDef>();
 
@@ -137,6 +138,14 @@ namespace HardWinterCamp.Simulation
                     {
                         return Variants[i].Body;
                     }
+                }
+            }
+            if (state != null && SeedAlternates != null && SeedAlternates.Count > 0)
+            {
+                int slot = (Math.Abs(state.Seed) + Day) % (1 + SeedAlternates.Count);
+                if (slot > 0)
+                {
+                    return SeedAlternates[slot - 1];
                 }
             }
             return DefaultBody;
@@ -205,6 +214,10 @@ namespace HardWinterCamp.Simulation
                 Title = "The Dead Radio",
                 Speaker = "David Mercer",
                 DefaultBody = "Up in the lookout loft, David finds a hand-crank forestry radio wrapped in stiff oilcloth. The aerial wire is snapped clean off and green corrosion crusts the battery posts. Clara says the county plow crew broadcasts weather clearances on the forestry band—if the box still has a voice, it is the only way you will hear them coming before the snow closes the ridge.",
+                SeedAlternates = new List<string>
+                {
+                    "Behind a crate of rusted wedges in the lookout loft, David uncovers an old forestry transceiver in a dented cedar box. Its dial glass is cracked and the lead wire hangs loose, but the brass crank still turns smoothly. Clara reminds him the county road crew checks in on that band—if it can catch even static, you will know when the plows start climbing."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -251,6 +264,10 @@ namespace HardWinterCamp.Simulation
                 Title = "Shadows by the Palisade",
                 Speaker = "Milo Mercer",
                 DefaultBody = "At dusk the wind begins to moan through the notched timber posts of the palisade. Milo presses his sleeve against the frosted pane, watching the pine shadows stretch across the snow. \"Something is moving out by the gate,\" he says softly, shoulders drawn tight around his ears. It is only drifting spindrift, yet the dark beyond the fire looks vast to an eleven-year-old.",
+                SeedAlternates = new List<string>
+                {
+                    "Just after sundown, a sudden gust rattles the gate latch and knocks a drift of snow off the lookout eaves. Milo pulls his knees up on the bunk, staring past the frost ferns on the glass. \"There's something out past the pines,\" he whispers, gripping David's coat sleeve. The yard is empty, yet the forest feels pressed right against the fence tonight."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -449,6 +466,10 @@ namespace HardWinterCamp.Simulation
                 Title = "Thirty-Seven in the Snow",
                 Speaker = "David Mercer",
                 DefaultBody = "When David checks the pencil tally on the doorframe, he stops cold: it is Clara's thirty-seventh birthday. At the bottom of the truck's glovebox duffel sits one dented tin of sliced peaches and half a beeswax birthday candle from last autumn. Clara has been rationing her own cup of broth since Tuesday so Milo gets the thicker ladle. Spending the tin tonight feels reckless, and ignoring the date feels worse.",
+                SeedAlternates = new List<string>
+                {
+                    "While sharpening a stove-stick by the lantern, David glances at the calendar scratches on the wall and realizes it is Clara's thirty-seventh birthday. Tucked inside the canvas tool roll from the truck is one last dented can of sliced peaches and a stub of beeswax candle. Clara is asleep by the fire, worn thin from keeping everyone warm."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -497,6 +518,10 @@ namespace HardWinterCamp.Simulation
                 Title = "The Locked Pantry",
                 Speaker = "Milo Mercer",
                 DefaultBody = "Behind the collapsed rafters of the second cabin, Milo spots a steel-banded foreman's pantry through a crawlspace barely wide enough for a boy's shoulders. Tin cans glint behind the rusted wire mesh—beans, lard, maybe salt pork. The beams overhead groan whenever the ridge wind shifts. You can burn dry timber to pry the floorboards from above, send Milo under the timber, or walk away.",
+                SeedAlternates = new List<string>
+                {
+                    "While gathering fallen shingles behind the second cabin, Milo spots an iron-hinged foreman's larder beneath a collapsed beam. The gap is only wide enough for a kid to wriggle through, and dusty jars of beans and salt pork glint behind the wire screen. The rafters above creak whenever the wind shifts."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef
@@ -1113,6 +1138,10 @@ namespace HardWinterCamp.Simulation
                 Title = "The Last Two Nights",
                 Speaker = "Milo Mercer",
                 DefaultBody = "A final January whiteout slams into Ironwood Pass just as distant yellow strobes flicker somewhere down the lower switchback. The county plow is two miles out and fighting ten-foot drifts. Your cabin walls shudder, the stove is eating dry pine faster than you can split it, and Milo grips the windowsill whispering, \"They're almost here.\" Everything comes down to how you cross the last forty-eight hours.",
+                SeedAlternates = new List<string>
+                {
+                    "A bitter January whiteout swallows Ironwood Pass just as faint amber strobes pulse through the fog two miles down the switchbacks. The county plow is grinding through shoulder-high drifts, forty-eight hours from your gate. Every timber in the cabin groans under the wind, and the last two nights will test whatever is left in the woodpile and in each other."
+                },
                 Options = new List<StoryOptionDef>
                 {
                     new StoryOptionDef

@@ -17,6 +17,7 @@ namespace HardWinterCamp.Simulation
         Repeat,
         Next,
         Settings,
+        Endings,
         Intro,
         Skip,
         Expedition,
@@ -141,6 +142,10 @@ namespace HardWinterCamp.Simulation
                     break;
                 case "settings":
                     parsed.Verb = PlaytestVerb.Settings;
+                    parsed.Argument1 = parts.Length >= 2 ? parts[1].ToLowerInvariant() : "open";
+                    break;
+                case "endings":
+                    parsed.Verb = PlaytestVerb.Endings;
                     parsed.Argument1 = parts.Length >= 2 ? parts[1].ToLowerInvariant() : "open";
                     break;
                 case "intro":

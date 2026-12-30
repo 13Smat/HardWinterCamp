@@ -299,6 +299,13 @@ namespace HardWinterCamp.Presentation
                     }
                     _game.SetSettingsOpen(command.Argument1 != "close");
                     return false;
+                case PlaytestVerb.Endings:
+                    if (_game.ScreenName != "Menu")
+                    {
+                        _game.ReturnToMenu();
+                    }
+                    _game.SetEndingsOpen(command.Argument1 != "close");
+                    return false;
                 case PlaytestVerb.Continue:
                     if (!_game.SaveExists)
                     {
@@ -410,6 +417,14 @@ namespace HardWinterCamp.Presentation
             Field(sb, "status", _game.StatusText, true);
             Field(sb, "dataDir", _game.DataRoot, true);
             sb.Append("  \"saveExists\": ").Append(_game.SaveExists ? "true" : "false").Append(",\n");
+            sb.Append("  \"unlockedEndings\": [");
+            var unlockedEnds = _game.UnlockedEndings();
+            for (int ui = 0; ui < unlockedEnds.Count; ui++)
+            {
+                if (ui > 0) sb.Append(", ");
+                sb.Append('"').Append(unlockedEnds[ui].ToString()).Append('"');
+            }
+            sb.Append("],\n");
             Field(sb, "screenshot", screenshot, true);
 
             GameSim sim = _game.Sim;
