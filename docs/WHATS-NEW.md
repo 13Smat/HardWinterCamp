@@ -16,7 +16,7 @@
 ## 3D Walking Overhaul & Camp Visual Polish (`3d-camp` Branch, Dec 30, 2026)
 
 - **Natural 3D walking & locomotion:**
-  - Replaced the earlier CMU `07_01.bvh` retarget with a clean world-vector retarget of **CMU Mocap `02_01.bvh`** (`Anim_Walk.fbx`, 1.16 m/s natural snow walk) plus a slower, hunched **injured walk** (`Anim_WalkInjured.fbx`, 0.94 m/s) for high-injury or severe-cold survivors.
+  - Replaced the earlier CMU `07_01.bvh` retarget with a clean world-vector retarget of **CMU Mocap `07_02.bvh`** (`Anim_Walk.fbx`, 1.16 m/s natural snow walk) plus a slower, hunched **injured walk** (`Anim_WalkInjured.fbx`, 0.94 m/s) for high-injury or severe-cold survivors.
   - Fixed the MPFB2 A-pose vs. Mixamo T-pose arm bind offset so arms hang and swing naturally instead of splaying wide, grounded stance feet to `z = 0` with a smooth cyclic loop seam, and left finger bones at neutral rest.
   - Enabled Unity Humanoid **Foot IK** and **Height From Feet** (`Y = 0` grounding), tuned NavMesh speeds to grounded snow walking (1.26 m/s adult, 1.08 m/s Milo with quicker child cadence), eliminated `Anim_Run` bleed during normal walks, added Animator `Speed` damping, and slowed movement smoothly on sharp turns to stop sideways skating.
 - **Firepit & fire tenders:**
