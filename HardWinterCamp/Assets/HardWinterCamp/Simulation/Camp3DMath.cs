@@ -345,7 +345,7 @@ namespace HardWinterCamp.Simulation
         /// <summary>
         /// Natural horizontal speed (m/s) baked into our retargeted CMU mocap walk/injured/run clips.
         /// </summary>
-        public const float WalkClipNaturalSpeedMps = 1.008f;
+        public const float WalkClipNaturalSpeedMps = 1.616f;
         public const float InjuredWalkClipNaturalSpeedMps = 1.225f;
         public const float RunClipNaturalSpeedMps = 3.665f;
 
@@ -363,11 +363,36 @@ namespace HardWinterCamp.Simulation
         /// </summary>
         public static string SelectTurnClipState(float angleToPathDeg, float signedAngleDeg)
         {
+            return SelectTurnClipState(angleToPathDeg, signedAngleDeg, false);
+        }
+
+        /// <summary>
+        /// Same selection, but a reversal that starts while already walking uses Walking Turn 180
+        /// so the feet step through the turn. A reversal that starts from idle keeps the standing turn.
+        /// </summary>
+        public static string SelectTurnClipState(float angleToPathDeg, float signedAngleDeg, bool walking)
+        {
             float absAngle = Math.Abs(angleToPathDeg);
             if (absAngle < TurnClipMinAngleDeg) return null;
             bool right = signedAngleDeg > 0f;
-            if (absAngle >= TurnClipReversalAngleDeg) return right ? "TurnRight180" : "TurnLeft180";
+            if (absAngle >= TurnClipReversalAngleDeg)
+            {
+                if (walking) return right ? "WalkTurnRight180" : "WalkTurnLeft180";
+                return right ? "TurnRight180" : "TurnLeft180";
+            }
             return right ? "TurnRight90" : "TurnLeft90";
+        }
+
+        public static float TurnClipDurationSeconds(string state)
+        {
+            if (state == "WalkTurnLeft180" || state == "WalkTurnRight180") return 1.000f;
+            if (state == "TurnLeft180" || state == "TurnRight180") return 1.633f;
+            return 0.933f;
+        }
+
+        public static bool IsWalkingTurnState(string state)
+        {
+            return state == "WalkTurnLeft180" || state == "WalkTurnRight180";
         }
 
         public static float TurnRateDegPerSec(float angleToPathDeg)

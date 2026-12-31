@@ -41,6 +41,6 @@ Generated with Blender 4.2 + [MPFB2 (MakeHuman Plugin for Blender)](https://gith
 
 ## Mixamo animations
 
-Walk, injured walk, run, breathing idle, turns, kneel, picking up, and the downward axe swing come from [Mixamo](https://www.mixamo.com) (Adobe), downloaded on the Y Bot skeleton, FBX for Unity, without skin.
+Walk, injured walk, run, breathing idle, turns (including Walking Turn 180), kneel, picking up, and the downward axe swing come from [Mixamo](https://www.mixamo.com) (Adobe), downloaded on the Y Bot skeleton, FBX for Unity, without skin.
 
 Mixamo animations may be used in games and other projects. The raw animation files may not be redistributed, so the FBX files are not stored in this public repository. See [MIXAMO-SETUP.md](MIXAMO-SETUP.md) for the exact download names and import settings. The older CMU clips remain in the repo as the previous locomotion source.

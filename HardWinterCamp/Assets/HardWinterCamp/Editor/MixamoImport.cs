@@ -12,6 +12,10 @@ namespace HardWinterCamp.Editor
         static readonly string[] Files =
         {
             "Y Bot@Walking.fbx",
+            "Y Bot@Standing Walk Forward.fbx",
+            "Y Bot@Male Hurried Walk.fbx",
+            "Y Bot@Happy Walk.fbx",
+            "Y Bot@Walking Turn 180.fbx",
             "Y Bot@Injured Walk.fbx",
             "Y Bot@Running.fbx",
             "Y Bot@Breathing Idle.fbx",
@@ -41,8 +45,9 @@ namespace HardWinterCamp.Editor
                 imp.importAnimation = true;
                 imp.sourceAvatar = null;
 
-                bool loop = file.Contains("Walking") || file.Contains("Injured Walk") || file.Contains("Running") || file.Contains("Breathing Idle");
-                bool locomotion = file.Contains("Walking") || file.Contains("Injured Walk") || file.Contains("Running");
+                bool turn = file.Contains("Turn");
+                bool loop = !turn && (file.Contains("Walking") || file.Contains("Walk") || file.Contains("Running") || file.Contains("Breathing Idle"));
+                bool locomotion = file.Contains("Walking") || file.Contains("Walk") || file.Contains("Running");
                 var clips = imp.defaultClipAnimations;
                 if (imp.clipAnimations != null && imp.clipAnimations.Length > 0) clips = imp.clipAnimations;
                 if (clips != null)
@@ -52,7 +57,6 @@ namespace HardWinterCamp.Editor
                         clips[i].loopTime = loop;
                         clips[i].loopPose = loop;
                         // Locomotion keeps extracted XZ root motion. Turns keep root rotation so the clip can yaw the body.
-                        bool turn = file.Contains("Turn");
                         clips[i].lockRootRotation = !turn;
                         clips[i].keepOriginalOrientation = false;
                         clips[i].lockRootHeightY = true;

@@ -60,7 +60,7 @@ namespace HardWinterCamp.Editor
             if (ctrl == null) throw new FileNotFoundException(CtrlPath);
 
             var idle = LoadClip(Mixamo + "/Y Bot@Breathing Idle.fbx");
-            var walk = LoadClip(Mixamo + "/Y Bot@Walking.fbx");
+            var walk = LoadClip(Mixamo + "/Y Bot@Male Hurried Walk.fbx");
             var injured = LoadClip(Mixamo + "/Y Bot@Injured Walk.fbx");
             var run = LoadClip(Mixamo + "/Y Bot@Running.fbx");
             var chop = LoadClip(Mixamo + "/Y Bot@Standing Melee Attack Downward.fbx");
@@ -68,6 +68,7 @@ namespace HardWinterCamp.Editor
             var tend = LoadClip(Mixamo + "/Y Bot@Kneel.fbx");
             var left90 = LoadClip(Mixamo + "/Y Bot@Left Turn 90.fbx");
             var left180 = LoadClip(Mixamo + "/Y Bot@Left Turn.fbx");
+            var walk180 = LoadClip(Mixamo + "/Y Bot@Walking Turn 180.fbx");
 
             bool hasTurning = false;
             foreach (var p in ctrl.parameters) if (p.name == "Turning") hasTurning = true;
@@ -100,6 +101,9 @@ namespace HardWinterCamp.Editor
             EnsureTurn(sm, "TurnRight90", left90, true, new Vector3(620f, 20f, 0f));
             EnsureTurn(sm, "TurnLeft180", left180, false, new Vector3(620f, 80f, 0f));
             EnsureTurn(sm, "TurnRight180", left180, true, new Vector3(620f, 140f, 0f));
+            // The downloaded Walking Turn 180 clip turns right in Unity; mirror it for left reversals.
+            EnsureTurn(sm, "WalkTurnLeft180", walk180, true, new Vector3(820f, 80f, 0f));
+            EnsureTurn(sm, "WalkTurnRight180", walk180, false, new Vector3(820f, 140f, 0f));
 
             var any = sm.anyStateTransitions;
             for (int i = 0; i < any.Length; i++)

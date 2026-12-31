@@ -161,6 +161,8 @@ namespace HardWinterCamp.Presentation
                 _targetPos = desired;
                 _hasTarget = true;
                 _pendingMove = false;
+                _redirectPending = false;
+                _redirectWasWalking = false;
                 if (snapImmediate)
                 {
                     _agent.Warp(desired);
@@ -182,6 +184,14 @@ namespace HardWinterCamp.Presentation
                 _targetPos = desired;
                 _moveDelayTimer = Camp3DMovement.StaggerDelaySeconds(SurvivorId);
                 _pendingMove = true;
+                if (_useModelRig)
+                {
+                    _redirectWasWalking = (_redirectPending && _redirectWasWalking)
+                        || _smoothedSpeed > Camp3DMovement.WalkThresholdMps;
+                    _redirectPending = true;
+                    // A character already walking should respond without another departure delay.
+                    if (_redirectWasWalking) _moveDelayTimer = 0f;
+                }
             }
         }
 
@@ -218,14 +228,39 @@ namespace HardWinterCamp.Presentation
             if (_smoothedSpeed < 0.02f) _smoothedSpeed = 0f;
 
             bool activelyNavigating = _agent.isOnNavMesh && !_pendingMove && (_agent.pathPending || _agent.remainingDistance > _agent.stoppingDistance + 0.08f);
+            // A turn must finish even if the agent briefly loses its desired velocity
+            // or the new destination is reached while the turn is playing.
+            bool endedTurnThisFrame = false;
+            if (_turning)
+            {
+                _turnTimer -= Time.deltaTime;
+                if (_turnTimer <= 0f)
+                {
+                    EndTurnClip();
+                    endedTurnThisFrame = true;
+                }
+            }
             _activelyNavigating = activelyNavigating;
             IsWalking = activelyNavigating || _smoothedSpeed > Camp3DMovement.WalkThresholdMps;
 
             // Turn-slowdown + smooth turning: pivot cleanly instead of ice-skating sideways on sharp turns
             float baseSpeed = MatchedWalkSpeed(_injured, _cold);
+            bool holdForRedirect = _redirectPending && (_pendingMove || !_agent.isOnNavMesh || _agent.pathPending);
             Vector3 desiredVel = _agent.isOnNavMesh ? _agent.desiredVelocity : Vector3.zero;
             desiredVel.y = 0f;
-            if (activelyNavigating && desiredVel.sqrMagnitude > 0.02f)
+            if (activelyNavigating && !_agent.pathPending && desiredVel.sqrMagnitude <= 0.02f)
+            {
+                Vector3 steering = _agent.steeringTarget - transform.position;
+                steering.y = 0f;
+                if (_agent.hasPath && steering.sqrMagnitude > 0.01f)
+                    desiredVel = steering.normalized * 0.2f;
+            }
+            if (holdForRedirect)
+            {
+                // Keep facing the previous direction until the new path is ready.
+                // Never choose a turn from the previous path's desired velocity.
+            }
+            else if (activelyNavigating && desiredVel.sqrMagnitude > 0.02f)
             {
                 Vector3 desiredDir = desiredVel.normalized;
                 float angleToPath = Vector3.Angle(transform.forward, desiredDir);
@@ -234,14 +269,15 @@ namespace HardWinterCamp.Presentation
                 Quaternion look = Quaternion.LookRotation(desiredDir, Vector3.up);
                 float signedAngle = Vector3.SignedAngle(transform.forward, desiredDir, Vector3.up);
                 if (_turnCooldown > 0f) _turnCooldown -= dt;
-                if (_turning)
+                if (_turning || endedTurnThisFrame)
                 {
-                    _turnTimer -= dt;
-                    if (_turnTimer <= 0f) EndTurnClip();
+                    // Root motion from the turn clip supplies rotation and, for walking turns, translation.
                 }
-                else if (_useModelRig && ExternalAnimator != null && _turnCooldown <= 0f && Camp3DMovement.SelectTurnClipState(angleToPath, signedAngle) != null)
+                else if (_useModelRig && ExternalAnimator != null && !_agent.pathPending && _turnCooldown <= 0f && Camp3DMovement.SelectTurnClipState(angleToPath, signedAngle) != null)
                 {
-                    BeginTurnClip(signedAngle, angleToPath >= Camp3DMovement.TurnClipReversalAngleDeg);
+                    bool walking = _smoothedSpeed > Camp3DMovement.WalkThresholdMps
+                        || (_redirectPending && _redirectWasWalking);
+                    BeginTurnClip(signedAngle, angleToPath >= Camp3DMovement.TurnClipReversalAngleDeg, walking);
                 }
                 else
                 {
@@ -274,12 +310,20 @@ namespace HardWinterCamp.Presentation
                 }
             }
 
+            bool redirectedWalking = _redirectPending && _redirectWasWalking;
+            if (_redirectPending && !holdForRedirect)
+            {
+                _redirectPending = false;
+                _redirectWasWalking = false;
+            }
             // Speed-matched stride phase & smooth walk blend
             float targetBlend = Mathf.Clamp01(_smoothedSpeed / Mathf.Max(0.4f, baseSpeed));
             _walkBlend = Mathf.Lerp(_walkBlend, targetBlend, 1f - Mathf.Exp(-8f * dt));
             _stridePhase = Camp3DMovement.AdvanceStridePhase(_stridePhase, distMoved, Camp3DMovement.StrideLengthMeters(_isChild));
 
             float stateSpeed = activelyNavigating ? Mathf.Max(_smoothedSpeed, Camp3DMovement.WalkThresholdMps + 0.10f) : _smoothedSpeed;
+            if (redirectedWalking || _walkingTurn)
+                stateSpeed = Mathf.Max(stateSpeed, Camp3DMovement.WalkThresholdMps + 0.10f);
             CurrentAnimState = Camp3DMovement.MapPoseToAnimState(_pose, stateSpeed, IsSick, _injured);
             _workTimer += dt;
 
@@ -287,7 +331,11 @@ namespace HardWinterCamp.Presentation
             if (ExternalAnimator != null)
             {
                 float targetLoc = 0f;
-                if (activelyNavigating && desiredVel.sqrMagnitude > 0.01f)
+                if (holdForRedirect && redirectedWalking)
+                {
+                    targetLoc = 1.0f;
+                }
+                else if (activelyNavigating && desiredVel.sqrMagnitude > 0.01f)
                 {
                     float rem = _agent.pathPending ? 2.0f : _agent.remainingDistance;
                     // Keep stepping through turns and reversals; only ease out on arrival.
@@ -701,11 +749,16 @@ namespace HardWinterCamp.Presentation
             return speed;
         }
 
-        void BeginTurnClip(float signedAngleDeg, bool reversal)
+        bool _walkingTurn;
+        bool _redirectPending;
+        bool _redirectWasWalking;
+
+        void BeginTurnClip(float signedAngleDeg, bool reversal, bool walking)
         {
-            string state = Camp3DMovement.SelectTurnClipState(reversal ? 180f : 90f, signedAngleDeg);
+            string state = Camp3DMovement.SelectTurnClipState(reversal ? 180f : 90f, signedAngleDeg, walking);
             _turning = true;
-            _turnTimer = reversal ? 1.633f : 0.933f;
+            _walkingTurn = Camp3DMovement.IsWalkingTurnState(state);
+            _turnTimer = Camp3DMovement.TurnClipDurationSeconds(state);
             ExternalAnimator.SetBool("Turning", true);
             ExternalAnimator.CrossFadeInFixedTime(state, 0.08f, 0);
         }
@@ -713,7 +766,14 @@ namespace HardWinterCamp.Presentation
         void EndTurnClip()
         {
             _turning = false;
+            _walkingTurn = false;
             _turnCooldown = 0.25f;
+            if (_agent != null && _agent.isOnNavMesh)
+            {
+                _agent.nextPosition = transform.position;
+                _agent.speed = MatchedWalkSpeed(_injured, _cold);
+                if (!_pendingMove && _hasTarget) _agent.SetDestination(_targetPos);
+            }
             if (ExternalAnimator == null) return;
             ExternalAnimator.SetBool("Turning", false);
             ExternalAnimator.CrossFadeInFixedTime(_injured ? "LocomotionInjured" : "Locomotion", 0.12f, 0);
@@ -768,9 +828,28 @@ namespace HardWinterCamp.Presentation
             deltaPos.y = 0f;
             _lastRootDelta = deltaPos.magnitude;
 
+            if (_redirectPending && !_turning)
+            {
+                // Hold position while the redirected path is calculated.
+                _agent.nextPosition = transform.position;
+                return;
+            }
+
             if (_turning)
             {
                 transform.rotation = transform.rotation * deltaRot;
+                // Walking Turn 180 carries the body forward through the steps. Standing turns stay planted.
+                if (_walkingTurn && deltaPos.sqrMagnitude > 1e-8f)
+                {
+                    Vector3 candidate = transform.position + deltaPos;
+                    candidate.y = _agent.nextPosition.y;
+                    if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 0.6f, NavMesh.AllAreas))
+                    {
+                        candidate.x = hit.position.x;
+                        candidate.z = hit.position.z;
+                    }
+                    transform.position = candidate;
+                }
                 _agent.nextPosition = transform.position;
                 return;
             }

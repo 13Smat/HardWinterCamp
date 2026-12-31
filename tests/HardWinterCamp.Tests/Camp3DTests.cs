@@ -204,6 +204,22 @@ namespace HardWinterCamp.Tests
         }
 
         [Fact]
+        public void SelectTurnClipState_WalkingReversalUsesSteppingTurn_IdleReversalUsesStandingTurn()
+        {
+            Assert.Equal("WalkTurnLeft180", Camp3DMovement.SelectTurnClipState(140f, -180f, true));
+            Assert.Equal("WalkTurnRight180", Camp3DMovement.SelectTurnClipState(180f, 180f, true));
+            Assert.Equal("TurnLeft180", Camp3DMovement.SelectTurnClipState(140f, -180f, false));
+            Assert.Equal("TurnRight180", Camp3DMovement.SelectTurnClipState(180f, 180f, false));
+            Assert.Equal("TurnLeft90", Camp3DMovement.SelectTurnClipState(90f, -90f, true));
+            Assert.Equal("TurnRight90", Camp3DMovement.SelectTurnClipState(90f, 90f, true));
+            Assert.Null(Camp3DMovement.SelectTurnClipState(40f, -40f, true));
+            Assert.Equal(1.000f, Camp3DMovement.TurnClipDurationSeconds("WalkTurnLeft180"), 3);
+            Assert.Equal(1.633f, Camp3DMovement.TurnClipDurationSeconds("TurnRight180"), 3);
+            Assert.True(Camp3DMovement.IsWalkingTurnState("WalkTurnRight180"));
+            Assert.False(Camp3DMovement.IsWalkingTurnState("TurnLeft180"));
+        }
+
+        [Fact]
         public void PlaytestCommandParser_Parses3DViewCameraAndNightCommands()
         {
             Assert.True(PlaytestCommandParser.TryParse("view 3d", out var c1, out _));
