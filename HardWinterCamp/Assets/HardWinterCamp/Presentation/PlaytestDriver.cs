@@ -110,7 +110,7 @@ namespace HardWinterCamp.Presentation
             yield return null;
             // Wait for walk and dusk animations to finish so captures show settled poses.
             float settleDeadline = Time.realtimeSinceStartup + 3f;
-            while (_game != null && !_game.SceneSettled && Time.realtimeSinceStartup < settleDeadline)
+            while (_game != null && !_game.SceneSettled && _recordRoutine == null && Time.realtimeSinceStartup < settleDeadline)
             {
                 yield return null;
             }
