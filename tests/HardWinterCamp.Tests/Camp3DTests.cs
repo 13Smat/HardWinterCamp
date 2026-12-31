@@ -156,6 +156,32 @@ namespace HardWinterCamp.Tests
             Assert.True(Camp3DMovement.ShouldPivotInPlace(false, 70f));
             Assert.True(Camp3DMovement.ShouldPivotInPlace(true, 40f));
             Assert.False(Camp3DMovement.ShouldPivotInPlace(true, 20f));
+            // Turns are rate-limited: a 180 deg reversal takes roughly 0.45-0.6 s, not one frame
+            Assert.Equal(340f, Camp3DMovement.TurnRateDegPerSec(180f), 2);
+            Assert.Equal(200f, Camp3DMovement.TurnRateDegPerSec(10f), 2);
+            Assert.True(180f / Camp3DMovement.TurnRateDegPerSec(180f) >= 0.45f);
+            Assert.True(180f / Camp3DMovement.TurnRateDegPerSec(180f) <= 0.65f);
+
+            // Sagittal arm swing amplitude and cadence/speed consistency catch a rigid or skating walk
+            var swing = new System.Collections.Generic.List<float> { -20f, -10f, 0f, 10f, 20f, 15f, 5f, -5f, -15f };
+            Assert.True(WalkMetricsTracker.PeakToPeakDeg(swing) > 30f);
+            var stiff = new System.Collections.Generic.List<float> { -2f, -1f, 0f, 1f, 2f, 1f, 0f, -1f };
+            Assert.True(WalkMetricsTracker.PeakToPeakDeg(stiff) < 8f);
+            float matched = WalkMetricsTracker.CadenceSpeedRatio(1.32f, 1.32f / WalkMetricsTracker.AdultWalkStepLengthM, WalkMetricsTracker.AdultWalkStepLengthM);
+            Assert.Equal(1.0f, matched, 2);
+            float lagging = WalkMetricsTracker.CadenceSpeedRatio(1.20f, 1.32f / WalkMetricsTracker.AdultWalkStepLengthM, WalkMetricsTracker.AdultWalkStepLengthM);
+            Assert.True(lagging < 0.95f);
+
+            // Arm-swing zero crossings count steps even when stance detection misses them.
+            var osc = new System.Collections.Generic.List<float>();
+            for (int i = 0; i < 48; i++) osc.Add((float)Math.Sin(i * Math.PI / 4.0) * 18f);
+            int swingSteps = WalkMetricsTracker.CountArmSwingSteps(osc);
+            Assert.True(swingSteps >= 10 && swingSteps <= 14);
+            Assert.Equal(0, WalkMetricsTracker.CountArmSwingSteps(new System.Collections.Generic.List<float> { 1f, 1f, 1f }));
+
+            // Travel/root ratio catches the old 0.915 root-motion scale that made the body lag the feet.
+            Assert.Equal(1.0f, WalkMetricsTracker.TravelRootRatio(10f, 10f), 2);
+            Assert.True(WalkMetricsTracker.TravelRootRatio(9.15f, 10f) < 0.95f);
 
             // Injured and cold visibly slow walk speed and work animations
             Assert.True(Camp3DMovement.WalkSpeedMps(false, true, false) < Camp3DMovement.WalkSpeedMps(false, false, true));

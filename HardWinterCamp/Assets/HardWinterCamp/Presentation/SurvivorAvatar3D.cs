@@ -39,6 +39,8 @@ namespace HardWinterCamp.Presentation
         bool _hasTarget;
         bool _pendingMove;
         bool _pivotingInPlace;
+        bool _activelyNavigating;
+        bool _turnStepping;
         float _moveDelayTimer;
         float _stridePhase;
         float _walkBlend;
@@ -56,6 +58,7 @@ namespace HardWinterCamp.Presentation
         WalkMetricsTracker _walkMetrics;
         bool _walkMetricsActive;
         Vector3 _metricsLastPos;
+        float _lastRootDelta;
 
         public WalkMetricsTracker WalkMetrics { get { return _walkMetrics; } }
 
@@ -210,6 +213,7 @@ namespace HardWinterCamp.Presentation
             if (_smoothedSpeed < 0.02f) _smoothedSpeed = 0f;
 
             bool activelyNavigating = _agent.isOnNavMesh && !_pendingMove && (_agent.pathPending || _agent.remainingDistance > _agent.stoppingDistance + 0.08f);
+            _activelyNavigating = activelyNavigating;
             IsWalking = activelyNavigating || _smoothedSpeed > Camp3DMovement.WalkThresholdMps;
 
             // Turn-slowdown + smooth turning: pivot cleanly instead of ice-skating sideways on sharp turns
@@ -223,7 +227,8 @@ namespace HardWinterCamp.Presentation
                 _agent.speed = baseSpeed * Camp3DMovement.ComputeTurnSpeedScale(angleToPath);
 
                 Quaternion look = Quaternion.LookRotation(desiredDir, Vector3.up);
-                float maxDegPerSec = angleToPath > 40f ? 260f : 190f;
+                // ~0.45 s for a 180 deg reversal, stepping the whole time (no snap)
+                float maxDegPerSec = Camp3DMovement.TurnRateDegPerSec(angleToPath);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, look, maxDegPerSec * dt);
             }
             else if (_smoothedSpeed > 0.14f && delta.sqrMagnitude > 1e-5f)
@@ -240,7 +245,13 @@ namespace HardWinterCamp.Presentation
                 if (toFace.sqrMagnitude > 0.04f)
                 {
                     Quaternion look = Quaternion.LookRotation(toFace.normalized, Vector3.up);
-                    transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-5.5f * dt));
+                    float faceErr = Quaternion.Angle(transform.rotation, look);
+                    _turnStepping = faceErr > 28f || (_turnStepping && faceErr > 8f);
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, look, 320f * dt);
+                }
+                else
+                {
+                    _turnStepping = false;
                 }
             }
 
@@ -259,18 +270,15 @@ namespace HardWinterCamp.Presentation
                 float targetLoc = 0f;
                 if (activelyNavigating && desiredVel.sqrMagnitude > 0.01f)
                 {
-                    float angleToPath = Vector3.Angle(transform.forward, desiredVel.normalized);
                     float rem = _agent.pathPending ? 2.0f : _agent.remainingDistance;
-                    _pivotingInPlace = Camp3DMovement.ShouldPivotInPlace(_pivotingInPlace, angleToPath);
-                    // Pivot cleanly in place on sharp turns with hysteresis; stride at full cadence once aligned
-                    if (!_pivotingInPlace && rem > _agent.stoppingDistance + 0.12f)
-                    {
-                        targetLoc = 1.0f;
-                    }
+                    // Keep stepping through turns and reversals; only ease out on arrival.
+                    if (rem > _agent.stoppingDistance + 0.12f) targetLoc = 1.0f;
+                    _turnStepping = false;
                 }
-                else
+                else if (_turnStepping)
                 {
-                    _pivotingInPlace = false;
+                    // Arrived but still turning to face the job: keep stepping in place instead of snapping.
+                    targetLoc = 1.0f;
                 }
 
                 // True 1:1 mocap cadence (slight cold slowdown); Unity scales root motion by each character's own leg length!
@@ -351,6 +359,35 @@ namespace HardWinterCamp.Presentation
                 if (v.sqrMagnitude > 1e-4f) rAbd = Vector3.Angle(v.normalized, torsoDown);
             }
 
+            float lSag = 0f, rSag = 0f;
+            Vector3 fwdFlat = transform.forward; fwdFlat.y = 0f;
+            if (fwdFlat.sqrMagnitude > 1e-5f) fwdFlat.Normalize();
+            if (lua != null && lla != null)
+            {
+                Vector3 v = lla.position - lua.position;
+                lSag = Mathf.Atan2(Vector3.Dot(v, fwdFlat), -v.y) * Mathf.Rad2Deg;
+            }
+            if (rua != null && rla != null)
+            {
+                Vector3 v = rla.position - rua.position;
+                rSag = Mathf.Atan2(Vector3.Dot(v, fwdFlat), -v.y) * Mathf.Rad2Deg;
+            }
+            float shoulderYaw = 0f;
+            if (lua != null && rua != null)
+            {
+                Vector3 across = rua.position - lua.position; across.y = 0f;
+                Vector3 side = Vector3.Cross(Vector3.up, fwdFlat);
+                if (across.sqrMagnitude > 1e-5f)
+                    shoulderYaw = Mathf.Atan2(Vector3.Dot(across.normalized, fwdFlat), Vector3.Dot(across.normalized, side)) * Mathf.Rad2Deg;
+            }
+            float hipsRelY = hips != null ? hips.position.y - pos.y : 0f;
+            float modelOff = 0f;
+            if (ExternalAnimator.transform != transform)
+            {
+                Vector3 off = ExternalAnimator.transform.position - transform.position; off.y = 0f;
+                modelOff = off.magnitude;
+            }
+
             _walkMetrics.Record(new WalkMetricsSample
             {
                 Dt = dt,
@@ -367,7 +404,14 @@ namespace HardWinterCamp.Presentation
                 RightFootRelY = rf.position.y - pos.y,
                 RightFootZ = rf.position.z,
                 LeftArmAbductionDeg = lAbd,
-                RightArmAbductionDeg = rAbd
+                RightArmAbductionDeg = rAbd,
+                LeftArmSagDeg = lSag,
+                RightArmSagDeg = rSag,
+                ShoulderYawDeg = shoulderYaw,
+                HipsRelY = hipsRelY,
+                RootDeltaM = _lastRootDelta,
+                AnimSpeed = ExternalAnimator.GetFloat("Speed"),
+                ModelOffsetM = modelOff
             });
         }
 
@@ -677,6 +721,7 @@ namespace HardWinterCamp.Presentation
         {
             if (!_useModelRig || _agent == null || !_agent.isOnNavMesh) return;
             deltaPos.y = 0f;
+            _lastRootDelta = deltaPos.magnitude;
 
             bool inLocomotion = ExternalAnimator != null
                 && !ExternalAnimator.IsInTransition(0)
@@ -685,9 +730,11 @@ namespace HardWinterCamp.Presentation
 
             // Only translate during full-stride locomotion; keep work poses, crossfades, and idle ramp-up anchored
             float locSpeed = ExternalAnimator != null ? ExternalAnimator.GetFloat("Speed") : 0f;
-            if (IsWalking && inLocomotion && locSpeed >= 0.75f && deltaPos.sqrMagnitude > 1e-8f)
+            // Root motion drives translation at the clip's own speed (no 0.915 scale, which made the body lag the feet).
+            // Turn-in-place steps animate the legs but do not translate.
+            if (_activelyNavigating && IsWalking && inLocomotion && locSpeed >= 0.75f && deltaPos.sqrMagnitude > 1e-8f)
             {
-                Vector3 candidate = transform.position + deltaPos * 0.915f;
+                Vector3 candidate = transform.position + deltaPos;
                 candidate.y = _agent.nextPosition.y;
                 if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 0.6f, NavMesh.AllAreas))
                 {

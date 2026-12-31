@@ -200,7 +200,7 @@ namespace HardWinterCamp.Presentation
         public string BuildWalkTraceCsv()
         {
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("name,t,speed,lfx,lfy,lfz,rfx,rfy,rfz");
+            sb.AppendLine("name,t,speed,lfx,lfy,lfz,rfx,rfy,rfz,lsag,rsag,shyaw,hipsy,rootdelta,animspeed,modeloffcm");
             foreach (var kv in _avatars)
             {
                 if (kv.Value == null || kv.Value.WalkMetrics == null) continue;

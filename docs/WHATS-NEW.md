@@ -4,7 +4,7 @@
 
 - **Corrected T-pose rest pose & Mecanim Humanoid retargeting:**
   - Fixed the MPFB2 character bind mismatch (meshes sat in a 41° A-pose while edit bones were horizontal T-pose) across all 5 character FBXs (`tools/blender/fix_all_tpose_v2.py`), and regenerated all work poses (`tools/blender/generate_work_poses.py`).
-  - Exported **CMU Mocap** locomotion clips directly on the CMU skeleton (`tools/blender/export_cmu_fbx.py`: `02_01.bvh` frames 113–245 for `Anim_Walk` and `Anim_WalkInjured`, `09_01.bvh` frames 57–147 for `Anim_Run`) so Unity's Mecanim Humanoid retargeting maps motion cleanly to each character's own proportions (including Milo's child rig).
+  - Exported **CMU Mocap** locomotion clips directly on the CMU skeleton (`tools/blender/export_cmu_fbx.py`: `07_02.bvh` frames 50–181 for `Anim_Walk` and `Anim_WalkInjured`, `09_01.bvh` frames 57–147 for `Anim_Run`) so Unity's Mecanim Humanoid retargeting maps motion cleanly to each character's own proportions (including Milo's child rig).
 - **Root-motion relay & pivot-in-place hysteresis:**
   - Fixed root-motion application by relaying `Animator.deltaPosition` from the child `ModelRoot` Animator via `AnimatorRootMotionRelay` to `SurvivorAvatar3D`, locking `NavMeshAgent.nextPosition` to exact root-motion displacement, and gating translation during work-to-walk crossfades and idle ramp-up.
   - Added `Camp3DMovement.ShouldPivotInPlace` hysteresis (enter pivot > 65°, exit < 25°) so sharp reversals turn cleanly in place without corner chatter or sideways foot drag.

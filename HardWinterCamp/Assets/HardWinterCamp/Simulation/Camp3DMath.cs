@@ -350,9 +350,18 @@ namespace HardWinterCamp.Simulation
         public const float RunClipNaturalSpeedMps = 3.56f;
 
         /// <summary>
-        /// Slows NavMesh movement when the desired path direction differs sharply from current facing,
-        /// allowing characters to pivot smoothly rather than ice-skating sideways on sharp turns.
+        /// Yaw rate for locomotion turns. A 180 degree reversal takes about 0.45-0.6 s,
+        /// fast enough to follow the path but slow enough that the turn is visible while stepping.
         /// </summary>
+        public static float TurnRateDegPerSec(float angleToPathDeg)
+        {
+            float absAngle = Math.Abs(angleToPathDeg);
+            if (absAngle >= 70f) return 340f;
+            if (absAngle <= 20f) return 200f;
+            float t = (absAngle - 20f) / 50f;
+            return 200f + t * 140f;
+        }
+
         /// <summary>
         /// Hysteresis gate for in-place pivoting on sharp reversals: enters pivot above 65 deg
         /// and exits once aligned below 25 deg, preventing corner chatter and sideways foot drag.

@@ -31,7 +31,7 @@ Generated with Blender 4.2 + [MPFB2 (MakeHuman Plugin for Blender)](https://gith
 
 ## CMU Graphics Lab Motion Capture Database (Locomotion Clips)
 
-- **Clips used:** `Anim_Walk.fbx` (CMU Mocap `02_01.bvh`, Subject 02 Trial 01, frames 113–245), `Anim_WalkInjured.fbx` (CMU Mocap `02_01.bvh`, frames 113–245 at 0.78× speed with hunched spine/guarded knee), and `Anim_Run.fbx` (CMU Mocap `09_01.bvh`, Subject 09 Trial 01, frames 57–147), exported on the CMU skeleton via `tools/blender/export_cmu_fbx.py` for Unity Mecanim Humanoid retargeting.
+- **Clips used:** `Anim_Walk.fbx` (CMU Mocap `07_02.bvh`, Subject 07 Trial 02, frames 50–181), `Anim_WalkInjured.fbx` (CMU Mocap `07_02.bvh`, frames 50–181 at 0.78× speed with hunched spine/guarded knee), and `Anim_Run.fbx` (CMU Mocap `09_01.bvh`, Subject 09 Trial 01, frames 57–147), exported on the CMU skeleton via `tools/blender/export_cmu_fbx.py` for Unity Mecanim Humanoid retargeting.
 - **Required citation:** *"The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."*
 - **Character T-pose & keyframed work clips (original, CC0 / project-owned):** Character T-pose rest-pose exports via `tools/blender/fix_all_tpose_v2.py`; `Anim_Idle`, `Anim_Chop`, `Anim_Forage`, `Anim_TendFire`, `Anim_Scout`, `Anim_Rest`, `Anim_SickRest` via `tools/blender/generate_work_poses.py`.
 

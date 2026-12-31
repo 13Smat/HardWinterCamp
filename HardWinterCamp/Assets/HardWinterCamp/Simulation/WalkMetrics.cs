@@ -22,6 +22,13 @@ namespace HardWinterCamp.Simulation
         public float RightFootZ;
         public float LeftArmAbductionDeg;
         public float RightArmAbductionDeg;
+        public float LeftArmSagDeg;
+        public float RightArmSagDeg;
+        public float ShoulderYawDeg;
+        public float HipsRelY;
+        public float RootDeltaM;
+        public float AnimSpeed;
+        public float ModelOffsetM;
     }
 
     public sealed class WalkMetricsSummary
@@ -42,6 +49,11 @@ namespace HardWinterCamp.Simulation
         public float BodyFacingP95Deg;
         public float ArmAbductionMeanDeg;
         public float ArmAbductionP95Deg;
+        public float ArmSwingP2PDeg;
+        public float CadenceSpeedRatio;
+        public float TravelToRootRatio;
+        public float ArmStepsPerSec;
+        public float ObservedStepLengthM;
 
         public string ToJson()
         {
@@ -62,7 +74,12 @@ namespace HardWinterCamp.Simulation
             sb.Append("\"bodyFacingMedianDeg\":").Append(F(BodyFacingMedianDeg)).Append(",");
             sb.Append("\"bodyFacingP95Deg\":").Append(F(BodyFacingP95Deg)).Append(",");
             sb.Append("\"armAbductionMeanDeg\":").Append(F(ArmAbductionMeanDeg)).Append(",");
-            sb.Append("\"armAbductionP95Deg\":").Append(F(ArmAbductionP95Deg));
+            sb.Append("\"armAbductionP95Deg\":").Append(F(ArmAbductionP95Deg)).Append(",");
+            sb.Append("\"armSwingP2PDeg\":").Append(F(ArmSwingP2PDeg)).Append(",");
+            sb.Append("\"cadenceSpeedRatio\":").Append(F(CadenceSpeedRatio)).Append(",");
+            sb.Append("\"travelToRootRatio\":").Append(F(TravelToRootRatio)).Append(",");
+            sb.Append("\"armStepsPerSec\":").Append(F(ArmStepsPerSec)).Append(",");
+            sb.Append("\"observedStepLengthM\":").Append(F(ObservedStepLengthM));
             sb.Append("}");
             return sb.ToString();
         }
@@ -89,12 +106,15 @@ namespace HardWinterCamp.Simulation
         readonly List<float> _rootFacingDeg = new List<float>();
         readonly List<float> _bodyFacingDeg = new List<float>();
         readonly List<float> _armAbductionDeg = new List<float>();
+        readonly List<float> _leftArmSagDeg = new List<float>();
+        readonly List<float> _rightArmSagDeg = new List<float>();
         readonly List<string> _trace = new List<string>();
         float _traceTime;
         public IList<string> TraceLines { get { return _trace; } }
 
         float _walkingSeconds;
         float _walkingDistanceM;
+        float _rootMotionDistanceM;
         float _minLeftFootRelY = float.MaxValue;
         float _minRightFootRelY = float.MaxValue;
 
@@ -123,10 +143,13 @@ namespace HardWinterCamp.Simulation
             _rootFacingDeg.Clear();
             _bodyFacingDeg.Clear();
             _armAbductionDeg.Clear();
+            _leftArmSagDeg.Clear();
+            _rightArmSagDeg.Clear();
             _trace.Clear();
             _traceTime = 0f;
             _walkingSeconds = 0f;
             _walkingDistanceM = 0f;
+            _rootMotionDistanceM = 0f;
             _minLeftFootRelY = float.MaxValue;
             _minRightFootRelY = float.MaxValue;
             _leftStance = default(FootStance);
@@ -150,13 +173,15 @@ namespace HardWinterCamp.Simulation
 
             _walkingSeconds += s.Dt;
             _traceTime += s.Dt;
-            if (_trace.Count < 80)
+            if (_trace.Count < 900)
             {
                 _trace.Add(string.Format(CultureInfo.InvariantCulture,
-                    "{0:0.000},{1:0.000},{2:0.000},{3:0.000},{4:0.000},{5:0.000},{6:0.000},{7:0.000}",
-                    _traceTime, speed, s.LeftFootX, s.LeftFootRelY, s.LeftFootZ, s.RightFootX, s.RightFootRelY, s.RightFootZ));
+                    "{0:0.000},{1:0.000},{2:0.000},{3:0.000},{4:0.000},{5:0.000},{6:0.000},{7:0.000},{8:0.00},{9:0.00},{10:0.00},{11:0.000},{12:0.000},{13:0.00},{14:0.00}",
+                    _traceTime, speed, s.LeftFootX, s.LeftFootRelY, s.LeftFootZ, s.RightFootX, s.RightFootRelY, s.RightFootZ,
+                    s.LeftArmSagDeg, s.RightArmSagDeg, s.ShoulderYawDeg, s.HipsRelY, s.RootDeltaM, s.AnimSpeed, s.ModelOffsetM * 100f));
             }
             _walkingDistanceM += speed * s.Dt;
+            _rootMotionDistanceM += Math.Abs(s.RootDeltaM);
 
             float vx = s.VelX / speed;
             float vz = s.VelZ / speed;
@@ -169,6 +194,8 @@ namespace HardWinterCamp.Simulation
 
             if (s.LeftArmAbductionDeg >= 0f) _armAbductionDeg.Add(s.LeftArmAbductionDeg);
             if (s.RightArmAbductionDeg >= 0f) _armAbductionDeg.Add(s.RightArmAbductionDeg);
+            _leftArmSagDeg.Add(s.LeftArmSagDeg);
+            _rightArmSagDeg.Add(s.RightArmSagDeg);
 
             float leftThresh = Math.Min(_minLeftFootRelY + StanceAboveMinM, StanceMaxAbsRelYM);
             float rightThresh = Math.Min(_minRightFootRelY + StanceAboveMinM, StanceMaxAbsRelYM);
@@ -263,7 +290,12 @@ namespace HardWinterCamp.Simulation
                 BodyFacingMedianDeg = Percentile(_bodyFacingDeg, 0.50f),
                 BodyFacingP95Deg = Percentile(_bodyFacingDeg, 0.95f),
                 ArmAbductionMeanDeg = Mean(_armAbductionDeg),
-                ArmAbductionP95Deg = Percentile(_armAbductionDeg, 0.95f)
+                ArmAbductionP95Deg = Percentile(_armAbductionDeg, 0.95f),
+                ArmSwingP2PDeg = Math.Max(PeakToPeakDeg(_leftArmSagDeg), PeakToPeakDeg(_rightArmSagDeg)),
+                CadenceSpeedRatio = CadenceSpeedRatio(avgSpeed, ArmCadence(_leftArmSagDeg, _rightArmSagDeg, _walkingSeconds), AdultWalkStepLengthM),
+                TravelToRootRatio = TravelRootRatio(_walkingDistanceM, _rootMotionDistanceM),
+                ArmStepsPerSec = ArmCadence(_leftArmSagDeg, _rightArmSagDeg, _walkingSeconds),
+                ObservedStepLengthM = StepLength(_walkingDistanceM, ArmStepCount(_leftArmSagDeg, _rightArmSagDeg))
             };
         }
 
@@ -273,8 +305,12 @@ namespace HardWinterCamp.Simulation
             var rootFaces = new List<float>();
             var bodyFaces = new List<float>();
             var arms = new List<float>();
+            var leftSag = new List<float>();
+            var rightSag = new List<float>();
             float walkSec = 0f;
             float walkDist = 0f;
+            float rootDist = 0f;
+            int armSteps = 0;
 
             if (trackers != null)
             {
@@ -284,10 +320,14 @@ namespace HardWinterCamp.Simulation
                     if (t == null) continue;
                     walkSec += t._walkingSeconds;
                     walkDist += t._walkingDistanceM;
+                    rootDist += t._rootMotionDistanceM;
+                    armSteps += ArmStepCount(t._leftArmSagDeg, t._rightArmSagDeg);
                     slides.AddRange(t._footSlideCm);
                     rootFaces.AddRange(t._rootFacingDeg);
                     bodyFaces.AddRange(t._bodyFacingDeg);
                     arms.AddRange(t._armAbductionDeg);
+                    leftSag.AddRange(t._leftArmSagDeg);
+                    rightSag.AddRange(t._rightArmSagDeg);
                 }
             }
 
@@ -313,10 +353,88 @@ namespace HardWinterCamp.Simulation
                 BodyFacingMedianDeg = Percentile(bodyFaces, 0.50f),
                 BodyFacingP95Deg = Percentile(bodyFaces, 0.95f),
                 ArmAbductionMeanDeg = Mean(arms),
-                ArmAbductionP95Deg = Percentile(arms, 0.95f)
+                ArmAbductionP95Deg = Percentile(arms, 0.95f),
+                ArmSwingP2PDeg = Math.Max(PeakToPeakDeg(leftSag), PeakToPeakDeg(rightSag)),
+                CadenceSpeedRatio = CadenceSpeedRatio(avgSpeed, (walkSec > 0.01f ? armSteps / walkSec : 0f), AdultWalkStepLengthM),
+                TravelToRootRatio = TravelRootRatio(walkDist, rootDist),
+                ArmStepsPerSec = walkSec > 0.01f ? armSteps / walkSec : 0f,
+                ObservedStepLengthM = StepLength(walkDist, armSteps)
             };
         }
 
+
+
+        /// <summary>
+        /// Steps estimated from sagittal arm-swing zero crossings. One crossing is one step,
+        /// because each arm completes one swing cycle every two steps.
+        /// Stance-segment counts miss steps on some gaits, so cadence uses this instead.
+        /// </summary>
+        public static int CountArmSwingSteps(IList<float> sagittalDeg)
+        {
+            if (sagittalDeg == null || sagittalDeg.Count < 8) return 0;
+            float mean = 0f;
+            for (int i = 0; i < sagittalDeg.Count; i++) mean += sagittalDeg[i];
+            mean /= sagittalDeg.Count;
+            int crossings = 0;
+            float prev = sagittalDeg[0] - mean;
+            for (int i = 1; i < sagittalDeg.Count; i++)
+            {
+                float cur = sagittalDeg[i] - mean;
+                if (prev == 0f) { prev = cur; continue; }
+                if (prev * cur < 0f) crossings++;
+                if (cur != 0f) prev = cur;
+            }
+            return crossings;
+        }
+
+
+        static int ArmStepCount(IList<float> leftSag, IList<float> rightSag)
+        {
+            int left = CountArmSwingSteps(leftSag);
+            int right = CountArmSwingSteps(rightSag);
+            return Math.Max(left, right);
+        }
+
+        static float ArmCadence(IList<float> leftSag, IList<float> rightSag, float walkingSeconds)
+        {
+            if (walkingSeconds < 0.01f) return 0f;
+            return ArmStepCount(leftSag, rightSag) / walkingSeconds;
+        }
+
+        static float StepLength(float distanceM, int steps)
+        {
+            if (steps < 1) return 0f;
+            return distanceM / steps;
+        }
+
+        /// <summary>
+        /// Body travel divided by animator root-motion distance while walking.
+        /// 1.0 means translation follows the clip. The old 0.915 root scale lands near 0.92.
+        /// </summary>
+        public static float TravelRootRatio(float walkingDistanceM, float rootMotionDistanceM)
+        {
+            if (rootMotionDistanceM < 0.05f) return 0f;
+            return walkingDistanceM / rootMotionDistanceM;
+        }
+
+        /// <summary>Peak-to-peak sagittal arm swing, using 5th-95th percentile to ignore single-frame spikes.</summary>
+        public static float PeakToPeakDeg(IList<float> values)
+        {
+            if (values == null || values.Count < 4) return 0f;
+            return Percentile(values, 0.95f) - Percentile(values, 0.05f);
+        }
+
+        /// <summary>
+        /// Travel speed divided by the speed implied by step cadence and the clip's step length.
+        /// 1.0 means ground speed matches cadence. Below ~0.9 the body lags the feet.
+        /// </summary>
+        public static float CadenceSpeedRatio(float avgSpeedMps, float stepsPerSec, float expectedStepLengthM)
+        {
+            if (stepsPerSec < 0.1f || expectedStepLengthM < 0.05f) return 0f;
+            return avgSpeedMps / (stepsPerSec * expectedStepLengthM);
+        }
+
+        public const float AdultWalkStepLengthM = 0.724f;
         public static float Angle2DDeg(float ax, float az, float bx, float bz)
         {
             float la = (float)Math.Sqrt(ax * ax + az * az);
