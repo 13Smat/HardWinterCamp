@@ -54,3 +54,7 @@ hard-winter-camp-telemetry.jsonl
 *.pfx
 *.key
 secrets.*
+
+# Mixamo raw animation files: licensed for use in games, not for redistribution.
+# See docs/MIXAMO-SETUP.md. Meta files stay committed so clip GUIDs remain stable.
+HardWinterCamp/Assets/ThirdParty/Mixamo/*.fbx

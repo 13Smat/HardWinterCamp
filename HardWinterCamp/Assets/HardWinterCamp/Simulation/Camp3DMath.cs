@@ -314,9 +314,9 @@ namespace HardWinterCamp.Simulation
         public static float WalkSpeedMps(bool isChild, bool injured, bool cold)
         {
             // Grounded, weighty winter snow-walking speeds (no frantic power-walking)
-            float speed = isChild ? 0.94f : 1.20f;
-            if (injured) speed *= 0.74f;
-            else if (cold) speed *= 0.88f;
+            float speed = (isChild ? 0.74f : 1.0f) * WalkClipNaturalSpeedMps;
+            if (injured) speed = (isChild ? 0.74f : 1.0f) * InjuredWalkClipNaturalSpeedMps;
+            else if (cold) speed *= 0.92f;
             return speed;
         }
 
@@ -345,14 +345,31 @@ namespace HardWinterCamp.Simulation
         /// <summary>
         /// Natural horizontal speed (m/s) baked into our retargeted CMU mocap walk/injured/run clips.
         /// </summary>
-        public const float WalkClipNaturalSpeedMps = 1.20f;
-        public const float InjuredWalkClipNaturalSpeedMps = 0.932f;
-        public const float RunClipNaturalSpeedMps = 3.56f;
+        public const float WalkClipNaturalSpeedMps = 1.008f;
+        public const float InjuredWalkClipNaturalSpeedMps = 1.225f;
+        public const float RunClipNaturalSpeedMps = 3.665f;
 
         /// <summary>
         /// Yaw rate for locomotion turns. A 180 degree reversal takes about 0.45-0.6 s,
         /// fast enough to follow the path but slow enough that the turn is visible while stepping.
         /// </summary>
+        public const float TurnClipMinAngleDeg = 70f;
+        public const float TurnClipReversalAngleDeg = 140f;
+
+        /// <summary>
+        /// Animator state for a large heading change, or null when the change is small enough
+        /// to stay on procedural rotation. Positive signed angles turn right.
+        /// Right turns mirror the left Mixamo clips.
+        /// </summary>
+        public static string SelectTurnClipState(float angleToPathDeg, float signedAngleDeg)
+        {
+            float absAngle = Math.Abs(angleToPathDeg);
+            if (absAngle < TurnClipMinAngleDeg) return null;
+            bool right = signedAngleDeg > 0f;
+            if (absAngle >= TurnClipReversalAngleDeg) return right ? "TurnRight180" : "TurnLeft180";
+            return right ? "TurnRight90" : "TurnLeft90";
+        }
+
         public static float TurnRateDegPerSec(float angleToPathDeg)
         {
             float absAngle = Math.Abs(angleToPathDeg);

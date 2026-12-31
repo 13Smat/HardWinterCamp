@@ -375,6 +375,9 @@ namespace HardWinterCamp.Presentation
                 case PlaytestVerb.Record:
                     StartRecordBurst(command.Argument1, command.Argument2);
                     return false;
+                case PlaytestVerb.Ui:
+                    _game.SetPlaytestUiHidden(command.Argument1 != "show");
+                    return false;
                 case PlaytestVerb.WalkMetrics:
                     HandleWalkMetrics(command.Argument1);
                     return false;
@@ -474,7 +477,13 @@ namespace HardWinterCamp.Presentation
                 {
                     yield return new WaitForEndOfFrame();
                     string fpath = Path.Combine(dir, "f_" + i.ToString("0000", CultureInfo.InvariantCulture) + ".png");
-                    ScreenCapture.CaptureScreenshot(fpath);
+                    // Synchronous readback so the next captured frame is the next rendered frame.
+                    // ScreenCapture.CaptureScreenshot writes asynchronously and dropped frames.
+                    var tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                    tex.Apply();
+                    File.WriteAllBytes(fpath, tex.EncodeToPNG());
+                    UnityEngine.Object.Destroy(tex);
                 }
                 File.WriteAllText(Path.Combine(dir, "done.txt"), count.ToString(CultureInfo.InvariantCulture));
             }

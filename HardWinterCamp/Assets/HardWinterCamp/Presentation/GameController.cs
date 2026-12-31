@@ -243,8 +243,16 @@ namespace HardWinterCamp.Presentation
         float _vw = 1280f;
         float _vh = 720f;
 
+        bool _playtestUiHidden;
+
+        internal void SetPlaytestUiHidden(bool hidden)
+        {
+            _playtestUiHidden = hidden;
+        }
+
         void OnGUI()
         {
+            if (_playtestUiHidden) return;
             _uiScale = CampUiLayout.UiScale(Screen.width, Screen.height);
             _vw = Screen.width / _uiScale;
             _vh = Screen.height / _uiScale;

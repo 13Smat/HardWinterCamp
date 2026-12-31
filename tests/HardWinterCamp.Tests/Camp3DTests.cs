@@ -183,11 +183,24 @@ namespace HardWinterCamp.Tests
             Assert.Equal(1.0f, WalkMetricsTracker.TravelRootRatio(10f, 10f), 2);
             Assert.True(WalkMetricsTracker.TravelRootRatio(9.15f, 10f) < 0.95f);
 
-            // Injured and cold visibly slow walk speed and work animations
-            Assert.True(Camp3DMovement.WalkSpeedMps(false, true, false) < Camp3DMovement.WalkSpeedMps(false, false, true));
+            // Agent speed follows each Mixamo clip's natural root speed. The injured clip is not slower than the healthy walk.
+            Assert.Equal(Camp3DMovement.WalkClipNaturalSpeedMps, Camp3DMovement.WalkSpeedMps(false, false, false), 3);
+            Assert.Equal(Camp3DMovement.InjuredWalkClipNaturalSpeedMps, Camp3DMovement.WalkSpeedMps(false, true, false), 3);
+            Assert.Equal(0.74f * Camp3DMovement.WalkClipNaturalSpeedMps, Camp3DMovement.WalkSpeedMps(true, false, false), 3);
             Assert.True(Camp3DMovement.WalkSpeedMps(false, false, true) < Camp3DMovement.WalkSpeedMps(false, false, false));
             Assert.True(Camp3DMovement.ComputeWorkSpeedMultiplier(true, false) < Camp3DMovement.ComputeWorkSpeedMultiplier(false, true));
             Assert.True(Camp3DMovement.ComputeWorkSpeedMultiplier(false, true) < Camp3DMovement.ComputeWorkSpeedMultiplier(false, false));
+        }
+
+        [Fact]
+        public void SelectTurnClipState_UsesNinetyDegreeTurnsAndMirroredReversals()
+        {
+            Assert.Null(Camp3DMovement.SelectTurnClipState(69f, -69f));
+            Assert.Equal("TurnLeft90", Camp3DMovement.SelectTurnClipState(70f, -70f));
+            Assert.Equal("TurnRight90", Camp3DMovement.SelectTurnClipState(90f, 90f));
+            Assert.Equal("TurnLeft90", Camp3DMovement.SelectTurnClipState(139f, -139f));
+            Assert.Equal("TurnLeft180", Camp3DMovement.SelectTurnClipState(140f, -180f));
+            Assert.Equal("TurnRight180", Camp3DMovement.SelectTurnClipState(180f, 180f));
         }
 
         [Fact]

@@ -38,6 +38,16 @@ namespace HardWinterCamp.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             VerifyCharactersAndAnimations(manifest);
+            // The controller above is built from the older CMU clips. Reapply Mixamo when those files are present.
+            if (System.IO.File.Exists("Assets/ThirdParty/Mixamo/Y Bot@Walking.fbx"))
+            {
+                MixamoImport.ConfigureAndReport();
+                MixamoWire.Run();
+            }
+            else
+            {
+                Debug.LogWarning("Mixamo FBX files are missing, so the survivor controller still uses the CMU clips. See docs/MIXAMO-SETUP.md.");
+            }
             Debug.Log("Hard Winter Camp URP + 3D Art setup complete.");
         }
 

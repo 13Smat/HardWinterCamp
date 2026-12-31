@@ -35,6 +35,7 @@ namespace HardWinterCamp.Simulation
         NightPreview,
         Record,
         WalkMetrics,
+        Ui,
         Help
     }
 
@@ -280,6 +281,15 @@ namespace HardWinterCamp.Simulation
                 case "wm":
                     parsed.Verb = PlaytestVerb.WalkMetrics;
                     parsed.Argument1 = parts.Length >= 2 ? parts[1].ToLowerInvariant() : "report";
+                    break;
+                case "ui":
+                    parsed.Verb = PlaytestVerb.Ui;
+                    parsed.Argument1 = parts.Length >= 2 ? parts[1].ToLowerInvariant() : "hide";
+                    if (parsed.Argument1 != "hide" && parsed.Argument1 != "show")
+                    {
+                        error = "Usage: ui <hide|show>";
+                        return false;
+                    }
                     break;
                 case "help":
                     parsed.Verb = PlaytestVerb.Help;

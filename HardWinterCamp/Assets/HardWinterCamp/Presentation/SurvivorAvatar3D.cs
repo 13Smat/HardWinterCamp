@@ -59,6 +59,10 @@ namespace HardWinterCamp.Presentation
         bool _walkMetricsActive;
         Vector3 _metricsLastPos;
         float _lastRootDelta;
+        float _heightScale = 1f;
+        bool _turning;
+        float _turnTimer;
+        float _turnCooldown;
 
         public WalkMetricsTracker WalkMetrics { get { return _walkMetrics; } }
 
@@ -93,6 +97,7 @@ namespace HardWinterCamp.Presentation
             _idleSeed = (person.Id * 1.73f) % 6.28f;
 
             float heightScale = ResolveHeightScale(person.Character, person.IsChild);
+            _heightScale = heightScale;
             float widthScale = person.Character == CharacterKind.David || person.Character == CharacterKind.Elias ? 1.08f : (person.IsChild ? 0.88f : 0.96f);
             _headHeight = 1.74f * heightScale;
 
@@ -110,7 +115,7 @@ namespace HardWinterCamp.Presentation
             _agent = gameObject.AddComponent<NavMeshAgent>();
             _agent.radius = 0.36f;
             _agent.height = _headHeight;
-            _agent.speed = Camp3DMovement.WalkSpeedMps(_isChild, false, false);
+            _agent.speed = MatchedWalkSpeed(false, false);
             _agent.angularSpeed = 0f; // manual smooth RotateTowards turning with turn-slowdown
             _agent.updateRotation = false;
             if (_useModelRig) _agent.updatePosition = false;
@@ -149,7 +154,7 @@ namespace HardWinterCamp.Presentation
             }
 
             _faceTarget = new Vector3(fx, 0f, fz);
-            _agent.speed = Camp3DMovement.WalkSpeedMps(_isChild, _injured, _cold);
+            _agent.speed = MatchedWalkSpeed(_injured, _cold);
 
             if (snapImmediate || !_hasTarget)
             {
@@ -217,7 +222,7 @@ namespace HardWinterCamp.Presentation
             IsWalking = activelyNavigating || _smoothedSpeed > Camp3DMovement.WalkThresholdMps;
 
             // Turn-slowdown + smooth turning: pivot cleanly instead of ice-skating sideways on sharp turns
-            float baseSpeed = Camp3DMovement.WalkSpeedMps(_isChild, _injured, _cold);
+            float baseSpeed = MatchedWalkSpeed(_injured, _cold);
             Vector3 desiredVel = _agent.isOnNavMesh ? _agent.desiredVelocity : Vector3.zero;
             desiredVel.y = 0f;
             if (activelyNavigating && desiredVel.sqrMagnitude > 0.02f)
@@ -227,9 +232,23 @@ namespace HardWinterCamp.Presentation
                 _agent.speed = baseSpeed * Camp3DMovement.ComputeTurnSpeedScale(angleToPath);
 
                 Quaternion look = Quaternion.LookRotation(desiredDir, Vector3.up);
-                // ~0.45 s for a 180 deg reversal, stepping the whole time (no snap)
-                float maxDegPerSec = Camp3DMovement.TurnRateDegPerSec(angleToPath);
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, look, maxDegPerSec * dt);
+                float signedAngle = Vector3.SignedAngle(transform.forward, desiredDir, Vector3.up);
+                if (_turnCooldown > 0f) _turnCooldown -= dt;
+                if (_turning)
+                {
+                    _turnTimer -= dt;
+                    if (_turnTimer <= 0f) EndTurnClip();
+                }
+                else if (_useModelRig && ExternalAnimator != null && _turnCooldown <= 0f && Camp3DMovement.SelectTurnClipState(angleToPath, signedAngle) != null)
+                {
+                    BeginTurnClip(signedAngle, angleToPath >= Camp3DMovement.TurnClipReversalAngleDeg);
+                }
+                else
+                {
+                    // Small heading changes stay procedural. Large changes use the Mixamo turn clips.
+                    float maxDegPerSec = Camp3DMovement.TurnRateDegPerSec(angleToPath);
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, look, maxDegPerSec * dt);
+                }
             }
             else if (_smoothedSpeed > 0.14f && delta.sqrMagnitude > 1e-5f)
             {
@@ -674,6 +693,32 @@ namespace HardWinterCamp.Presentation
             }
         }
 
+        float MatchedWalkSpeed(bool injured, bool cold)
+        {
+            // Mixamo root speed, scaled by this character's height so Milo's shorter legs stay planted.
+            float speed = (injured ? Camp3DMovement.InjuredWalkClipNaturalSpeedMps : Camp3DMovement.WalkClipNaturalSpeedMps) * _heightScale;
+            if (!injured && cold) speed *= 0.92f;
+            return speed;
+        }
+
+        void BeginTurnClip(float signedAngleDeg, bool reversal)
+        {
+            string state = Camp3DMovement.SelectTurnClipState(reversal ? 180f : 90f, signedAngleDeg);
+            _turning = true;
+            _turnTimer = reversal ? 1.633f : 0.933f;
+            ExternalAnimator.SetBool("Turning", true);
+            ExternalAnimator.CrossFadeInFixedTime(state, 0.08f, 0);
+        }
+
+        void EndTurnClip()
+        {
+            _turning = false;
+            _turnCooldown = 0.25f;
+            if (ExternalAnimator == null) return;
+            ExternalAnimator.SetBool("Turning", false);
+            ExternalAnimator.CrossFadeInFixedTime(_injured ? "LocomotionInjured" : "Locomotion", 0.12f, 0);
+        }
+
         static float ResolveHeightScale(CharacterKind kind, bool isChild)
         {
             if (isChild || kind == CharacterKind.Milo) return 0.74f;
@@ -717,11 +762,18 @@ namespace HardWinterCamp.Presentation
             }
         }
 
-        internal void HandleAnimatorMove(Vector3 deltaPos)
+        internal void HandleAnimatorMove(Vector3 deltaPos, Quaternion deltaRot)
         {
             if (!_useModelRig || _agent == null || !_agent.isOnNavMesh) return;
             deltaPos.y = 0f;
             _lastRootDelta = deltaPos.magnitude;
+
+            if (_turning)
+            {
+                transform.rotation = transform.rotation * deltaRot;
+                _agent.nextPosition = transform.position;
+                return;
+            }
 
             bool inLocomotion = ExternalAnimator != null
                 && !ExternalAnimator.IsInTransition(0)
@@ -764,7 +816,7 @@ namespace HardWinterCamp.Presentation
         {
             if (Owner != null && _anim != null)
             {
-                Owner.HandleAnimatorMove(_anim.deltaPosition);
+                Owner.HandleAnimatorMove(_anim.deltaPosition, _anim.deltaRotation);
             }
         }
     }
