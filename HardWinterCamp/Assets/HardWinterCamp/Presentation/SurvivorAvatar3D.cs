@@ -370,8 +370,45 @@ namespace HardWinterCamp.Presentation
             }
         }
 
+        // The Mixamo kneel retargets onto Milo's child proportions with one forearm folded back
+        // behind the elbow. While he tends the fire, blend both arms toward a natural kneel:
+        // upper arms angled down and forward, forearms reaching toward the flames.
+        void CorrectChildTendFireArms()
+        {
+            if (!_isChild || !_useModelRig || ExternalAnimator == null || !ExternalAnimator.isHuman) return;
+            if (CurrentAnimState != CampAnimState.TendFire || IsWalking) return;
+            CorrectFoldedArm(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
+            CorrectFoldedArm(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+        }
+
+        void CorrectFoldedArm(HumanBodyBones upperBone, HumanBodyBones lowerBone, HumanBodyBones handBone)
+        {
+            Transform upper = ExternalAnimator.GetBoneTransform(upperBone);
+            Transform lower = ExternalAnimator.GetBoneTransform(lowerBone);
+            Transform hand = ExternalAnimator.GetBoneTransform(handBone);
+            if (upper == null || lower == null || hand == null) return;
+            Vector3 fwd = transform.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-5f) return;
+            fwd.Normalize();
+
+            Vector3 upperDir = lower.position - upper.position;
+            if (upperDir.sqrMagnitude > 1e-6f)
+            {
+                Vector3 targetUpper = (Vector3.down * 0.80f + fwd * 0.60f).normalized;
+                upper.rotation = Quaternion.FromToRotation(upperDir.normalized, targetUpper) * upper.rotation;
+            }
+            Vector3 fore = hand.position - lower.position;
+            if (fore.sqrMagnitude > 1e-6f)
+            {
+                Vector3 targetFore = (fwd * 0.85f + Vector3.down * 0.50f).normalized;
+                lower.rotation = Quaternion.FromToRotation(fore.normalized, targetFore) * lower.rotation;
+            }
+        }
+
         void LateUpdate()
         {
+            CorrectChildTendFireArms();
             if (!_walkMetricsActive || _walkMetrics == null || ExternalAnimator == null || !ExternalAnimator.isHuman) return;
             float dt = Time.deltaTime;
             if (dt <= 0f || dt > 0.25f) return;
