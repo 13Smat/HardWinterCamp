@@ -69,6 +69,7 @@ namespace HardWinterCamp.Presentation
         void Update()
         {
             HandleDisplayKeys();
+            HandleHudPanelKey();
             if (_camp3D != null)
             {
                 bool show3D = _use3DView && _screen == ScreenId.Play && _sim != null;
@@ -191,6 +192,8 @@ namespace HardWinterCamp.Presentation
             _endingsPath = Path.Combine(root, "hard-winter-camp-endings.json");
             _endings = EndingsProgress.Load(_endingsPath);
             _telemetryPath = Path.Combine(root, "hard-winter-camp-telemetry.jsonl");
+            _hudPanelPath = Path.Combine(root, HudPanelState.FileName);
+            LoadHudPanelState();
             _profile = PlayerProfile.LoadOrCreate(_profilePath);
             _profile.HasSave = File.Exists(_savePath);
             _telemetry = new Telemetry(
@@ -989,6 +992,140 @@ namespace HardWinterCamp.Presentation
             _sceneY = _layout.SceneY;
         }
 
+
+        string _hudPanelPath;
+        bool _hudCollapsed3D = true;
+
+        bool Active3DView()
+        {
+            return _use3DView && _camp3D != null && _camp3D.IsActive3D;
+        }
+
+        bool ShowFullAssignmentsPanel()
+        {
+            return HudPanelState.ShowFullAssignments(Active3DView(), _hudCollapsed3D, _buildOpen);
+        }
+
+        bool ShowCollapsedAssignmentsRail()
+        {
+            return HudPanelState.ShowCollapsedRail(Active3DView(), _hudCollapsed3D, _buildOpen);
+        }
+
+        void LoadHudPanelState()
+        {
+            _hudCollapsed3D = HudPanelState.DefaultCollapsed3D;
+            if (string.IsNullOrEmpty(_hudPanelPath) || !File.Exists(_hudPanelPath)) return;
+            try
+            {
+                _hudCollapsed3D = HudPanelState.ParseCollapsed(File.ReadAllText(_hudPanelPath));
+            }
+            catch (Exception)
+            {
+                _hudCollapsed3D = HudPanelState.DefaultCollapsed3D;
+            }
+        }
+
+        void SaveHudPanelState()
+        {
+            if (string.IsNullOrEmpty(_hudPanelPath)) return;
+            try
+            {
+                File.WriteAllText(_hudPanelPath, HudPanelState.Serialize(_hudCollapsed3D));
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        internal void SetHudPanelCollapsed(bool collapsed)
+        {
+            _hudCollapsed3D = collapsed;
+            SaveHudPanelState();
+        }
+
+        internal void ToggleHudPanel()
+        {
+            SetHudPanelCollapsed(!_hudCollapsed3D);
+        }
+
+        internal bool HudPanelCollapsed3D { get { return _hudCollapsed3D; } }
+
+        void HandleHudPanelKey()
+        {
+            if (!Input.GetKeyDown(KeyCode.Tab)) return;
+            bool modal = _modalOpen || _pauseOpen || _settingsOpen || _confirmRestart || _logOpen || _buildOpen;
+            if (!HudPanelState.ToggleApplies(Active3DView(), _screen == ScreenId.Play && _sim != null, modal)) return;
+            PlayClick();
+            ToggleHudPanel();
+        }
+
+        void DrawHudPanelToggle(bool collapsed)
+        {
+            float size = HudPanelState.ToggleSize;
+            float x;
+            float y = 62f;
+            if (collapsed)
+            {
+                x = HudPanelState.RailLeft(_vw) + (HudPanelState.CollapsedRailWidth - size) * 0.5f;
+            }
+            else
+            {
+                x = _panelX - size - 10f;
+            }
+            Rect button = new Rect(x, y, size, size);
+            Color prev = GUI.color;
+            GUI.color = new Color(0.10f, 0.12f, 0.16f, 0.92f);
+            GUI.DrawTexture(button, _pixel);
+            GUI.color = new Color(0.92f, 0.74f, 0.40f, 0.95f);
+            GUI.DrawTexture(new Rect(button.x, button.y, button.width, 2f), _pixel);
+            GUI.DrawTexture(new Rect(button.x, button.yMax - 2f, button.width, 2f), _pixel);
+            GUI.DrawTexture(new Rect(button.x, button.y, 2f, button.height), _pixel);
+            GUI.DrawTexture(new Rect(button.xMax - 2f, button.y, 2f, button.height), _pixel);
+            DrawChevron(button, collapsed);
+            GUI.color = prev;
+            if (GUI.Button(button, GUIContent.none, GUIStyle.none))
+            {
+                PlayClick();
+                ToggleHudPanel();
+            }
+        }
+
+        void DrawChevron(Rect button, bool pointLeft)
+        {
+            Color ink = new Color(0.96f, 0.86f, 0.58f, 1f);
+            float cx = button.x + button.width * 0.5f;
+            float cy = button.y + button.height * 0.5f;
+            // pointLeft: tip on the left, arms open to the right (expand).
+            // otherwise tip on the right (collapse).
+            float tip = pointLeft ? -7f : 7f;
+            float back = -tip;
+            for (int i = 0; i <= 8; i++)
+            {
+                float u = i / 8f;
+                float x = cx + Mathf.Lerp(back, tip, u);
+                float dy = Mathf.Lerp(11f, 0f, u);
+                Fill(new Rect(x - 2.4f, cy - dy - 2.4f, 4.8f, 4.8f), ink);
+                Fill(new Rect(x - 2.4f, cy + dy - 2.4f, 4.8f, 4.8f), ink);
+            }
+        }
+
+        void DrawCollapsedAssignmentsRail(GameState state)
+        {
+            DrawHudPanelToggle(true);
+            float rail = HudPanelState.RailLeft(_vw);
+            float y = 62f + HudPanelState.ToggleSize + 12f;
+            for (int i = 0; i < state.Survivors.Count; i++)
+            {
+                Survivor s = state.Survivors[i];
+                if (!HudPanelState.IsCriticalSurvivor(s.Alive, s.Sick, s.IsInjured(), s.ForcedRestToday, s.Health)) continue;
+                Rect chip = new Rect(rail + 8f, y, HudPanelState.CollapsedRailWidth - 16f, 36f);
+                Color tone = s.Sick ? new Color(0.72f, 0.28f, 0.28f, 0.95f) : new Color(0.78f, 0.48f, 0.22f, 0.95f);
+                Fill(chip, tone);
+                DrawPortrait(new Rect(chip.x + 4f, chip.y + 3f, 28f, 30f), s.Name);
+                y += 42f;
+            }
+        }
+
         void DrawPlay()
         {
             if (_sim == null)
@@ -1005,9 +1142,14 @@ namespace HardWinterCamp.Presentation
                 Color hudScrim = new Color(0.05f, 0.07f, 0.11f, 0.80f);
                 Fill(new Rect(0f, 0f, _vw, 48f), hudScrim);
                 Fill(new Rect(0f, _vh - 58f, _vw, 58f), hudScrim);
-                if (CampUiLayout.ShouldRenderAssignments(_buildOpen))
+                if (ShowFullAssignmentsPanel())
                 {
                     Fill(new Rect(_panelX - 12f, 54f, _panelW + 20f, _vh - 118f), new Color(0.05f, 0.07f, 0.11f, 0.78f));
+                }
+                else if (ShowCollapsedAssignmentsRail())
+                {
+                    float rail = HudPanelState.RailLeft(_vw);
+                    Fill(new Rect(rail - 8f, 54f, HudPanelState.CollapsedRailWidth + 16f, _vh - 118f), new Color(0.05f, 0.07f, 0.11f, 0.55f));
                 }
             }
             DrawTopBar(state);
@@ -1021,16 +1163,24 @@ namespace HardWinterCamp.Presentation
             {
                 _jobTooltip = null;
             }
-            if (CampUiLayout.ShouldRenderAssignments(_buildOpen))
+            if (ShowFullAssignmentsPanel())
             {
                 DrawAssignments(state);
+                if (Active3DView())
+                {
+                    DrawHudPanelToggle(false);
+                }
+            }
+            else if (ShowCollapsedAssignmentsRail())
+            {
+                DrawCollapsedAssignmentsRail(state);
             }
             float duskWarmth, nightAmount;
             bool transitioning;
             ComputeCampNight(state, out duskWarmth, out nightAmount, out transitioning);
             if (_use3DView && _camp3D != null && _camp3D.IsActive3D)
             {
-                int hover3D = _camp3D.DrawNameTagsAndPickHover(_pixel, _hoverSurvivor, _uiScale, CampUiLayout.ShouldRenderAssignments(_buildOpen) ? (_panelX - 24f) : (_vw - 16f));
+                int hover3D = _camp3D.DrawNameTagsAndPickHover(_pixel, _hoverSurvivor, _uiScale, ShowFullAssignmentsPanel() ? (_panelX - 24f) : (ShowCollapsedAssignmentsRail() ? (HudPanelState.RailLeft(_vw) - 16f) : (_vw - 16f)));
                 if (hover3D >= 0) _hoverSurvivor = hover3D;
             }
             else

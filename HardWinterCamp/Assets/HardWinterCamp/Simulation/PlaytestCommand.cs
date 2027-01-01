@@ -36,6 +36,7 @@ namespace HardWinterCamp.Simulation
         Record,
         WalkMetrics,
         Ui,
+        Panel,
         Help
     }
 
@@ -288,6 +289,15 @@ namespace HardWinterCamp.Simulation
                     if (parsed.Argument1 != "hide" && parsed.Argument1 != "show")
                     {
                         error = "Usage: ui <hide|show>";
+                        return false;
+                    }
+                    break;
+                case "panel":
+                    parsed.Verb = PlaytestVerb.Panel;
+                    parsed.Argument1 = parts.Length >= 2 ? parts[1].ToLowerInvariant() : "toggle";
+                    if (parsed.Argument1 != "collapse" && parsed.Argument1 != "expand" && parsed.Argument1 != "toggle")
+                    {
+                        error = "Usage: panel <collapse|expand|toggle>";
                         return false;
                     }
                     break;

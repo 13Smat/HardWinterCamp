@@ -378,6 +378,11 @@ namespace HardWinterCamp.Presentation
                 case PlaytestVerb.Ui:
                     _game.SetPlaytestUiHidden(command.Argument1 != "show");
                     return false;
+                case PlaytestVerb.Panel:
+                    if (command.Argument1 == "collapse") _game.SetHudPanelCollapsed(true);
+                    else if (command.Argument1 == "expand") _game.SetHudPanelCollapsed(false);
+                    else _game.ToggleHudPanel();
+                    return false;
                 case PlaytestVerb.WalkMetrics:
                     HandleWalkMetrics(command.Argument1);
                     return false;
