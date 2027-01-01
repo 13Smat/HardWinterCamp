@@ -231,6 +231,16 @@ namespace HardWinterCamp.Presentation
             // A turn must finish even if the agent briefly loses its desired velocity
             // or the new destination is reached while the turn is playing.
             bool endedTurnThisFrame = false;
+            if (_brakingForReversal)
+            {
+                _reversalBrakeElapsed += dt;
+                if (_reversalBrakeElapsed >= ReversalBrakeSeconds)
+                {
+                    _brakingForReversal = false;
+                    BeginTurnClip(_reversalSignedAngle, true, false);
+                }
+            }
+
             if (_turning)
             {
                 _turnTimer -= Time.deltaTime;
@@ -281,15 +291,27 @@ namespace HardWinterCamp.Presentation
                 Quaternion look = Quaternion.LookRotation(desiredDir, Vector3.up);
                 float signedAngle = Vector3.SignedAngle(transform.forward, desiredDir, Vector3.up);
                 if (_turnCooldown > 0f) _turnCooldown -= dt;
-                if (_turning || endedTurnThisFrame)
+                if (_turning || endedTurnThisFrame || _brakingForReversal)
                 {
                     // Root motion from the turn clip supplies rotation and, for walking turns, translation.
+                    // While braking into a reversal, keep the current heading until the standing turn starts.
                 }
                 else if (_useModelRig && ExternalAnimator != null && !_agent.pathPending && _turnCooldown <= 0f && Camp3DMovement.SelectTurnClipState(angleToPath, signedAngle) != null)
                 {
                     bool walking = _smoothedSpeed > Camp3DMovement.WalkThresholdMps
                         || (_redirectPending && _redirectWasWalking);
-                    BeginTurnClip(signedAngle, angleToPath >= Camp3DMovement.TurnClipReversalAngleDeg, walking);
+                    bool reversal = angleToPath >= Camp3DMovement.TurnClipReversalAngleDeg;
+                    if (reversal && walking)
+                    {
+                        // Do not blend a walking 180. Slow to a stop, then use the standing stepping turn.
+                        _brakingForReversal = true;
+                        _reversalBrakeElapsed = 0f;
+                        _reversalSignedAngle = signedAngle;
+                    }
+                    else
+                    {
+                        BeginTurnClip(signedAngle, reversal, walking);
+                    }
                 }
                 else
                 {
@@ -358,6 +380,11 @@ namespace HardWinterCamp.Presentation
                 {
                     // Arrived but still turning to face the job: keep stepping in place instead of snapping.
                     targetLoc = 1.0f;
+                }
+                if (_brakingForReversal)
+                {
+                    float u = Mathf.Clamp01(_reversalBrakeElapsed / ReversalBrakeSeconds);
+                    targetLoc = 1f - u;
                 }
 
                 // True 1:1 mocap cadence (slight cold slowdown); Unity scales root motion by each character's own leg length!
@@ -799,6 +826,10 @@ namespace HardWinterCamp.Presentation
         }
 
         bool _walkingTurn;
+        bool _brakingForReversal;
+        float _reversalBrakeElapsed;
+        float _reversalSignedAngle;
+        const float ReversalBrakeSeconds = 0.30f;
         bool _endedWalkingTurn;
         const float WalkingTurnEnterCrossFadeSeconds = 0.10f;
         const float WalkingTurnEnterCrossFadePoorMatchSeconds = 0.18f;
@@ -832,7 +863,9 @@ namespace HardWinterCamp.Presentation
             }
             else
             {
-                ExternalAnimator.CrossFadeInFixedTime(state, 0.08f, 0);
+                // Standing 180 starts from a stopped pose. A short fade snapped the feet.
+                float fade = reversal ? 0.22f : 0.08f;
+                ExternalAnimator.CrossFadeInFixedTime(state, fade, 0);
             }
         }
 
@@ -873,7 +906,8 @@ namespace HardWinterCamp.Presentation
             else
             {
                 ExternalAnimator.SetBool("Turning", false);
-                ExternalAnimator.CrossFadeInFixedTime(loco, 0.12f, 0);
+                float fade = (_turnState == "TurnLeft180" || _turnState == "TurnRight180") ? 0.22f : 0.12f;
+                ExternalAnimator.CrossFadeInFixedTime(loco, fade, 0);
             }
             _endedWalkingTurn = false;
         }
@@ -972,7 +1006,13 @@ namespace HardWinterCamp.Presentation
             float locSpeed = ExternalAnimator != null ? ExternalAnimator.GetFloat("Speed") : 0f;
             // Root motion drives translation at the clip's own speed (no 0.915 scale, which made the body lag the feet).
             // Turn-in-place steps animate the legs but do not translate.
-            if (_activelyNavigating && IsWalking && inLocomotion && locSpeed >= 0.75f && deltaPos.sqrMagnitude > 1e-8f)
+            if (_brakingForReversal)
+            {
+                float u = Mathf.Clamp01(_reversalBrakeElapsed / ReversalBrakeSeconds);
+                deltaPos *= (1f - u);
+            }
+            bool brakeMoving = _brakingForReversal && deltaPos.sqrMagnitude > 1e-8f;
+            if (((_activelyNavigating && IsWalking && inLocomotion && locSpeed >= 0.75f) || brakeMoving) && deltaPos.sqrMagnitude > 1e-8f)
             {
                 Vector3 candidate = transform.position + deltaPos;
                 candidate.y = _agent.nextPosition.y;
