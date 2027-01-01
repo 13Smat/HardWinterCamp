@@ -750,6 +750,11 @@ namespace HardWinterCamp.Presentation
         }
 
         bool _walkingTurn;
+        bool _endedWalkingTurn;
+        const float WalkingTurnEnterCrossFadeSeconds = 0.10f;
+        const float WalkingTurnEnterCrossFadePoorMatchSeconds = 0.18f;
+        const float WalkingTurnExitCrossFadeSeconds = 0.24f;
+        string _turnState;
         bool _redirectPending;
         bool _redirectWasWalking;
 
@@ -757,14 +762,41 @@ namespace HardWinterCamp.Presentation
         {
             string state = Camp3DMovement.SelectTurnClipState(reversal ? 180f : 90f, signedAngleDeg, walking);
             _turning = true;
+            _turnState = state;
             _walkingTurn = Camp3DMovement.IsWalkingTurnState(state);
             _turnTimer = Camp3DMovement.TurnClipDurationSeconds(state);
             ExternalAnimator.SetBool("Turning", true);
-            ExternalAnimator.CrossFadeInFixedTime(state, 0.08f, 0);
+            // Walking Turn 180 spends its first ~0.18 s stepping forward before the yaw starts.
+            // Start past that prelude only when the clip's feet there match the current walk phase;
+            // otherwise start at the entry whose feet match, so the feet do not snap.
+            if (_walkingTurn)
+            {
+                float phase = CurrentLocomotionPhase();
+                float startOffset = Camp3DMovement.WalkingTurnEntryOffsetSeconds(state, phase);
+                float mismatch = Camp3DMovement.WalkingTurnEntryPhaseError(state, phase, startOffset);
+                float blend = mismatch > 0.12f ? WalkingTurnEnterCrossFadePoorMatchSeconds : WalkingTurnEnterCrossFadeSeconds;
+                _turnTimer = Mathf.Max(0.2f, _turnTimer - startOffset);
+                ExternalAnimator.CrossFadeInFixedTime(state, blend, 0, startOffset);
+            }
+            else
+            {
+                ExternalAnimator.CrossFadeInFixedTime(state, 0.08f, 0);
+            }
+        }
+
+        float CurrentLocomotionPhase()
+        {
+            if (ExternalAnimator == null) return 0f;
+            AnimatorStateInfo info = ExternalAnimator.IsInTransition(0)
+                ? ExternalAnimator.GetNextAnimatorStateInfo(0)
+                : ExternalAnimator.GetCurrentAnimatorStateInfo(0);
+            float n = info.normalizedTime;
+            return n - Mathf.Floor(n);
         }
 
         void EndTurnClip()
         {
+            _endedWalkingTurn = _walkingTurn;
             _turning = false;
             _walkingTurn = false;
             _turnCooldown = 0.25f;
@@ -776,7 +808,18 @@ namespace HardWinterCamp.Presentation
             }
             if (ExternalAnimator == null) return;
             ExternalAnimator.SetBool("Turning", false);
-            ExternalAnimator.CrossFadeInFixedTime(_injured ? "LocomotionInjured" : "Locomotion", 0.12f, 0);
+            string loco = _injured ? "LocomotionInjured" : "Locomotion";
+            if (_endedWalkingTurn)
+            {
+                // Resume the walk near the foot phase the turn finishes on, and blend longer so the feet do not pop.
+                float exitOffset = Camp3DMovement.WalkingTurnExitLocomotionOffsetSeconds(_turnState);
+                ExternalAnimator.CrossFadeInFixedTime(loco, WalkingTurnExitCrossFadeSeconds, 0, exitOffset);
+            }
+            else
+            {
+                ExternalAnimator.CrossFadeInFixedTime(loco, 0.12f, 0);
+            }
+            _endedWalkingTurn = false;
         }
 
         static float ResolveHeightScale(CharacterKind kind, bool isChild)
@@ -839,7 +882,12 @@ namespace HardWinterCamp.Presentation
             {
                 transform.rotation = transform.rotation * deltaRot;
                 // Walking Turn 180 carries the body forward through the steps. Standing turns stay planted.
-                if (_walkingTurn && deltaPos.sqrMagnitude > 1e-8f)
+                bool enteringTurn = ExternalAnimator != null && ExternalAnimator.IsInTransition(0)
+                    && !ExternalAnimator.GetCurrentAnimatorStateInfo(0).IsName("WalkTurnLeft180")
+                    && !ExternalAnimator.GetCurrentAnimatorStateInfo(0).IsName("WalkTurnRight180");
+                // While the walk is still blending out, its forward root motion would carry the body
+                // ahead before the turn clip owns the pose.
+                if (_walkingTurn && !enteringTurn && deltaPos.sqrMagnitude > 1e-8f)
                 {
                     Vector3 candidate = transform.position + deltaPos;
                     candidate.y = _agent.nextPosition.y;

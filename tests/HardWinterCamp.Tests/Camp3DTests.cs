@@ -220,6 +220,29 @@ namespace HardWinterCamp.Tests
         }
 
         [Fact]
+        public void WalkingTurnEntryOffset_FollowsCurrentWalkPhase()
+        {
+            // Left (unmirrored): walk phase 0.269 matches the clip start, 0.385 matches the post-prelude pose.
+            Assert.Equal(0f, Camp3DMovement.WalkingTurnEntryOffsetSeconds("WalkTurnLeft180", 0.269f), 3);
+            Assert.Equal(0.20f, Camp3DMovement.WalkingTurnEntryOffsetSeconds("WalkTurnLeft180", 0.40f), 3);
+            Assert.Equal(0.067f, Camp3DMovement.WalkingTurnEntryOffsetSeconds("WalkTurnLeft180", 0.34f), 3);
+            // Phase wraps around 1.
+            Assert.Equal(0f, Camp3DMovement.WalkingTurnEntryOffsetSeconds("WalkTurnLeft180", 1.27f), 3);
+            // Right turns are mirrored: phases shift by half a cycle.
+            Assert.Equal(0f, Camp3DMovement.WalkingTurnEntryOffsetSeconds("WalkTurnRight180", 0.769f), 3);
+            Assert.Equal(0.20f, Camp3DMovement.WalkingTurnEntryOffsetSeconds("WalkTurnRight180", 0.90f), 3);
+            Assert.Equal(0f, Camp3DMovement.WalkingTurnEntryOffsetSeconds("WalkTurnRight180", 1.77f), 3);
+        }
+
+        [Fact]
+        public void WalkingTurnExitOffset_ResumesWalkOnThePhaseTheTurnEndsOn()
+        {
+            float cycle = Camp3DMovement.HurriedWalkCycleSeconds;
+            Assert.Equal(0.269f * cycle, Camp3DMovement.WalkingTurnExitLocomotionOffsetSeconds("WalkTurnLeft180"), 3);
+            Assert.Equal(0.769f * cycle, Camp3DMovement.WalkingTurnExitLocomotionOffsetSeconds("WalkTurnRight180"), 3);
+        }
+
+        [Fact]
         public void PlaytestCommandParser_Parses3DViewCameraAndNightCommands()
         {
             Assert.True(PlaytestCommandParser.TryParse("view 3d", out var c1, out _));

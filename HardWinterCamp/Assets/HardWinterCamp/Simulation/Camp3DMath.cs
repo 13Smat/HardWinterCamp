@@ -395,6 +395,70 @@ namespace HardWinterCamp.Simulation
             return state == "WalkTurnLeft180" || state == "WalkTurnRight180";
         }
 
+        /// <summary>Hurried walk cycle length (26 frames at 30 fps).</summary>
+        public const float HurriedWalkCycleSeconds = 26f / 30f;
+
+        // Foot phase of the hurried walk (0..1) that best matches the Walking Turn 180 clip.
+        // Right turns play the clip mirrored, which swaps the feet and shifts the phase by half a cycle.
+        // turn time 0.00 / 0.067 / 0.133 / 0.20 s -> left: 0.269 / 0.346 / 0.385 / 0.385, right: 0.769 / 0.846 / 0.885 / 0.885.
+        static readonly float[] WalkingTurnEntryOffsets = { 0f, 0.067f, 0.133f, 0.20f };
+        static readonly float[] WalkingTurnEntryPhasesLeft = { 0.269f, 0.346f, 0.385f, 0.385f };
+        static readonly float[] WalkingTurnEntryPhasesRight = { 0.769f, 0.846f, 0.885f, 0.885f };
+        public const float WalkingTurnMaxEntryOffsetSeconds = 0.20f;
+
+        static float CircularPhaseDistance(float a, float b)
+        {
+            float d = Math.Abs(a - b) % 1f;
+            return d > 0.5f ? 1f - d : d;
+        }
+
+        /// <summary>
+        /// Picks how far into the walking 180 turn clip to start so its feet match the walk phase
+        /// the character is currently in. Starting at a fixed offset regardless of phase made the
+        /// feet snap at the start of the turn. Later offsets are preferred on ties so the clip's
+        /// forward prelude is skipped when it can be skipped without a foot pop.
+        /// </summary>
+        public static float WalkingTurnEntryOffsetSeconds(string state, float walkPhase01)
+        {
+            bool right = state == "WalkTurnRight180";
+            float[] phases = right ? WalkingTurnEntryPhasesRight : WalkingTurnEntryPhasesLeft;
+            float phase = walkPhase01 - (float)Math.Floor(walkPhase01);
+            int best = 0;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < phases.Length; i++)
+            {
+                float d = CircularPhaseDistance(phase, phases[i]);
+                if (d <= bestDist + 0.0001f)
+                {
+                    bestDist = d;
+                    best = i;
+                }
+            }
+            return WalkingTurnEntryOffsets[best];
+        }
+
+        /// <summary>Walk phase distance (0..0.5) between the current walk and the chosen turn entry.</summary>
+        public static float WalkingTurnEntryPhaseError(string state, float walkPhase01, float offsetSeconds)
+        {
+            bool right = state == "WalkTurnRight180";
+            float[] phases = right ? WalkingTurnEntryPhasesRight : WalkingTurnEntryPhasesLeft;
+            int idx = 0;
+            for (int i = 0; i < WalkingTurnEntryOffsets.Length; i++)
+                if (Math.Abs(WalkingTurnEntryOffsets[i] - offsetSeconds) < 0.001f) idx = i;
+            float phase = walkPhase01 - (float)Math.Floor(walkPhase01);
+            return CircularPhaseDistance(phase, phases[idx]);
+        }
+
+        /// <summary>
+        /// Seconds into the locomotion state to resume after a walking 180 turn. The turn ends on
+        /// walk phase 0.269 (left) or 0.769 (right, mirrored).
+        /// </summary>
+        public static float WalkingTurnExitLocomotionOffsetSeconds(string state)
+        {
+            float phase = state == "WalkTurnRight180" ? 0.769f : 0.269f;
+            return phase * HurriedWalkCycleSeconds;
+        }
+
         public static float TurnRateDegPerSec(float angleToPathDeg)
         {
             float absAngle = Math.Abs(angleToPathDeg);
