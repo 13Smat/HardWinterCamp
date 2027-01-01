@@ -15,6 +15,9 @@ namespace HardWinterCamp.Presentation
         public ParticleSystem FireEmbers;
         public NavMeshSurface NavSurface;
         public Renderer[] WindowRenderers;
+        public GameObject Smokehouse;
+        public GameObject CabinInsulation;
+        public GameObject[] WoodpileRows;
     }
 
     /// <summary>
@@ -50,12 +53,13 @@ namespace HardWinterCamp.Presentation
 
             // 4. Camp buildings matching CampSceneLayout positions
             var winList = new System.Collections.Generic.List<Renderer>();
-            BuildCabin(root.transform, "MainCabin", new Vector3(-7.4f, 0f, 5.4f), 14f, 5.2f, 4.0f, 2.65f, assets, softParticleMat, winList, true);
+            GameObject mainCabin = BuildCabin(root.transform, "MainCabin", new Vector3(-7.4f, 0f, 5.4f), 14f, 5.2f, 4.0f, 2.65f, assets, softParticleMat, winList, true);
+            env.CabinInsulation = BuildCabinInsulation(mainCabin.transform, assets);
             BuildCabin(root.transform, "SecondCabin", new Vector3(7.6f, 0f, 5.4f), -12f, 4.6f, 3.6f, 2.45f, assets, softParticleMat, winList, false);
-            BuildSmokehouse(root.transform, new Vector3(10.2f, 0f, -1.6f), -22f, assets, softParticleMat);
+            env.Smokehouse = BuildSmokehouse(root.transform, new Vector3(10.2f, 0f, -1.6f), -22f, assets, softParticleMat);
             BuildMedicalTent(root.transform, new Vector3(-10.2f, 0f, -1.8f), 20f, assets, winList);
             BuildLookoutTower(root.transform, new Vector3(0f, 0f, 12.2f), assets);
-            BuildWoodpileAndStump(root.transform, new Vector3(-15.4f, 0f, 1.6f), assets);
+            env.WoodpileRows = BuildWoodpileAndStump(root.transform, new Vector3(-15.4f, 0f, 1.6f), assets);
             BuildPalisadeAndGate(root.transform, assets, winList);
 
             env.WindowRenderers = winList.ToArray();
@@ -406,7 +410,7 @@ namespace HardWinterCamp.Presentation
             return ps;
         }
 
-        static void BuildCabin(Transform parent, string name, Vector3 pos, float yawDeg, float w, float d, float wallH, Camp3DAssets assets, Material softParticleMat, System.Collections.Generic.List<Renderer> windows, bool hasChimney)
+        static GameObject BuildCabin(Transform parent, string name, Vector3 pos, float yawDeg, float w, float d, float wallH, Camp3DAssets assets, Material softParticleMat, System.Collections.Generic.List<Renderer> windows, bool hasChimney)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -500,6 +504,7 @@ namespace HardWinterCamp.Presentation
             obs.center = new Vector3(0f, 1.4f, -0.15f);
             obs.size = new Vector3(w + 0.9f, 2.8f, d + 1.1f);
             obs.carving = true;
+            return go;
         }
 
         static void BuildFramedWindow(Transform parent, string name, Vector3 pos, float w, float h, Camp3DAssets assets, System.Collections.Generic.List<Renderer> windows)
@@ -564,7 +569,7 @@ namespace HardWinterCamp.Presentation
             go.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
         }
 
-        static void BuildSmokehouse(Transform parent, Vector3 pos, float yawDeg, Camp3DAssets assets, Material softParticleMat)
+        static GameObject BuildSmokehouse(Transform parent, Vector3 pos, float yawDeg, Camp3DAssets assets, Material softParticleMat)
         {
             var go = new GameObject("Smokehouse");
             go.transform.SetParent(parent, false);
@@ -584,6 +589,8 @@ namespace HardWinterCamp.Presentation
             obs.center = new Vector3(0f, 1.4f, 0f);
             obs.size = new Vector3(3.3f, 2.8f, 3.1f);
             obs.carving = true;
+            go.SetActive(false);
+            return go;
         }
 
         static void BuildMedicalTent(Transform parent, Vector3 pos, float yawDeg, Camp3DAssets assets, System.Collections.Generic.List<Renderer> windows)
@@ -671,19 +678,23 @@ namespace HardWinterCamp.Presentation
             obs.carving = true;
         }
 
-        static void BuildWoodpileAndStump(Transform parent, Vector3 pos, Camp3DAssets assets)
+        static GameObject[] BuildWoodpileAndStump(Transform parent, Vector3 pos, Camp3DAssets assets)
         {
             var go = new GameObject("Woodpile");
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
 
+            var rows = new GameObject[4];
             for (int row = 0; row < 4; row++)
             {
+                var rowGo = new GameObject("WoodpileRow" + row);
+                rowGo.transform.SetParent(go.transform, false);
+                rows[row] = rowGo;
                 int count = 5 - row;
                 for (int i = 0; i < count; i++)
                 {
                     float zOff = (i - (count - 1) * 0.5f) * 0.34f;
-                    CreatePrimitive(PrimitiveType.Cylinder, "StackLog", go.transform,
+                    CreatePrimitive(PrimitiveType.Cylinder, "StackLog", rowGo.transform,
                         new Vector3(-0.6f, 0.18f + row * 0.28f, zOff), Quaternion.Euler(0f, 0f, 90f),
                         new Vector3(0.28f, 0.85f, 0.28f), assets.PineBark, false);
                 }
@@ -704,6 +715,20 @@ namespace HardWinterCamp.Presentation
             obs.center = new Vector3(-0.2f, 0.8f, 0f);
             obs.size = new Vector3(3.2f, 1.6f, 2.6f);
             obs.carving = true;
+            return rows;
+        }
+
+        static GameObject BuildCabinInsulation(Transform cabin, Camp3DAssets assets)
+        {
+            var go = new GameObject("CabinInsulation");
+            go.transform.SetParent(cabin, false);
+            // Horizontal boards over the long walls, plus a thicker snow cap, read as an insulated cabin.
+            CreatePrimitive(PrimitiveType.Cube, "BoardBack", go.transform, new Vector3(0f, 1.20f, 2.06f), Quaternion.identity, new Vector3(5.35f, 1.7f, 0.10f), assets.CabinPlanks, false);
+            CreatePrimitive(PrimitiveType.Cube, "BoardLeft", go.transform, new Vector3(-2.68f, 1.15f, 0f), Quaternion.identity, new Vector3(0.10f, 1.7f, 4.1f), assets.DarkTimber, false);
+            CreatePrimitive(PrimitiveType.Cube, "BoardRight", go.transform, new Vector3(2.68f, 1.15f, 0f), Quaternion.identity, new Vector3(0.10f, 1.7f, 4.1f), assets.DarkTimber, false);
+            CreatePrimitive(PrimitiveType.Cube, "BattenBack", go.transform, new Vector3(0f, 1.85f, 2.14f), Quaternion.identity, new Vector3(5.2f, 0.10f, 0.08f), assets.PineBark, false);
+            go.SetActive(false);
+            return go;
         }
 
         static void BuildPalisadeAndGate(Transform parent, Camp3DAssets assets, System.Collections.Generic.List<Renderer> windows)

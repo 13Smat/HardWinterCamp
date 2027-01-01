@@ -218,9 +218,29 @@ namespace HardWinterCamp.Presentation
             _nightOverride = amount;
         }
 
+
+        void ApplyBuildingVisuals(GameState state)
+        {
+            if (_env.Smokehouse != null)
+                _env.Smokehouse.SetActive(CampBuildingVisuals.ShowSmokehouse(state));
+            if (_env.CabinInsulation != null)
+                _env.CabinInsulation.SetActive(CampBuildingVisuals.ShowCabinInsulation(state));
+            if (_env.WoodpileRows != null)
+            {
+                int rows = CampBuildingVisuals.WoodpileRows(state.Wood);
+                for (int i = 0; i < _env.WoodpileRows.Length; i++)
+                {
+                    if (_env.WoodpileRows[i] != null)
+                        _env.WoodpileRows[i].SetActive(i < rows);
+                }
+            }
+        }
+
         public void SyncState(GameState state, float duskWarmth, float nightAmount, bool modalOpen, bool allowInput)
         {
             if (!_active3D || state == null || _env == null) return;
+
+            ApplyBuildingVisuals(state);
 
             bool newSim = _lastSyncedState != state;
             _lastSyncedState = state;
