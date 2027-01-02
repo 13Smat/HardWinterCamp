@@ -41,6 +41,46 @@ namespace HardWinterCamp.Presentation
         public GameObject MedicalTentPrefab;
         public GameObject WinterRockPrefab;
 
+        // Built camp structures (original Blender models, Poly Haven CC0 textures).
+        // BuildingMaterials[i] is the URP Lit material named BuildingMaterialNames[i].
+        public Material[] BuildingMaterials;
+        public string[] BuildingMaterialNames;
+        public GameObject SmokehouseModel;
+        public GameObject CabinInsulationModel;
+        public GameObject WellAndBarrelModel;
+        public GameObject WorkshopModel;
+        public GameObject RootCellarModel;
+        public GameObject GardenWinterModel;
+        public GameObject GardenSummerModel;
+        public GameObject TrapLineModel;
+        public GameObject ShadeCanopyModel;
+        public GameObject FishingWeirModel;
+
+        public GameObject ResolveBuildingModel(BuildingId id)
+        {
+            switch (id)
+            {
+                case BuildingId.Smokehouse: return SmokehouseModel;
+                case BuildingId.WellAndBarrel: return WellAndBarrelModel;
+                case BuildingId.Workshop: return WorkshopModel;
+                case BuildingId.RootCellar: return RootCellarModel;
+                case BuildingId.TrapLine: return TrapLineModel;
+                case BuildingId.ShadeCanopy: return ShadeCanopyModel;
+                case BuildingId.FishingWeir: return FishingWeirModel;
+                default: return null;
+            }
+        }
+
+        public Material FindBuildingMaterial(string name)
+        {
+            if (BuildingMaterials == null || BuildingMaterialNames == null || string.IsNullOrEmpty(name)) return null;
+            for (int i = 0; i < BuildingMaterialNames.Length && i < BuildingMaterials.Length; i++)
+            {
+                if (BuildingMaterialNames[i] == name) return BuildingMaterials[i];
+            }
+            return null;
+        }
+
         public GameObject ResolveCharacterPrefab(CharacterKind kind)
         {
             switch (kind)

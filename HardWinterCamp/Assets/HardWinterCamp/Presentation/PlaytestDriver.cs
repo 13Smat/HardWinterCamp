@@ -386,6 +386,12 @@ namespace HardWinterCamp.Presentation
                 case PlaytestVerb.WalkMetrics:
                     HandleWalkMetrics(command.Argument1);
                     return false;
+                case PlaytestVerb.BuildAll:
+                    RequirePlay();
+                    _game.Sim.CompleteAllBuildingsForPlaytest();
+                    _game.SetStatus("All camp structures marked built (playtest).");
+                    _game.SaveNow();
+                    return false;
                 case PlaytestVerb.Quit:
                     return true;
                 default:

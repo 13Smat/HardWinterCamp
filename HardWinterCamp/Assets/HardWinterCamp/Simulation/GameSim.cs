@@ -203,6 +203,23 @@ namespace HardWinterCamp.Simulation
         }
 
         /// <summary>Playtest-only helper to jump cleanly to Spring Day 1 (Day 21) with a viable camp.</summary>
+        /// <summary>Playtest-only helper: marks every camp structure as built so the 3D camp can be reviewed.</summary>
+        public void CompleteAllBuildingsForPlaytest()
+        {
+            foreach (BuildingDef def in BuildingCatalog.All)
+            {
+                BuildingProgress p = BuildingCatalog.GetProgress(State, def.Id);
+                if (p == null)
+                {
+                    p = new BuildingProgress { Id = def.Id };
+                    State.Buildings.Add(p);
+                }
+                p.DaysDone = def.LaborDays;
+                p.Built = true;
+            }
+            State.ActiveBuildId = -1;
+        }
+
         public void JumpToSpringForPlaytest()
         {
             JumpToDayForPlaytest(SeasonCalendar.SpringStartDay);

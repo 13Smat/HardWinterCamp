@@ -37,6 +37,7 @@ namespace HardWinterCamp.Simulation
         WalkMetrics,
         Ui,
         Panel,
+        BuildAll,
         Help
     }
 
@@ -300,6 +301,9 @@ namespace HardWinterCamp.Simulation
                         error = "Usage: panel <collapse|expand|toggle>";
                         return false;
                     }
+                    break;
+                case "buildall":
+                    parsed.Verb = PlaytestVerb.BuildAll;
                     break;
                 case "help":
                     parsed.Verb = PlaytestVerb.Help;

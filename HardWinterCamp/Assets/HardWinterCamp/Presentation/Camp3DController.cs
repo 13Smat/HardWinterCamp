@@ -225,6 +225,19 @@ namespace HardWinterCamp.Presentation
                 _env.Smokehouse.SetActive(CampBuildingVisuals.ShowSmokehouse(state));
             if (_env.CabinInsulation != null)
                 _env.CabinInsulation.SetActive(CampBuildingVisuals.ShowCabinInsulation(state));
+            foreach (var kv in _env.Structures)
+            {
+                if (kv.Key == BuildingId.Smokehouse || kv.Value == null) continue;
+                kv.Value.SetActive(CampBuildingVisuals.IsShown(state, kv.Key));
+            }
+            GameObject garden;
+            if (_env.Structures.TryGetValue(BuildingId.GardenPlot, out garden) && garden != null)
+            {
+                bool summer = CampBuildingVisuals.GardenFor(state) == GardenVariant.Summer;
+                Transform winterBeds = garden.transform.Find("GardenWinter");
+                if (winterBeds != null) winterBeds.gameObject.SetActive(!summer);
+                if (_env.GardenSummer != null) _env.GardenSummer.SetActive(summer);
+            }
             if (_env.WoodpileRows != null)
             {
                 int rows = CampBuildingVisuals.WoodpileRows(state.Wood);

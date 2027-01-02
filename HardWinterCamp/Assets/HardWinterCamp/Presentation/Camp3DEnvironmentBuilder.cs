@@ -18,6 +18,9 @@ namespace HardWinterCamp.Presentation
         public GameObject Smokehouse;
         public GameObject CabinInsulation;
         public GameObject[] WoodpileRows;
+        /// <summary>Built structures keyed by BuildingId. Garden holds the winter variant.</summary>
+        public readonly System.Collections.Generic.Dictionary<BuildingId, GameObject> Structures = new System.Collections.Generic.Dictionary<BuildingId, GameObject>();
+        public GameObject GardenSummer;
     }
 
     /// <summary>
@@ -56,7 +59,10 @@ namespace HardWinterCamp.Presentation
             GameObject mainCabin = BuildCabin(root.transform, "MainCabin", new Vector3(-7.4f, 0f, 5.4f), 14f, 5.2f, 4.0f, 2.65f, assets, softParticleMat, winList, true);
             env.CabinInsulation = BuildCabinInsulation(mainCabin.transform, assets);
             BuildCabin(root.transform, "SecondCabin", new Vector3(7.6f, 0f, 5.4f), -12f, 4.6f, 3.6f, 2.45f, assets, softParticleMat, winList, false);
-            env.Smokehouse = BuildSmokehouse(root.transform, new Vector3(10.2f, 0f, -1.6f), -22f, assets, softParticleMat);
+            CampBuildingSite smokeSite = CampBuildingSites.Get(BuildingId.Smokehouse);
+            env.Smokehouse = BuildSmokehouse(root.transform, new Vector3(smokeSite.X, 0f, smokeSite.Z), smokeSite.YawDeg, assets, softParticleMat);
+            env.Structures[BuildingId.Smokehouse] = env.Smokehouse;
+            BuildCampStructures(root.transform, assets, env);
             BuildMedicalTent(root.transform, new Vector3(-10.2f, 0f, -1.8f), 20f, assets, winList);
             BuildLookoutTower(root.transform, new Vector3(0f, 0f, 12.2f), assets);
             env.WoodpileRows = BuildWoodpileAndStump(root.transform, new Vector3(-15.4f, 0f, 1.6f), assets);
@@ -576,6 +582,16 @@ namespace HardWinterCamp.Presentation
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
 
+            if (assets.SmokehouseModel != null)
+            {
+                InstantiateBuildingModel(assets.SmokehouseModel, go.transform, assets);
+                // The log smokehouse chimney rises from the ridge near the middle of the roof.
+                BuildChimneySmoke(go.transform, new Vector3(0.55f, 4.05f, 0.2f), softParticleMat);
+                AddFootprintObstacle(go, CampBuildingSites.Get(BuildingId.Smokehouse), 2.8f);
+                go.SetActive(false);
+                return go;
+            }
+
             CreatePrimitive(PrimitiveType.Cube, "Base", go.transform, new Vector3(0f, 0.16f, 0f), Quaternion.identity, new Vector3(2.8f, 0.32f, 2.6f), assets.Stone, false);
             CreatePrimitive(PrimitiveType.Cube, "Body", go.transform, new Vector3(0f, 1.56f, 0f), Quaternion.identity, new Vector3(2.5f, 2.5f, 2.3f), assets.DarkTimber, false);
             CreatePrimitive(PrimitiveType.Cube, "Roof", go.transform, new Vector3(0f, 3.05f, 0f), Quaternion.Euler(-14f, 0f, 0f), new Vector3(3.0f, 0.16f, 2.85f), assets.DarkTimber, false);
@@ -722,6 +738,13 @@ namespace HardWinterCamp.Presentation
         {
             var go = new GameObject("CabinInsulation");
             go.transform.SetParent(cabin, false);
+            if (assets.CabinInsulationModel != null)
+            {
+                // Authored in cabin-local coordinates: origin at the cabin ground center, front toward -Z.
+                InstantiateBuildingModel(assets.CabinInsulationModel, go.transform, assets);
+                go.SetActive(false);
+                return go;
+            }
             // Horizontal boards over the long walls, plus a thicker snow cap, read as an insulated cabin.
             CreatePrimitive(PrimitiveType.Cube, "BoardBack", go.transform, new Vector3(0f, 1.20f, 2.06f), Quaternion.identity, new Vector3(5.35f, 1.7f, 0.10f), assets.CabinPlanks, false);
             CreatePrimitive(PrimitiveType.Cube, "BoardLeft", go.transform, new Vector3(-2.68f, 1.15f, 0f), Quaternion.identity, new Vector3(0.10f, 1.7f, 4.1f), assets.DarkTimber, false);
@@ -803,6 +826,7 @@ namespace HardWinterCamp.Presentation
                     if ((x - Camp3DCoords.WoodpileX) * (x - Camp3DCoords.WoodpileX) + (z - Camp3DCoords.WoodpileZ) * (z - Camp3DCoords.WoodpileZ) < 42.25f) continue;
                     if ((x - Camp3DCoords.ForageEdgeX) * (x - Camp3DCoords.ForageEdgeX) + (z - Camp3DCoords.ForageEdgeZ) * (z - Camp3DCoords.ForageEdgeZ) < 42.25f) continue;
                     if ((x - Camp3DCoords.LookoutX) * (x - Camp3DCoords.LookoutX) + (z - Camp3DCoords.LookoutZ) * (z - Camp3DCoords.LookoutZ) < 42.25f) continue;
+                    if (NearBuiltStructureSite(x, z)) continue;
                     var b = Object.Instantiate(rockPrefab, new Vector3(x, -0.06f, z),
                         Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), rocks.transform);
                     float s = 0.42f + (float)rng.NextDouble() * 0.36f;
@@ -930,5 +954,95 @@ namespace HardWinterCamp.Presentation
             }
             return go;
         }
-    }
+    
+        static void BuildCampStructures(Transform parent, Camp3DAssets assets, Camp3DEnvironment env)
+        {
+            var group = new GameObject("BuiltStructures");
+            group.transform.SetParent(parent, false);
+            foreach (CampBuildingSite site in CampBuildingSites.All)
+            {
+                if (site.Id == BuildingId.Smokehouse) continue;
+                var go = new GameObject(site.Name);
+                go.transform.SetParent(group.transform, false);
+                go.transform.position = new Vector3(site.X, 0f, site.Z);
+                go.transform.rotation = Quaternion.Euler(0f, site.YawDeg, 0f);
+
+                if (site.Id == BuildingId.GardenPlot)
+                {
+                    if (assets.GardenWinterModel != null)
+                    {
+                        var winter = InstantiateBuildingModel(assets.GardenWinterModel, go.transform, assets);
+                        winter.name = "GardenWinter";
+                    }
+                    if (assets.GardenSummerModel != null)
+                    {
+                        var summer = InstantiateBuildingModel(assets.GardenSummerModel, go.transform, assets);
+                        summer.name = "GardenSummer";
+                        env.GardenSummer = summer;
+                    }
+                    AddFootprintObstacle(go, site, 1.0f);
+                }
+                else
+                {
+                    GameObject prefab = assets.ResolveBuildingModel(site.Id);
+                    if (prefab != null) InstantiateBuildingModel(prefab, go.transform, assets);
+                    float height = site.Id == BuildingId.TrapLine ? 1.3f : site.Id == BuildingId.FishingWeir ? 1.1f : 2.6f;
+                    AddFootprintObstacle(go, site, height);
+                }
+
+                env.Structures[site.Id] = go;
+                go.SetActive(false);
+            }
+        }
+
+        static GameObject InstantiateBuildingModel(GameObject prefab, Transform parent, Camp3DAssets assets)
+        {
+            var inst = Object.Instantiate(prefab, parent);
+            inst.name = prefab.name;
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localScale = Vector3.one;
+            foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                r.receiveShadows = true;
+                string key = BuildingMaterialKey(r.gameObject.name);
+                Material mat = assets.FindBuildingMaterial(key);
+                if (mat != null) r.sharedMaterial = mat;
+                else Debug.LogWarning("No building material for renderer " + r.gameObject.name);
+            }
+            foreach (var c in inst.GetComponentsInChildren<Collider>(true))
+            {
+                Object.Destroy(c);
+            }
+            return inst;
+        }
+
+        /// <summary>Renderer objects are named "&lt;Model&gt;_&lt;Material&gt;"; returns the material part.</summary>
+        public static string BuildingMaterialKey(string rendererName)
+        {
+            if (string.IsNullOrEmpty(rendererName)) return "";
+            int idx = rendererName.LastIndexOf('_');
+            return idx >= 0 && idx < rendererName.Length - 1 ? rendererName.Substring(idx + 1) : rendererName;
+        }
+
+        static void AddFootprintObstacle(GameObject go, CampBuildingSite site, float height)
+        {
+            var obs = go.AddComponent<NavMeshObstacle>();
+            obs.shape = NavMeshObstacleShape.Box;
+            obs.center = new Vector3(0f, height * 0.5f, 0f);
+            obs.size = new Vector3(site.HalfX * 2f + 0.3f, height, site.HalfZ * 2f + 0.3f);
+            obs.carving = true;
+        }
+
+        static bool NearBuiltStructureSite(float x, float z)
+        {
+            foreach (CampBuildingSite site in CampBuildingSites.All)
+            {
+                float reach = Mathf.Max(site.HalfX, site.HalfZ) + 1.6f;
+                if ((x - site.X) * (x - site.X) + (z - site.Z) * (z - site.Z) < reach * reach) return true;
+            }
+            return false;
+        }
+}
 }
