@@ -41,7 +41,8 @@ namespace HardWinterCamp.Simulation
             new CampBuildingSite(BuildingId.Workshop, "Workshop", -17.6f, 10.6f, 121.1f, 2.40f, 2.00f),
             new CampBuildingSite(BuildingId.RootCellar, "RootCellar", -14.6f, -6.6f, -114.3f, 2.60f, 1.90f),
             new CampBuildingSite(BuildingId.WellAndBarrel, "WellAndBarrel", 13.8f, -6.2f, 114.2f, 1.56f, 1.25f),
-            new CampBuildingSite(BuildingId.TrapLine, "TrapLine", -6.0f, 15.2f, -21.5f, 2.91f, 1.00f),
+            // East edge of the clearing, where neither cabin hides the traps from the default camera.
+            new CampBuildingSite(BuildingId.TrapLine, "TrapLine", 16.0f, 4.0f, 75.96f, 2.91f, 1.00f),
             new CampBuildingSite(BuildingId.GardenPlot, "GardenPlot", -7.0f, -12.4f, -150.6f, 2.10f, 1.71f),
             new CampBuildingSite(BuildingId.FishingWeir, "FishingWeir", 7.6f, -13.2f, 150.1f, 4.30f, 2.50f),
             new CampBuildingSite(BuildingId.ShadeCanopy, "ShadeCanopy", 12.5f, 13.6f, 42.6f, 2.93f, 2.43f)

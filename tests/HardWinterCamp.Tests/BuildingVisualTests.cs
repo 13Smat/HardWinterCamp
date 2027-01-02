@@ -192,6 +192,42 @@ namespace HardWinterCamp.Tests
         }
 
         [Fact]
+        public void Default_camera_sees_the_trap_line_past_the_cabins_and_lookout()
+        {
+            CampBuildingSite trap = CampBuildingSites.Get(BuildingId.TrapLine);
+            float ex, ey, ez;
+            OrbitCameraMath.ComputeEyePosition(OrbitCameraState.DefaultOverview(), out ex, out ey, out ez);
+            var occluders = new[]
+            {
+                new CampBuildingSite(BuildingId.InsulatedCabin, "MainCabin", Camp3DCoords.MainCabinX, Camp3DCoords.MainCabinZ, 14f, 3.05f, 2.45f),
+                new CampBuildingSite(BuildingId.InsulatedCabin, "SecondCabin", Camp3DCoords.SecondCabinX, Camp3DCoords.SecondCabinZ, -12f, 2.75f, 2.25f),
+                new CampBuildingSite(BuildingId.InsulatedCabin, "MedicalTent", -10.2f, -1.8f, 20f, 1.55f, 2.05f),
+                new CampBuildingSite(BuildingId.InsulatedCabin, "Lookout", 0f, 12.2f, 0f, 1.7f, 1.7f),
+                CampBuildingSites.Get(BuildingId.Smokehouse)
+            };
+            double rad = trap.YawDeg * Math.PI / 180.0;
+            for (int i = -2; i <= 2; i++)
+            {
+                float lx = i * 0.5f * trap.HalfX;
+                float tx = trap.X + lx * (float)Math.Cos(rad);
+                float tz = trap.Z - lx * (float)Math.Sin(rad);
+                foreach (CampBuildingSite occluder in occluders)
+                {
+                    for (int k = 1; k < 200; k++)
+                    {
+                        float t = k / 200f;
+                        float y = 0.5f + (ey - 0.5f) * t;
+                        if (y >= 3f) break;
+                        float x = tx + (ex - tx) * t;
+                        float z = tz + (ez - tz) * t;
+                        Assert.False(CampBuildingSites.Contains(occluder, x, z, 0f),
+                            occluder.Name + " hides the trap line from the default camera");
+                    }
+                }
+            }
+        }
+
+        [Fact]
         public void Trees_are_cleared_from_structures_and_the_default_view_of_the_canopy()
         {
             CampBuildingSite canopy = CampBuildingSites.Get(BuildingId.ShadeCanopy);
