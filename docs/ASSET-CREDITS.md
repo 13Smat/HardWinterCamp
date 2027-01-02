@@ -44,3 +44,43 @@ Generated with Blender 4.2 + [MPFB2 (MakeHuman Plugin for Blender)](https://gith
 Walk, injured walk, run, breathing idle, turns (including Walking Turn 180), kneel, picking up, and the downward axe swing come from [Mixamo](https://www.mixamo.com) (Adobe), downloaded on the Y Bot skeleton, FBX for Unity, without skin.
 
 Mixamo animations may be used in games and other projects. The raw animation files may not be redistributed, so the FBX files are not stored in this public repository. See [MIXAMO-SETUP.md](MIXAMO-SETUP.md) for the exact download names and import settings. The older CMU clips remain in the repo as the previous locomotion source.
+
+## 3D Building Models
+
+The building meshes themselves are original and were generated in Blender 4.2 by `tools/blender/buildings/`.
+
+| Asset | Used for | Author(s) | Source | License |
+|---|---|---|---|---|
+| Brown Planks 03 (`brown_planks_03`) | CabinPlanks | Rob Tuytel | https://polyhaven.com/a/brown_planks_03 | CC0 1.0 |
+| Dark Wooden Planks (`dark_wooden_planks`) | DarkTimber | Amal Kumar | https://polyhaven.com/a/dark_wooden_planks | CC0 1.0 |
+| Weathered Plank Siding (`weathered_plank_siding`) | WeatheredPlanks | Dimitrios Savva | https://polyhaven.com/a/weathered_plank_siding | CC0 1.0 |
+| Wood Trunk Wall (`wood_trunk_wall`) | LogWall (smokehouse) | Amal Kumar | https://polyhaven.com/a/wood_trunk_wall | CC0 1.0 |
+| Bark Brown 02 (`bark_brown_02`) | PineBark (posts, poles, stakes) | Rob Tuytel | https://polyhaven.com/a/bark_brown_02 | CC0 1.0 |
+| Moss Wood (`moss_wood`) | MossWood chinking | Rob Tuytel | https://polyhaven.com/a/moss_wood | CC0 1.0 |
+| Wooden Barrel (`wooden_barrel`) | BarrelWood | Dimitrios Savva | https://polyhaven.com/a/wooden_barrel | CC0 1.0 |
+| Rock Face 04 (`rock_face_04`) | RockFace; also the source of the derived `cool_stone` diffuse used by Stone | Dimitrios Savva | https://polyhaven.com/a/rock_face_04 | CC0 1.0 |
+| Cliff Side (`cliff_side`) | Downloaded; no longer used by Stone (too warm/orange) | James Ray Cock, Jenelle van Heerden, Dario Barresi | https://polyhaven.com/a/cliff_side | CC0 1.0 |
+| Dry River Pebbles (`dry_river_pebbles`) | RiverPebbles (weir bed, fence footing) | Amal Kumar | https://polyhaven.com/a/dry_river_pebbles | CC0 1.0 |
+| Rough Linen (`rough_linen`) | CanvasTent (canopy), tinted warm | colormass, Rico Cilliers | https://polyhaven.com/a/rough_linen | CC0 1.0 |
+| Hessian 230 (`hessian_230`) | Rope, tinted | colormass, Rico Cilliers | https://polyhaven.com/a/hessian_230 | CC0 1.0 |
+| Brown Leather (`brown_leather`) | DarkLeather | Rob Tuytel | https://polyhaven.com/a/brown_leather | CC0 1.0 |
+| Rusty Metal 02 (`rusty_metal_02`) | MetalTool, RustMetal | Rob Tuytel | https://polyhaven.com/a/rusty_metal_02 | CC0 1.0 |
+| Snow 02 (`snow_02`) | SnowRoof (roofs, snow banks, berm snow) | Rob Tuytel | https://polyhaven.com/a/snow_02 | CC0 1.0 |
+| Farm Soil (`farm_soil`) | Soil, EarthBerm | Amal Kumar | https://polyhaven.com/a/farm_soil | CC0 1.0 |
+| Leafy Grass (`leafy_grass`) | LeafyPlants (summer garden), tinted green | Charlotte Baglioni | https://polyhaven.com/a/leafy_grass | CC0 1.0 |
+| Reed Roof 03 (`reed_roof_03`) | ReedThatch | Rob Tuytel | https://polyhaven.com/a/reed_roof_03 | CC0 1.0 |
+| Passendorf Snow (`passendorf_snow`, HDRI) | Preview render lighting only, not shipped in the FBX | Grzegorz Wronkowski | https://polyhaven.com/a/passendorf_snow | CC0 1.0 |
+
+### Derived textures
+
+These are recoloured copies of the CC0 sources above, stored in `Art3D/Buildings/Textures/tinted/` and `Art3D/Buildings/Textures/cool_stone/`:
+
+- `cool_stone_diff_1k.jpg`: Rock Face 04, desaturated, lightened, and cooled so the fieldstone reads grey rather than brown.
+- `rough_linen_tint86_78_62_diff_1k.png`: Rough Linen, warmed to canvas.
+- `hessian_230_tint62_52_38_diff_1k.png`: Hessian 230, rope colour.
+- `rusty_metal_02_tint55_55_58_diff_1k.png`: Rusty Metal 02, darkened for tools.
+- `leafy_grass_tint55_95_35_diff_1k.png`: Leafy Grass, pushed green.
+- `farm_soil_tint85_80_72_diff_1k.png`: Farm Soil, for the earth berm.
+- `brown_leather` source file was saved as `brown_leather_diff_1k.jpg`.
+
+StreamWater and DarkInside are flat colours with no texture.
