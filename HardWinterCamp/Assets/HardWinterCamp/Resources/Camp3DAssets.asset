@@ -60,6 +60,14 @@ MonoBehaviour:
   - {fileID: 2100000, guid: b42465ff309c0224e81d239ab4f22b0a, type: 2}
   - {fileID: 2100000, guid: 5d548d52f545ec3458645d0c5046d33b, type: 2}
   - {fileID: 2100000, guid: 6ae1b7485971068429d0ba145377a7c7, type: 2}
+  - {fileID: 2100000, guid: 1bba381b2eebf9a40aa5cc2bf09d4090, type: 2}
+  - {fileID: 2100000, guid: 59c9443f8073e954ebadb1ad3cd82925, type: 2}
+  - {fileID: 2100000, guid: 1af9b14d7e157ed46948cc2ba2320323, type: 2}
+  - {fileID: 2100000, guid: 74945c63543bc154182d25879a06cb75, type: 2}
+  - {fileID: 2100000, guid: 31c9ea715b5f4634188538476d2552b7, type: 2}
+  - {fileID: 2100000, guid: cc1b9f38ef409654ba906185473e0955, type: 2}
+  - {fileID: 2100000, guid: 41f3352dcecca004cbd06a939724891c, type: 2}
+  - {fileID: 2100000, guid: 8b1594d49d8682d498b6addb80b15b84, type: 2}
   - {fileID: 2100000, guid: fcdf0dbb072414143ac28d7c690d383e, type: 2}
   - {fileID: 2100000, guid: fd08ab216a62c36409f0d4c3085928cf, type: 2}
   BuildingMaterialNames:
@@ -80,6 +88,14 @@ MonoBehaviour:
   - Soil
   - EarthBerm
   - LeafyPlants
+  - LeafyDark
+  - LeafyLight
+  - MarkerCloth
+  - WeatheredCanopy
+  - ReedThatch
+  - DarkLeather
+  - StreamRipple
+  - StreamIce
   - DarkInside
   - StreamWater
   SmokehouseModel: {fileID: 919132149155446097, guid: 46869b4c48838094b81c24fff544fd2a, type: 3}

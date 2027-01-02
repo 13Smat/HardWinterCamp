@@ -54,8 +54,16 @@ namespace HardWinterCamp.Editor
             Tex("Soil", "farm_soil/farm_soil_diff_1k.jpg", "farm_soil/farm_soil_nor_gl_1k.jpg", 0.10f),
             Tex("EarthBerm", "tinted/farm_soil_tint85_80_72_diff_1k.png", "farm_soil/farm_soil_nor_gl_1k.jpg", 0.10f),
             Tex("LeafyPlants", "tinted/leafy_grass_tint55_95_35_diff_1k.png", "leafy_grass/leafy_grass_nor_gl_1k.jpg", 0.18f, 0f, true),
+            new MatDef { Name = "LeafyDark", Tint = new Color(0.20f, 0.36f, 0.12f), Smoothness = 0.15f, DoubleSided = true },
+            new MatDef { Name = "LeafyLight", Tint = new Color(0.43f, 0.57f, 0.19f), Smoothness = 0.15f, DoubleSided = true },
+            new MatDef { Name = "MarkerCloth", Tint = new Color(0.72f, 0.25f, 0.14f), Smoothness = 0.08f, DoubleSided = true },
+            Tex("WeatheredCanopy", "tinted/canopy_weathered_diff.png", "", 0.08f, 0f, true),
+            Tex("ReedThatch", "reed_roof_03/reed_roof_03_diff_1k.jpg", "reed_roof_03/reed_roof_03_nor_gl_1k.jpg", 0.10f),
+            Tex("DarkLeather", "brown_leather/brown_leather_diff_1k.jpg", "brown_leather/brown_leather_nor_gl_1k.jpg", 0.15f),
+            new MatDef { Name = "StreamRipple", Tint = new Color(0.43f, 0.48f, 0.43f), Smoothness = 0.35f, DoubleSided = true },
+            new MatDef { Name = "StreamIce", Tint = new Color(0.72f, 0.79f, 0.78f), Smoothness = 0.40f, DoubleSided = true },
             new MatDef { Name = "DarkInside", Tint = new Color(0.03f, 0.03f, 0.025f), Smoothness = 0.05f },
-            new MatDef { Name = "StreamWater", Tint = new Color(0.10f, 0.16f, 0.19f), Smoothness = 0.85f }
+            Tex("StreamWater", "tinted/stream_water_diff.png", "", 0.30f)
         };
 
         static readonly string[] Models =
