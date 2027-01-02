@@ -95,6 +95,31 @@ namespace HardWinterCamp.Simulation
             return profile.ShouldShowTip(target) ? Get(target) : null;
         }
 
+        /// <summary>Guidance text adapted to the 3D camp, where assignments may be folded away.</summary>
+        public static TipDef ForView(TipDef tip, bool view3D, bool panelCollapsed)
+        {
+            if (tip == null || !view3D) return tip;
+            string body = tip.Body;
+            switch (tip.Id)
+            {
+                case TipId.Needs:
+                    body = "Each person tracks Hunger, Cold (Heat in Summer), and Injury. High injury halves work output; Rest heals faster with Clara's care. "
+                        + (panelCollapsed
+                            ? "Press Tab to open assignments and give everyone a job. Right-drag to orbit the camera; scroll to zoom."
+                            : "Hover an icon or name for details. Right-drag to orbit the camera; scroll to zoom.");
+                    break;
+                case TipId.Expeditions:
+                    if (panelCollapsed)
+                        body = "Open assignments with Tab, then pick a destination below your scout's row. Sites change with the seasons; farther ground risks injury.";
+                    break;
+                case TipId.SeasonTransition:
+                    body += " Press Tab to open assignments and see seasonal work.";
+                    if (!panelCollapsed) body = tip.Body;
+                    break;
+            }
+            return new TipDef { Id = tip.Id, Title = tip.Title, Body = body };
+        }
+
         public static TipDef ActivePlayTip(GameState state, bool hasScout, PlayerProfile profile)
         {
             if (state == null || profile == null || state.Phase != DayPhase.Planning) return null;

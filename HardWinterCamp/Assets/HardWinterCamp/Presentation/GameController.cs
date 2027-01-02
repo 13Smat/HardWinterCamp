@@ -19,6 +19,9 @@ namespace HardWinterCamp.Presentation
         CampSceneView _scene;
         Camp3DController _camp3D;
         bool _use3DView = true;
+        CampViewPreference _viewPreference = new CampViewPreference();
+        string _viewPreferencePath;
+        GameState _menuPreviewState;
         ColdOpenView _coldOpenView;
         CampAudioEngine _audio;
         int _coldOpenIndex;
@@ -72,12 +75,17 @@ namespace HardWinterCamp.Presentation
             HandleHudPanelKey();
             if (_camp3D != null)
             {
-                bool show3D = _use3DView && _screen == ScreenId.Play && _sim != null;
+                bool show3D = Wants3D();
                 if (_camp3D.IsActive3D != show3D)
                 {
                     _camp3D.Set3DActive(show3D);
                 }
-                if (show3D)
+                if (show3D && _screen != ScreenId.Play)
+                {
+                    // The menu and intro sit over the live camp; camera controls stay off.
+                    _camp3D.SyncState(BackdropState(), 0f, 0.08f, true, false);
+                }
+                else if (show3D)
                 {
                     float dw, na;
                     bool tr;
@@ -192,6 +200,11 @@ namespace HardWinterCamp.Presentation
             _endingsPath = Path.Combine(root, "hard-winter-camp-endings.json");
             _endings = EndingsProgress.Load(_endingsPath);
             _telemetryPath = Path.Combine(root, "hard-winter-camp-telemetry.jsonl");
+            _viewPreferencePath = Path.Combine(root, CampViewPreference.FileName);
+            string viewWarning;
+            _viewPreference = CampViewPreference.Load(_viewPreferencePath, out viewWarning);
+            _use3DView = _viewPreference.Use3D;
+            if (viewWarning != null) Debug.LogWarning("Could not load or save camp view setting: " + viewWarning);
             _hudPanelPath = Path.Combine(root, HudPanelState.FileName);
             LoadHudPanelState();
             _profile = PlayerProfile.LoadOrCreate(_profilePath);
@@ -264,9 +277,13 @@ namespace HardWinterCamp.Presentation
             GUI.skin.label.fontSize = Fs(16);
             GUI.skin.button.fontSize = Fs(15);
             GUI.skin.box.fontSize = Fs(16);
-            if (!(_screen == ScreenId.Play && _use3DView && _camp3D != null && _camp3D.IsActive3D))
+            if (!Active3DView())
             {
                 DrawBackdrop();
+            }
+            else if (_screen != ScreenId.Play)
+            {
+                Fill(new Rect(0f, 0f, _vw, _vh), new Color(0.04f, 0.06f, 0.10f, 0.28f));
             }
             if (_screen == ScreenId.Menu)
             {
@@ -303,13 +320,57 @@ namespace HardWinterCamp.Presentation
         internal bool Use3DView { get { return _use3DView; } }
         internal float Current3DFps { get { return _camp3D != null ? _camp3D.CurrentFps : (Time.smoothDeltaTime > 0f ? 1f / Time.smoothDeltaTime : 0f); } }
 
+        bool Wants3D()
+        {
+            return _use3DView && (_screen != ScreenId.Play || _sim != null);
+        }
+
+        GameState BackdropState()
+        {
+            if (_sim != null) return _sim.State;
+            if (_menuPreviewState == null)
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(_savePath) && File.Exists(_savePath))
+                        _menuPreviewState = GameSim.Load(File.ReadAllText(_savePath)).State;
+                }
+                catch (Exception)
+                {
+                    _menuPreviewState = null;
+                }
+                if (_menuPreviewState == null)
+                    _menuPreviewState = GameSim.NewRun(1, 1, DifficultyMode.Story).State;
+            }
+            return _menuPreviewState;
+        }
+
         internal void Set3DView(bool enabled)
         {
             _use3DView = enabled;
             if (_camp3D != null)
             {
-                _camp3D.Set3DActive(_use3DView && _screen == ScreenId.Play && _sim != null);
+                _camp3D.Set3DActive(Wants3D());
             }
+        }
+
+        void SaveViewPreference()
+        {
+            string warning;
+            _viewPreference.Save(_viewPreferencePath, out warning);
+            if (warning != null) Debug.LogWarning("Could not save camp view setting: " + warning);
+        }
+
+        internal void ChooseViewForPlaytest(bool enabled)
+        {
+            ChooseView(enabled);
+        }
+
+        void ChooseView(bool enabled)
+        {
+            _viewPreference.Choose(enabled);
+            SaveViewPreference();
+            Set3DView(enabled);
         }
 
         internal void SetCamera3D(string arg)
@@ -904,12 +965,12 @@ namespace HardWinterCamp.Presentation
             if (GUI.Button(new Rect(x + 188f, ry, tBtnW, 32f), "3D", _use3DView ? _selectedJob : GUI.skin.button))
             {
                 PlayClick();
-                Set3DView(true);
+                ChooseView(true);
             }
             if (GUI.Button(new Rect(x + 188f + tBtnW + 8f, ry, tBtnW, 32f), "2D", !_use3DView ? _selectedJob : GUI.skin.button))
             {
                 PlayClick();
-                Set3DView(false);
+                ChooseView(false);
             }
 
             GUI.skin.label.fontSize = prevSize;
@@ -920,6 +981,9 @@ namespace HardWinterCamp.Presentation
             {
                 if (_audio != null) _audio.ResetDefaults();
                 SetTextSize(TextSizeMode.Normal);
+                _viewPreference.ResetToDefault();
+                SaveViewPreference();
+                Set3DView(true);
                 PlayClick();
             }
             if (GUI.Button(new Rect(x + w - 190f, y + h - 54f, 150f, 36f), "Done", _selectedJob))
@@ -1188,6 +1252,10 @@ namespace HardWinterCamp.Presentation
                 _scene.Draw(state, _sceneX, _sceneY, _sceneScale, Time.unscaledTime, _hoverSurvivor, duskWarmth, nightAmount, transitioning);
             }
 
+            if (ShowCollapsedAssignmentsRail() && !_logOpen && !_buildOpen)
+            {
+                DrawCollapsed3DGuidance(state, modal);
+            }
             DrawBottomBar(state, modal, wasEnabled);
             GUI.enabled = wasEnabled;
 
@@ -1934,8 +2002,51 @@ namespace HardWinterCamp.Presentation
             return startY + h + 12f;
         }
 
+        void DrawCollapsed3DGuidance(GameState state, bool modal)
+        {
+            if (modal) return;
+            TipDef tip = ContextualTips.ActivePlayTip(state, FirstScoutIndex(state) >= 0, _profile);
+            float w = Mathf.Min(460f, HudPanelState.RailLeft(_vw) - 48f);
+            if (w < 240f) return;
+            float bottom = Mathf.Min(_layout.BottomBarY, _vh - 58f) - 14f;
+
+            bool report = !string.IsNullOrEmpty(state.LastExpeditionReport) && state.Phase == DayPhase.Planning
+                && !state.PendingJournal && state.PendingChapter <= 0
+                && _dismissedExpeditionDay != state.Day && !AnyAssignedToday(state);
+
+            if (tip != null)
+            {
+                float cardH = _textSize == TextSizeMode.Large ? 132f : 112f;
+                bottom -= cardH;
+                TipDef shown = ContextualTips.ForView(tip, true, true);
+                DrawContextualTipCard(shown, 24f, bottom, w, cardH);
+                bottom -= 10f;
+            }
+            if (report)
+            {
+                float h = _textSize == TextSizeMode.Large ? 132f : 112f;
+                // Reuse the panel's morning report card, drawn in the lower-left of the 3D camp.
+                float oldX = _panelX, oldW = _panelW;
+                _panelX = 24f;
+                _panelW = w;
+                try
+                {
+                    DrawMorningExpeditionToast(state, bottom - h - 4f);
+                }
+                finally
+                {
+                    _panelX = oldX;
+                    _panelW = oldW;
+                }
+            }
+        }
+
         void DrawPlayContextualTip(TipDef tip, float hy)
         {
+            if (Active3DView())
+            {
+                tip = ContextualTips.ForView(tip, true, false);
+            }
             float cardH = _textSize == TextSizeMode.Large ? 116f : 98f;
             float avail = _layout.ContentBottom - hy - 6f;
             if (avail >= cardH)

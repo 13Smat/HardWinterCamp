@@ -359,7 +359,7 @@ namespace HardWinterCamp.Presentation
                     }
                     return false;
                 case PlaytestVerb.ViewMode:
-                    _game.Set3DView(command.Argument1 == "3d");
+                    _game.ChooseViewForPlaytest(command.Argument1 == "3d");
                     return false;
                 case PlaytestVerb.Camera:
                     _game.SetCamera3D(command.Argument1);
