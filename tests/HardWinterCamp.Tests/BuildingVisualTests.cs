@@ -190,5 +190,28 @@ namespace HardWinterCamp.Tests
                 Assert.True(delta < 1f, site.Name + " yaw " + site.YawDeg + " expected " + expected);
             }
         }
+
+        [Fact]
+        public void Trees_are_cleared_from_structures_and_the_default_view_of_the_canopy()
+        {
+            CampBuildingSite canopy = CampBuildingSites.Get(BuildingId.ShadeCanopy);
+            Assert.True(CampTreeClearance.ShouldClear(canopy.X, canopy.Z, 1f));
+
+            OrbitCameraState cam = OrbitCameraState.DefaultOverview();
+            float ex, ey, ez;
+            OrbitCameraMath.ComputeEyePosition(cam, out ex, out ey, out ez);
+            // A tree six meters from the canopy toward the default camera hides it.
+            float dx = ex - canopy.X, dz = ez - canopy.Z;
+            float len = (float)Math.Sqrt(dx * dx + dz * dz);
+            Assert.True(CampTreeClearance.ShouldClear(canopy.X + dx / len * 6f, canopy.Z + dz / len * 6f, 1f));
+
+            CampBuildingSite trap = CampBuildingSites.Get(BuildingId.TrapLine);
+            Assert.True(CampTreeClearance.ShouldClear(trap.X, trap.Z, 1f));
+            Assert.True(Math.Sqrt(trap.X * trap.X + trap.Z * trap.Z) < 17.5);
+
+            // Distant forest behind the camp remains.
+            Assert.False(CampTreeClearance.ShouldClear(-35f, -35f, 1f));
+            Assert.False(CampTreeClearance.ShouldClear(-3f, 38f, 1f));
+        }
     }
 }

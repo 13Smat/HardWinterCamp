@@ -807,7 +807,10 @@ namespace HardWinterCamp.Presentation
                 float x = Mathf.Sin(angle) * radius;
                 float z = Mathf.Cos(angle) * radius;
                 float scale = 0.85f + (float)rng.NextDouble() * 0.90f;
-                BuildSpruceTree(forest.transform, "Spruce_" + i, new Vector3(x, 0f, z), scale, (float)rng.NextDouble() * 360f, assets);
+                float treeYaw = (float)rng.NextDouble() * 360f;
+                // Consume the random value either way so the rest of the forest keeps its positions.
+                if (CampTreeClearance.ShouldClear(x, z, scale)) continue;
+                BuildSpruceTree(forest.transform, "Spruce_" + i, new Vector3(x, 0f, z), scale, treeYaw, assets);
             }
 
             GameObject rockPrefab = assets.BoulderPrefab != null ? assets.BoulderPrefab : assets.WinterRockPrefab;
