@@ -45,8 +45,19 @@ MATERIALS = {
     "EarthBerm":     ("farm_soil", 2.0, (0.85, 0.8, 0.72), 1.0),
     "LeafyPlants":   ("leafy_grass", 0.6, (0.55, 0.95, 0.35), 1.0),
     "ReedThatch":    ("reed_roof_03", 2.5, None, 1.0),
-    "StreamWater":   (None, 1.0, (0.10, 0.16, 0.19), 0.15),
+    "StreamWater":   (None, 1.0, (0.10, 0.16, 0.15), 0.45),
+    "WeatheredCanopy": ("rough_linen", 1.0, None, 1.0),
+    "LeafyDark":     (None, 1.0, (0.055, 0.15, 0.035), 0.9),
+    "LeafyLight":    (None, 1.0, (0.19, 0.32, 0.055), 0.9),
+    "MarkerCloth":   (None, 1.0, (0.62, 0.12, 0.055), 0.9),
+    "StreamRipple":  (None, 1.0, (0.38, 0.43, 0.39), 0.5),
+    "StreamIce":     (None, 1.0, (0.62, 0.70, 0.70), 0.5),
     "DarkInside":    (None, 1.0, (0.03, 0.025, 0.02), 1.0),
+}
+
+CUSTOM_TEXTURES = {
+    "WeatheredCanopy": "tinted/canopy_weathered_diff.png",
+    "StreamWater": "tinted/stream_water_diff.png",
 }
 
 _mat_cache = {}
@@ -98,7 +109,15 @@ def get_material(name):
     bsdf.inputs["Roughness"].default_value = 0.85
     if "Specular IOR Level" in bsdf.inputs:
         bsdf.inputs["Specular IOR Level"].default_value = 0.3
-    if tex_id is None:
+    if name in CUSTOM_TEXTURES:
+        import polish_textures
+        path = os.path.join(OUT_DIR, "textures", CUSTOM_TEXTURES[name])
+        if not os.path.exists(path):
+            polish_textures.make(name, path, TEX_SRC)
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = _img(path)
+        nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+    elif tex_id is None:
         bsdf.inputs["Base Color"].default_value = (*tint, 1.0)
     else:
         d = os.path.join(TEX_SRC, tex_id)
