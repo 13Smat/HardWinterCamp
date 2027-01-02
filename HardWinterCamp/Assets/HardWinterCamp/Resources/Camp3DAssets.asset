@@ -42,3 +42,53 @@ MonoBehaviour:
   SpruceTreeBPrefab: {fileID: 919132149155446097, guid: f3df86d650fdd544696a0f238386ae61, type: 3}
   MedicalTentPrefab: {fileID: 919132149155446097, guid: 0d2e89fe28df08d4c9d9a418ff9c6941, type: 3}
   WinterRockPrefab: {fileID: 919132149155446097, guid: 13e15883a50b01c4a9ac3f251ea52344, type: 3}
+  BuildingMaterials:
+  - {fileID: 2100000, guid: 6137f1ad78a86614f9cde405fe4c5c69, type: 2}
+  - {fileID: 2100000, guid: 49e491232a21d114dafee868ad956d79, type: 2}
+  - {fileID: 2100000, guid: 675f91e62dc5a404e9a80f24ec2aa720, type: 2}
+  - {fileID: 2100000, guid: 9218ab7518136474db858e72915c3839, type: 2}
+  - {fileID: 2100000, guid: 9a30a0ba8a63b42409bae53597ec072d, type: 2}
+  - {fileID: 2100000, guid: 90b950d0f1e6c644387d9584d72dbc36, type: 2}
+  - {fileID: 2100000, guid: f586f858aba507d41aceb922f492385c, type: 2}
+  - {fileID: 2100000, guid: e46d939c4643a864d96897df2aef1372, type: 2}
+  - {fileID: 2100000, guid: a625576c751e96a448ebd5dc1c9dc6b4, type: 2}
+  - {fileID: 2100000, guid: e47858608def05443817915f45bcd2f2, type: 2}
+  - {fileID: 2100000, guid: c4a0b158426d5a7449befcfdaecc71b6, type: 2}
+  - {fileID: 2100000, guid: 3d1e4c4f62400ec4cb09d333877d9ba1, type: 2}
+  - {fileID: 2100000, guid: c959f92a858fc0241b9c79610faa6d50, type: 2}
+  - {fileID: 2100000, guid: 0f3c0e3497251bd4780870343510c0ec, type: 2}
+  - {fileID: 2100000, guid: b42465ff309c0224e81d239ab4f22b0a, type: 2}
+  - {fileID: 2100000, guid: 5d548d52f545ec3458645d0c5046d33b, type: 2}
+  - {fileID: 2100000, guid: 6ae1b7485971068429d0ba145377a7c7, type: 2}
+  - {fileID: 2100000, guid: fcdf0dbb072414143ac28d7c690d383e, type: 2}
+  - {fileID: 2100000, guid: fd08ab216a62c36409f0d4c3085928cf, type: 2}
+  BuildingMaterialNames:
+  - CabinPlanks
+  - DarkTimber
+  - WeatheredPlanks
+  - LogWall
+  - PineBark
+  - MossWood
+  - BarrelWood
+  - Stone
+  - RiverPebbles
+  - CanvasTent
+  - Rope
+  - MetalTool
+  - RustMetal
+  - SnowRoof
+  - Soil
+  - EarthBerm
+  - LeafyPlants
+  - DarkInside
+  - StreamWater
+  SmokehouseModel: {fileID: 919132149155446097, guid: 46869b4c48838094b81c24fff544fd2a, type: 3}
+  CabinInsulationModel: {fileID: 919132149155446097, guid: 60286708ee158834f89b976c8a930062, type: 3}
+  WellAndBarrelModel: {fileID: 919132149155446097, guid: 814f52196d1717e46a0e58bbd3846f76, type: 3}
+  WorkshopModel: {fileID: 919132149155446097, guid: acd6dff5f66e3904ab67a67f0ab6693f, type: 3}
+  RootCellarModel: {fileID: 919132149155446097, guid: 280a972f7040e0746ad81f7c5869ab94, type: 3}
+  GardenWinterModel: {fileID: 919132149155446097, guid: 8a5f8de99fba0f0499c0d1500873c1e0, type: 3}
+  GardenSummerModel: {fileID: 919132149155446097, guid: 180aabdcaed7d5041a3eb0ef8c410389, type: 3}
+  TrapLineModel: {fileID: 919132149155446097, guid: 3c6137b47d93f494fb60fa0725b388f2, type: 3}
+  ShadeCanopyModel: {fileID: 919132149155446097, guid: 55ad91a5b8bbd4d4db3ff6f984e83e59, type: 3}
+  FishingWeirModel: {fileID: 919132149155446097, guid: 8fa64ac155c7c1444a0d709d0618029f, type: 3}

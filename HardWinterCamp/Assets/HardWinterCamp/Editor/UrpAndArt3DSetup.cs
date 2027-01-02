@@ -48,6 +48,7 @@ namespace HardWinterCamp.Editor
             {
                 Debug.LogWarning("Mixamo FBX files are missing, so the survivor controller still uses the CMU clips. See docs/MIXAMO-SETUP.md.");
             }
+            BuildingArtSetup.SetupBuildings();
             Debug.Log("Hard Winter Camp URP + 3D Art setup complete.");
         }
 
